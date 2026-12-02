@@ -1,0 +1,5 @@
+platform,campaign_name,rule,severity,metric,current,baseline,change_pct,detail
+linkedin,Lead Gen Forms - Ebook,cpa_spike,high,cpa,119.29333333333334,56.395208333333336,1.1153097374555314,CPA rose 112% (119.29 vs a 6-week average of 56.40).
+google_ads,Search - Non-Brand,cpa_spike,high,cpa,142.73315789473682,78.05615763546798,0.8285957471967621,CPA rose 83% (142.73 vs a 6-week average of 78.06).
+meta,Prospecting - Lookalike 1%,overspend,high,spend,3028.06,1750.0,0.7303199999999999,"Spent 173% of its weekly budget (3,028 vs 1,750)."
+linkedin,Lead Gen Forms - Ebook,conversion_rate_drop,high,cvr,0.055350553505535055,0.11449016100178891,-0.5165475092250923,conversion rate fell 52% (5.54% vs a 6-week average of 11.45%).

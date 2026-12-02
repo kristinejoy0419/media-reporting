@@ -1,0 +1,9 @@
+# Extra packages for live connectors and stores. Install only what you use.
+-r requirements.txt
+google-ads>=25.0            # Google Ads API
+gspread>=6.0                # Google Sheets store
+google-auth>=2.29
+google-cloud-bigquery>=3.20 # BigQuery store
+pyarrow>=15.0               # BigQuery dataframe loads
+google-api-python-client>=2.120  # Gmail draft delivery
+google-auth-oauthlib>=1.2

@@ -1,0 +1,16 @@
+# Monthly budget per campaign, in account currency.
+# Keys are "platform: campaign name" exactly as the ad platform reports it.
+# Campaigns without a budget here skip the pacing rules but still get
+# performance checks.
+google_ads:
+  "Search - Brand": 4500
+  "Search - Non-Brand": 12000
+  "PMax - Demo Requests": 9000
+linkedin:
+  "ABM - Enterprise Tier 1": 10500
+  "Thought Leadership - Retargeting": 3600
+  "Lead Gen Forms - Ebook": 8000
+meta:
+  "Prospecting - Lookalike 1%": 7500
+  "Retargeting - Site Visitors": 3000
+  "Webinar Promo - Q4": 2400
