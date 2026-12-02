@@ -92,6 +92,16 @@ class HubSpotSource(CrmSource):
         return aggregate_records(pd.DataFrame(rows), self.source_map)
 
 
+def _field(record: dict, path: str):
+    """Read a possibly dotted Salesforce field (e.g. Campaign.Name) from a SOQL record."""
+    value = record
+    for part in path.split("."):
+        if not isinstance(value, dict):
+            return None
+        value = value.get(part)
+    return value
+
+
 class SalesforceSource(CrmSource):
     """Salesforce REST API, SOQL query over Opportunity (OAuth access token)."""
 
@@ -124,10 +134,10 @@ class SalesforceSource(CrmSource):
             for rec in data.get("records", []):
                 rows.append(
                     {
-                        "date": rec.get(f["created"]),
-                        "utm_source": rec.get(f["utm_source"]),
-                        "utm_campaign": rec.get(f["utm_campaign"]),
-                        "amount": rec.get(f["amount"]),
+                        "date": _field(rec, f["created"]),
+                        "utm_source": _field(rec, f["utm_source"]),
+                        "utm_campaign": _field(rec, f["utm_campaign"]),
+                        "amount": _field(rec, f["amount"]),
                     }
                 )
             nxt = data.get("nextRecordsUrl")
@@ -141,11 +151,26 @@ class CsvCrmSource(CrmSource):
     name = "csv"
     REQUIRED_ENV = ("CRM_CSV_PATH",)
 
-    def __init__(self, source_map: dict[str, str], path: str | None = None):
+    DEFAULT_FIELDS = {"created": "date", "amount": "amount", "utm_source": "utm_source", "utm_campaign": "utm_campaign"}
+
+    def __init__(self, source_map: dict[str, str], path: str | None = None, fields: dict[str, str] | None = None):
         self.path = Path(path or env("CRM_CSV_PATH"))
         self.source_map = source_map
+        self.fields = {**self.DEFAULT_FIELDS, **(fields or {})}
 
     def fetch_daily(self, start: date, end: date) -> pd.DataFrame:
-        df = pd.read_csv(self.path)
+        f = self.fields
+        raw = pd.read_csv(self.path)
+        missing = [col for col in f.values() if col not in raw.columns]
+        if missing:
+            raise ValueError(f"{self.path} is missing columns {missing}; set crm_fields.csv in settings.yaml")
+        df = pd.DataFrame(
+            {
+                "date": raw[f["created"]],
+                "utm_source": raw[f["utm_source"]],
+                "utm_campaign": raw[f["utm_campaign"]],
+                "amount": raw[f["amount"]],
+            }
+        )
         out = aggregate_records(df, self.source_map)
         return out[(out["date"] >= start) & (out["date"] <= end)].reset_index(drop=True)

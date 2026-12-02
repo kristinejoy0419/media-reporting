@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--mock", action="store_true", help="Use sample data for every source")
     r.add_argument("--no-llm", action="store_true", help="Skip the Claude call and write a template draft")
     r.add_argument("--local", action="store_true", help="Write CSVs and draft files only (no Sheets/BigQuery/Gmail)")
+    r.add_argument("--crm", choices=["hubspot", "salesforce", "csv", "mock"], help="Override the CRM set in settings.yaml")
     r.add_argument("--week-ending", type=date.fromisoformat, help="Sunday that ends the report week (YYYY-MM-DD)")
     r.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
@@ -31,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
         format="%(levelname)s %(name)s: %(message)s",
     )
     settings = load_settings()
+    if args.crm:
+        settings.raw["crm"] = args.crm
     result = run(
         settings,
         week_ending=args.week_ending,

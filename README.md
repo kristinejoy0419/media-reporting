@@ -150,6 +150,21 @@ engine finds all three:
 - Google Ads **Search - Non-Brand** CPA jumps 83% as CPCs rise
 - LinkedIn **Lead Gen Forms - Ebook** conversion rate halves
 
+## Choosing a CRM
+
+HubSpot, Salesforce and a CSV export are all built in. Set `crm:` in
+`config/settings.yaml`, or pick one per run with `--crm hubspot|salesforce|csv|mock`.
+Each opportunity is attributed to a campaign by its UTM source and campaign.
+
+| CRM | How it connects | Default fields (change under `crm_fields`) |
+|---|---|---|
+| HubSpot | Deals search API with a private app token | `createdate`, `amount`, deal properties `utm_source` / `utm_campaign` |
+| Salesforce | REST API, SOQL over `Opportunity` | `CreatedDate`, `Amount`, `UTM_Source__c` / `UTM_Campaign__c` (dotted paths like `Campaign.Name` work too) |
+| CSV export | Any CRM's export, one row per opportunity | columns `date`, `amount`, `utm_source`, `utm_campaign` (see [`examples/crm_export_template.csv`](examples/crm_export_template.csv)) |
+
+If the CRM you pick has no credentials yet, the run uses sample pipeline data and
+says so, so the rest of the report still works.
+
 ## Going live
 
 1. `cp .env.example .env` and fill in credentials for the sources you have.
@@ -165,6 +180,7 @@ engine finds all three:
 | `--mock` | Sample data for every source |
 | `--no-llm` | Skip Claude, use the template draft |
 | `--local` | CSVs and draft files only (skip Sheets, BigQuery, Gmail) |
+| `--crm hubspot\|salesforce\|csv\|mock` | Override the CRM for this run |
 | `--week-ending YYYY-MM-DD` | Report on a specific week (a Sunday) |
 
 ### Credentials you'll need

@@ -10,6 +10,8 @@ sources:
   meta: true
 
 # CRM used for pipeline. One of: hubspot, salesforce, csv, mock
+# All three real options are built in; pick one here or per run with --crm.
+# A CRM without credentials falls back to sample data.
 crm: mock
 
 # Where the combined data is written. One of: csv, sheets, bigquery
@@ -35,20 +37,33 @@ attribution:
     instagram: meta
     meta: meta
 
-# CRM field names that hold the attribution and value of each opportunity/deal.
-# Rename these to match the custom fields in your CRM.
+# CRM field names that hold the date, value and UTM attribution of each
+# opportunity/deal. Defaults follow the most common setup for each CRM;
+# rename them to match your instance.
 crm_fields:
   hubspot:
+    # Deals search API. createdate and amount are standard deal properties.
+    # UTMs are usually custom deal properties copied from the contact on
+    # creation; change the names if yours differ.
     created: createdate
     amount: amount
     utm_source: utm_source
     utm_campaign: utm_campaign
   salesforce:
+    # SOQL over Opportunity. Fields can follow relationships with a dot,
+    # e.g. utm_campaign: Campaign.Name to use the standard Campaign lookup.
     object: Opportunity
     created: CreatedDate
     amount: Amount
     utm_source: UTM_Source__c
     utm_campaign: UTM_Campaign__c
+  csv:
+    # Column headers in your export (any CRM). One row per opportunity.
+    # See examples/crm_export_template.csv.
+    created: date
+    amount: amount
+    utm_source: utm_source
+    utm_campaign: utm_campaign
 
 # Meta reports conversions as a list of "actions". Pick the action types that
 # count as a conversion for your account.

@@ -73,6 +73,8 @@ def build_crm_source(settings: Settings, force_mock: bool, anomaly_week_start: d
     from . import crm
 
     kind = settings.crm
+    if kind not in ("hubspot", "salesforce", "csv", "mock"):
+        raise ValueError(f"Unknown crm '{kind}'. Use hubspot, salesforce, csv or mock.")
     source_map = settings.attribution.get("utm_source_to_platform", {})
     fields = settings.raw.get("crm_fields", {})
     if not force_mock:
@@ -81,7 +83,7 @@ def build_crm_source(settings: Settings, force_mock: bool, anomaly_week_start: d
         if kind == "salesforce" and has_env(*crm.SalesforceSource.REQUIRED_ENV):
             return crm.SalesforceSource(fields["salesforce"], source_map)
         if kind == "csv" and has_env(*crm.CsvCrmSource.REQUIRED_ENV):
-            return crm.CsvCrmSource(source_map)
+            return crm.CsvCrmSource(source_map, fields=fields.get("csv"))
         if kind != "mock":
             log.warning("crm %s: no credentials found, using sample data", kind)
     return MockCrmSource(anomaly_week_start)
