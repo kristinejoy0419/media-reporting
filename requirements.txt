@@ -1,0 +1,8 @@
+# Core (enough to run end to end on sample data)
+pandas>=2.2
+numpy>=1.26
+pyyaml>=6.0
+python-dotenv>=1.0
+requests>=2.31
+anthropic>=2.16
+markdown>=3.5

@@ -1,0 +1,82 @@
+# Paid media reporter settings.
+# Secrets (API keys, tokens) never go here. They live in .env (see .env.example).
+
+# Which ad platforms to pull. Each one runs in "live" mode when its
+# credentials are present in the environment, otherwise it falls back to
+# sample data so the pipeline still runs end to end.
+sources:
+  google_ads: true
+  linkedin: true
+  meta: true
+
+# CRM used for pipeline. One of: hubspot, salesforce, csv, mock
+crm: mock
+
+# Where the combined data is written. One of: csv, sheets, bigquery
+store: csv
+
+# How the reviewed draft is delivered. One of: file, gmail
+# "gmail" creates a Gmail *draft* only. Nothing is ever sent automatically.
+delivery: file
+
+# Report window. The report covers the most recent complete Monday-Sunday
+# week, and compares it with the previous `baseline_weeks` weeks.
+baseline_weeks: 6
+
+# How CRM records are matched to ad campaigns.
+# CRM utm_source values are mapped to a platform, and utm_campaign is matched
+# to the ad platform campaign name (case-insensitive).
+attribution:
+  utm_source_to_platform:
+    google: google_ads
+    adwords: google_ads
+    linkedin: linkedin
+    facebook: meta
+    instagram: meta
+    meta: meta
+
+# CRM field names that hold the attribution and value of each opportunity/deal.
+# Rename these to match the custom fields in your CRM.
+crm_fields:
+  hubspot:
+    created: createdate
+    amount: amount
+    utm_source: utm_source
+    utm_campaign: utm_campaign
+  salesforce:
+    object: Opportunity
+    created: CreatedDate
+    amount: Amount
+    utm_source: UTM_Source__c
+    utm_campaign: UTM_Campaign__c
+
+# Meta reports conversions as a list of "actions". Pick the action types that
+# count as a conversion for your account.
+meta_conversion_action_types:
+  - lead
+  - offsite_conversion.fb_pixel_lead
+  - onsite_conversion.lead_grouped
+
+# Thresholds for the rules engine. Percentages are fractions (0.30 = 30%).
+rules:
+  min_baseline_weeks: 3        # need at least this much history to judge "usual"
+  z_threshold: 2.0             # how many std devs outside the usual range counts as abnormal
+  overspend_pct: 0.10          # week spend > 110% of weekly budget
+  underspend_pct: 0.25         # week spend < 75% of weekly budget
+  cpa_spike_pct: 0.30          # CPA up 30%+ vs baseline
+  cvr_drop_pct: 0.25           # click-to-conversion rate down 25%+
+  ctr_drop_pct: 0.30           # click-through rate down 30%+
+  pipeline_drop_pct: 0.40      # attributed pipeline down 40%+
+  min_conversions: 20          # skip CPA/CVR rules when weekly conversions are too few to mean anything
+  min_clicks: 100              # skip CTR/CVR rules on tiny traffic
+
+# LLM summary step
+llm:
+  model: claude-opus-5-5
+  effort: medium               # low | medium | high
+  max_tokens: 16000
+
+report:
+  title: Weekly Paid Media Report
+  # Used for the Gmail draft. Leave recipients empty to create an unaddressed draft.
+  recipients: []

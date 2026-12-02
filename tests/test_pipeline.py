@@ -1,0 +1,129 @@
+from datetime import date
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from reporter import combine, rules
+from reporter.config import load_settings
+from reporter.pipeline import run
+from reporter.sources.crm import aggregate_records
+from reporter.summarize import ClaudeSummarizer, TemplateSummarizer, build_payload
+
+WEEK_END = date(2026, 11, 29)
+WEEK_START = date(2026, 11, 23)
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    for var in ("ANTHROPIC_API_KEY", "GOOGLE_ADS_DEVELOPER_TOKEN", "LINKEDIN_ACCESS_TOKEN", "META_ACCESS_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    s = load_settings()
+    s.output_dir = tmp_path
+    return s
+
+
+def test_report_window_uses_last_complete_week():
+    hist, start, end = combine.report_window(date(2026, 12, 2), 6)
+    assert (start, end) == (WEEK_START, WEEK_END)
+    assert hist == date(2026, 10, 12)
+
+
+def test_mock_run_end_to_end_catches_planted_problems(settings):
+    result = run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True)
+    found = {(f.campaign_name, f.rule) for f in result.flags}
+    assert ("Prospecting - Lookalike 1%", "overspend") in found
+    assert ("Search - Non-Brand", "cpa_spike") in found
+    assert ("Lead Gen Forms - Ebook", "conversion_rate_drop") in found
+    # Low-volume campaigns are not flagged on noise.
+    assert not any(f.campaign_name == "ABM - Enterprise Tier 1" for f in result.flags)
+    assert len(result.scorecard) == 9
+    for name in ("daily", "weekly", "scorecard", "flags"):
+        assert (settings.output_dir / WEEK_START.isoformat() / f"{name}.csv").exists()
+    draft = (settings.output_dir / WEEK_START.isoformat() / "report_draft.md").read_text()
+    assert "## Recommended next steps" in draft and "Campaign scorecard" in draft
+
+
+def test_quiet_week_has_no_flags(settings):
+    """With no planted anomaly, the clean sample data should raise few or no flags."""
+    from reporter.sources.mock_data import generate
+
+    hist_start, start, end = combine.report_window(date.today(), 6, WEEK_END)
+    ads, crm = generate(hist_start, end, anomaly_week_start=None)
+    weekly = combine.to_weekly(combine.combine_daily(ads, crm))
+    _, flags = rules.evaluate(weekly, start, settings)
+    assert len(flags) <= 1
+
+
+def _weekly(rows):
+    df = pd.DataFrame(rows)
+    df["campaign_id"] = "1"
+    df["opportunities"] = 0
+    df["pipeline"] = 0.0
+    return combine.add_ratios(df)
+
+
+def test_overspend_and_cvr_rules(settings):
+    base = [
+        {"week_start": date(2026, 11, d), "platform": "meta", "campaign_name": "Webinar Promo - Q4",
+         "spend": 550, "impressions": 30000, "clicks": 1000, "conversions": 60}
+        for d in (2, 9, 16)
+    ]
+    cur = {"week_start": WEEK_START, "platform": "meta", "campaign_name": "Webinar Promo - Q4",
+           "spend": 900, "impressions": 30000, "clicks": 1000, "conversions": 25}
+    scorecard, flags = rules.evaluate(_weekly(base + [cur]), WEEK_START, settings)
+    kinds = {f.rule for f in flags}
+    assert {"overspend", "conversion_rate_drop", "cpa_spike"} <= kinds
+    assert scorecard.iloc[0]["pacing"] > 1.1
+
+
+def test_crm_attribution_maps_utm_to_platform():
+    records = pd.DataFrame(
+        [
+            {"date": "2026-11-24T10:00:00Z", "utm_source": "LinkedIn", "utm_campaign": "ABM - Enterprise Tier 1", "amount": 50000},
+            {"date": "2026-11-24T12:00:00Z", "utm_source": "linkedin", "utm_campaign": "ABM - Enterprise Tier 1", "amount": 25000},
+            {"date": "2026-11-24T12:00:00Z", "utm_source": "organic", "utm_campaign": "", "amount": 99999},
+        ]
+    )
+    out = aggregate_records(records, {"linkedin": "linkedin"})
+    assert len(out) == 1
+    assert out.iloc[0]["opportunities"] == 2 and out.iloc[0]["pipeline"] == 75000
+
+
+def test_combine_matches_campaign_names_case_insensitively():
+    ads = pd.DataFrame([{"date": WEEK_START, "platform": "meta", "campaign_id": "9", "campaign_name": "Webinar Promo - Q4",
+                         "spend": 100.0, "impressions": 1000, "clicks": 50, "conversions": 5}])
+    crm = pd.DataFrame([{"date": WEEK_START, "platform": "meta", "campaign_name": "webinar promo - q4",
+                         "opportunities": 1, "pipeline": 15000.0}])
+    out = combine.combine_daily(ads, crm)
+    assert len(out) == 1 and out.iloc[0]["pipeline"] == 15000
+
+
+def test_claude_summarizer_request_shape(settings):
+    calls = {}
+
+    def create(**kwargs):
+        calls.update(kwargs)
+        return SimpleNamespace(
+            stop_reason="end_turn",
+            content=[SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text="## Headline\nAll good.")],
+        )
+
+    summarizer = ClaudeSummarizer.__new__(ClaudeSummarizer)
+    summarizer.client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    summarizer.model, summarizer.effort, summarizer.max_tokens = "claude-opus-5-5", "medium", 16000
+    text = summarizer.summarize({"flags": []})
+    assert text == "## Headline\nAll good."
+    assert calls["model"] == "claude-opus-5-5"
+    assert calls["output_config"] == {"effort": "medium"}
+    assert calls["fallbacks"] == "default"
+
+
+def test_template_summary_has_all_sections(settings):
+    result = run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True)
+    weekly = pd.read_csv(settings.output_dir / WEEK_START.isoformat() / "weekly.csv", parse_dates=["week_start"])
+    weekly["week_start"] = weekly["week_start"].dt.date
+    payload = build_payload(result.scorecard, result.flags, WEEK_START, weekly)
+    text = TemplateSummarizer().summarize(payload)
+    for section in ("## Headline", "## What changed", "## Likely reasons", "## Recommended next steps", "## Needs your context"):
+        assert section in text
