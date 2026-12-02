@@ -152,7 +152,7 @@ engine finds all three:
 
 ## Choosing a CRM
 
-HubSpot, Salesforce and a CSV export are all built in. Set `crm:` in
+Salesforce is the default. HubSpot and a CSV export are built in too. Set `crm:` in
 `config/settings.yaml`, or pick one per run with `--crm hubspot|salesforce|csv|mock`.
 Each opportunity is attributed to a campaign by its UTM source and campaign.
 

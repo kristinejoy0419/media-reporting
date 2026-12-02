@@ -9,10 +9,10 @@ sources:
   linkedin: true
   meta: true
 
-# CRM used for pipeline. One of: hubspot, salesforce, csv, mock
+# CRM used for pipeline. One of: salesforce (default), hubspot, csv, mock
 # All three real options are built in; pick one here or per run with --crm.
 # A CRM without credentials falls back to sample data.
-crm: mock
+crm: salesforce
 
 # Where the combined data is written. One of: csv, sheets, bigquery
 store: csv

@@ -29,8 +29,9 @@ class MockCrmSource(CrmSource):
     name = "mock"
     mode = "mock"
 
-    def __init__(self, anomaly_week_start: date | None):
+    def __init__(self, anomaly_week_start: date | None, name: str = "mock"):
         self.anomaly_week_start = anomaly_week_start
+        self.name = name  # the CRM this sample data is standing in for
 
     def fetch_daily(self, start: date, end: date) -> pd.DataFrame:
         _, crm = generate(start, end, self.anomaly_week_start)
@@ -86,4 +87,4 @@ def build_crm_source(settings: Settings, force_mock: bool, anomaly_week_start: d
             return crm.CsvCrmSource(source_map, fields=fields.get("csv"))
         if kind != "mock":
             log.warning("crm %s: no credentials found, using sample data", kind)
-    return MockCrmSource(anomaly_week_start)
+    return MockCrmSource(anomaly_week_start, name=kind)
