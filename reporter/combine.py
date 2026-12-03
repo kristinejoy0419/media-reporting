@@ -1,6 +1,7 @@
-"""Puts ad platform data and CRM pipeline side by side, by campaign and week."""
+"""Puts ad platform data and CRM pipeline side by side, by campaign and period."""
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import numpy as np
@@ -8,30 +9,129 @@ import pandas as pd
 
 from .schema import CRM_METRICS, METRICS
 
+COMPARE_LABELS = {
+    "baseline": "average of the previous {n} periods",
+    "previous": "the previous period",
+    "last_year": "the same period last year",
+}
 
-def report_window(today: date, baseline_weeks: int, week_ending: date | None = None) -> tuple[date, date, date]:
-    """Return (history_start, report_week_start, report_week_end).
 
-    The report week is the most recent complete Monday-Sunday week before
-    `today` (or the week ending on `week_ending` if given).
+@dataclass
+class Window:
+    """The period being reported on and the periods it is compared with.
+
+    Every period has the same length as the report period. "baseline" compares
+    with the average of the previous `n` periods, "previous" with the one just
+    before, and "last_year" with the same dates 52 weeks earlier (same weekdays).
     """
-    if week_ending is None:
-        week_ending = today - timedelta(days=today.weekday() + 1)  # last Sunday
-    week_start = week_ending - timedelta(days=6)
-    history_start = week_start - timedelta(weeks=baseline_weeks)
-    return history_start, week_start, week_ending
+
+    start: date
+    end: date
+    compare: str = "baseline"
+    baselines: list[tuple[date, date]] = field(default_factory=list)
+
+    @property
+    def days(self) -> int:
+        return (self.end - self.start).days + 1
+
+    @property
+    def is_week(self) -> bool:
+        return self.days == 7 and self.start.weekday() == 0
+
+    @property
+    def label(self) -> str:
+        if self.start.year == self.end.year:
+            return f"{self.start:%b} {self.start.day} to {self.end:%b} {self.end.day}, {self.end.year}"
+        return f"{self.start:%b} {self.start.day}, {self.start.year} to {self.end:%b} {self.end.day}, {self.end.year}"
+
+    @property
+    def compare_label(self) -> str:
+        label = COMPARE_LABELS[self.compare].format(n=len(self.baselines))
+        return label.replace("period", "week") if self.is_week else label
+
+    def fetch_ranges(self, pipeline_weeks: int = 0) -> list[tuple[date, date]]:
+        """Date ranges to pull, merged so each API is called as few times as possible."""
+        ranges = [(self.start, self.end), *self.baselines]
+        if pipeline_weeks:
+            ranges.append((self.end - timedelta(weeks=pipeline_weeks) + timedelta(days=1), self.end))
+        ranges.sort()
+        merged: list[list[date]] = []
+        for s, e in ranges:
+            if merged and s <= merged[-1][1] + timedelta(days=1):
+                merged[-1][1] = max(merged[-1][1], e)
+            else:
+                merged.append([s, e])
+        return [(s, e) for s, e in merged]
 
 
-def combine_daily(ads: pd.DataFrame, crm: pd.DataFrame) -> pd.DataFrame:
-    """Join daily ad rows with daily CRM rows on (date, platform, campaign name).
+def report_window(
+    today: date,
+    baseline_periods: int,
+    week_ending: date | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    compare: str = "baseline",
+) -> Window:
+    """Build the report window.
 
-    Campaign names are matched case-insensitively. CRM rows that match no ad
-    campaign are kept with zero spend so pipeline never silently disappears.
+    Default: the most recent complete Monday-Sunday week before `today` (or the
+    week ending on `week_ending`). `start`/`end` report on any date range.
+    """
+    if compare not in COMPARE_LABELS:
+        raise ValueError(f"compare must be one of {sorted(COMPARE_LABELS)}")
+    if start is None or end is None:
+        if week_ending is None:
+            week_ending = today - timedelta(days=today.weekday() + 1)  # last Sunday
+        end = week_ending
+        start = end - timedelta(days=6)
+    if end < start:
+        raise ValueError("end date is before start date")
+    length = timedelta(days=(end - start).days + 1)
+    if compare == "last_year":
+        baselines = [(start - timedelta(weeks=52), end - timedelta(weeks=52))]
+    else:
+        n = 1 if compare == "previous" else baseline_periods
+        baselines = [(start - i * length, end - i * length) for i in range(1, n + 1)]
+    return Window(start, end, compare, baselines)
+
+
+def combine_daily(ads: pd.DataFrame, crm: pd.DataFrame, stats: dict | None = None) -> pd.DataFrame:
+    """Join daily ad rows with daily CRM rows on (date, platform, campaign).
+
+    A CRM row is matched by campaign ID first (utm_id carrying the platform's
+    campaign ID survives renames), then by campaign name, case-insensitively.
+    CRM rows that match no ad campaign are kept with zero spend so pipeline
+    never silently disappears; `stats` gets how much pipeline that was.
     """
     ads = ads.copy()
     crm = crm.copy()
-    ads["_key"] = ads["campaign_name"].str.strip().str.lower()
-    crm["_key"] = crm["campaign_name"].str.strip().str.lower()
+    if "campaign_id" not in crm.columns:
+        crm["campaign_id"] = ""
+    ads["_key"] = ads["campaign_name"].astype(str).str.strip().str.lower()
+    crm["_key"] = crm["campaign_name"].astype(str).str.strip().str.lower()
+
+    # ID match: map (platform, campaign_id) -> the ad campaign's name key.
+    id_to_key = {
+        (p, str(i)): k for p, i, k in ads[["platform", "campaign_id", "_key"]].drop_duplicates().itertuples(index=False)
+    }
+    by_id = [id_to_key.get((p, str(i))) if i else None for p, i in zip(crm["platform"], crm["campaign_id"])]
+    crm["_key"] = [k if k else fallback for k, fallback in zip(by_id, crm["_key"])]
+
+    ad_keys = set(zip(ads["platform"], ads["_key"]))
+    matched = pd.Series([(p, k) in ad_keys for p, k in zip(crm["platform"], crm["_key"])], index=crm.index, dtype=bool)
+    if stats is not None:
+        total = float(crm["pipeline"].sum())
+        unmatched = crm.loc[~matched]
+        stats.update(
+            {
+                "pipeline_total": total,
+                "pipeline_unmatched": float(unmatched["pipeline"].sum()),
+                "unmatched_share": float(unmatched["pipeline"].sum() / total) if total else 0.0,
+                "unmatched_campaigns": sorted(set(unmatched["campaign_name"].astype(str)) - {""})[:10],
+                "matched_by_id": int(sum(1 for k in by_id if k)),
+            }
+        )
+
     crm = crm.groupby(["date", "platform", "_key"], as_index=False)[CRM_METRICS].sum()
     merged = ads.merge(crm, on=["date", "platform", "_key"], how="outer")
     # Fill names/ids for CRM-only rows from any other row with the same key.
@@ -39,9 +139,7 @@ def combine_daily(ads: pd.DataFrame, crm: pd.DataFrame) -> pd.DataFrame:
     missing = merged["campaign_name"].isna()
     if missing.any():
         idx = list(zip(merged.loc[missing, "platform"], merged.loc[missing, "_key"]))
-        merged.loc[missing, "campaign_name"] = [
-            names["campaign_name"].get(i, i[1]) for i in idx
-        ]
+        merged.loc[missing, "campaign_name"] = [names["campaign_name"].get(i, i[1]) for i in idx]
         merged.loc[missing, "campaign_id"] = [names["campaign_id"].get(i, "") for i in idx]
     for col in METRICS + CRM_METRICS:
         merged[col] = merged[col].fillna(0.0)
@@ -61,8 +159,26 @@ def add_ratios(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def to_periods(daily: pd.DataFrame, window: Window) -> pd.DataFrame:
+    """Roll daily rows up to the report period and each comparison period.
+
+    Each row gets `period_start` (the first day of its period); days outside
+    every period are dropped.
+    """
+    df = daily.copy()
+    dates = pd.to_datetime(df["date"]).dt.date
+    df["period_start"] = None
+    for s, e in [(window.start, window.end), *window.baselines]:
+        df.loc[(dates >= s) & (dates <= e), "period_start"] = s
+    df = df.dropna(subset=["period_start"])
+    periods = df.groupby(["period_start", "platform", "campaign_id", "campaign_name"], as_index=False, dropna=False)[
+        METRICS + CRM_METRICS
+    ].sum()
+    return add_ratios(periods).sort_values(["period_start", "platform", "campaign_name"]).reset_index(drop=True)
+
+
 def to_weekly(daily: pd.DataFrame) -> pd.DataFrame:
-    """Roll daily rows up to Monday-start weeks per campaign."""
+    """Roll daily rows up to Monday-start weeks per campaign (used for trend history)."""
     df = daily.copy()
     d = pd.to_datetime(df["date"])
     df["week_start"] = (d - pd.to_timedelta(d.dt.weekday, unit="D")).dt.date
@@ -70,3 +186,38 @@ def to_weekly(daily: pd.DataFrame) -> pd.DataFrame:
         METRICS + CRM_METRICS
     ].sum()
     return add_ratios(weekly).sort_values(["week_start", "platform", "campaign_name"]).reset_index(drop=True)
+
+
+def pipeline_trend(daily: pd.DataFrame, end: date, window_weeks: int, baseline_windows: int) -> pd.DataFrame:
+    """Trailing pipeline per campaign: the last `window_weeks` weeks vs the windows before.
+
+    Pipeline lands weeks after the click, so a single week of it is mostly
+    noise; a trailing window smooths that out.
+    """
+    if daily.empty:
+        return pd.DataFrame(columns=["platform", "campaign_name", "pipeline_window", "opps_window",
+                                     "pipeline_window_baseline", "opps_window_baseline", "baseline_windows"])
+    length = timedelta(weeks=window_weeks)
+    dates = pd.to_datetime(daily["date"]).dt.date
+    frames = []
+    for i in range(baseline_windows + 1):
+        w_end = end - i * length
+        w_start = w_end - length + timedelta(days=1)
+        part = daily[(dates >= w_start) & (dates <= w_end)]
+        g = part.groupby(["platform", "campaign_name"], as_index=False)[["pipeline", "opportunities"]].sum()
+        g["w"] = i
+        frames.append(g)
+    allw = pd.concat(frames, ignore_index=True)
+    cur = allw[allw["w"] == 0].rename(columns={"pipeline": "pipeline_window", "opportunities": "opps_window"})
+    base = allw[allw["w"] > 0]
+    # Average over the windows we actually have data for (a new campaign has fewer).
+    n = base.groupby(["platform", "campaign_name"])["w"].nunique().rename("baseline_windows")
+    base = base.groupby(["platform", "campaign_name"])[["pipeline", "opportunities"]].sum()
+    base = base.join(n)
+    base["pipeline_window_baseline"] = base["pipeline"] / base["baseline_windows"]
+    base["opps_window_baseline"] = base["opportunities"] / base["baseline_windows"]
+    out = cur.drop(columns="w").merge(
+        base[["pipeline_window_baseline", "opps_window_baseline", "baseline_windows"]].reset_index(),
+        on=["platform", "campaign_name"], how="outer",
+    )
+    return out.fillna({"pipeline_window": 0.0, "opps_window": 0.0, "baseline_windows": 0})

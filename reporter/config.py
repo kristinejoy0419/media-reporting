@@ -56,6 +56,36 @@ class Settings:
     def attribution(self) -> dict[str, Any]:
         return self.raw.get("attribution", {})
 
+    @property
+    def require_live(self) -> bool:
+        """Scheduled runs set this so a missing credential fails the run instead of using sample data."""
+        return bool(self.raw.get("require_live", False))
+
+    @property
+    def reporting(self) -> dict[str, Any]:
+        """Reporting time zone, currency and exchange rates."""
+        return {"timezone": "UTC", "currency": "USD", "fx_rates": {}, **self.raw.get("reporting", {})}
+
+    @property
+    def filters(self) -> dict[str, list[str]]:
+        """Which UTMs to pull (the dashboard's "UTMs to pull" panel). Empty list = everything."""
+        f = self.raw.get("filters", {}) or {}
+        return {k: [str(v) for v in (f.get(k) or [])] for k in ("utm_source", "utm_medium", "utm_campaign_contains")}
+
+    @property
+    def pipeline(self) -> dict[str, Any]:
+        return {"window_weeks": 4, "baseline_windows": 3, "drop_pct": 0.40, "min_opportunities": 4,
+                **self.raw.get("pipeline", {})}
+
+    @property
+    def checks(self) -> dict[str, Any]:
+        return {"block_on_fail": True, "spend_tolerance_pct": 0.02, "max_unmatched_pipeline_pct": 0.20,
+                **self.raw.get("checks", {})}
+
+    def owner_for(self, platform: str, campaign: str) -> str:
+        owners = self.raw.get("owners", {}) or {}
+        return owners.get(f"{platform}:{campaign}") or owners.get(platform) or owners.get("default") or ""
+
     def budget_for(self, platform: str, campaign: str) -> float | None:
         value = self.budgets.get(platform, {}).get(campaign)
         return float(value) if value is not None else None

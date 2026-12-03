@@ -16,7 +16,8 @@ AD_COLUMNS = [
 ]
 
 # Every CRM source returns one row per day per (platform, campaign) with these columns.
-CRM_COLUMNS = ["date", "platform", "campaign_name", "opportunities", "pipeline"]
+# campaign_id is the platform campaign ID from utm_id when the CRM has it, else "".
+CRM_COLUMNS = ["date", "platform", "campaign_id", "campaign_name", "opportunities", "pipeline"]
 
 METRICS = ["spend", "impressions", "clicks", "conversions"]
 CRM_METRICS = ["opportunities", "pipeline"]
@@ -47,6 +48,9 @@ def normalize_crm(df: pd.DataFrame) -> pd.DataFrame:
         return empty_crm()
     df = df.copy()
     df["date"] = pd.to_datetime(df["date"]).dt.date
+    if "campaign_id" not in df.columns:
+        df["campaign_id"] = ""
+    df["campaign_id"] = df["campaign_id"].fillna("").astype(str)
     for col in CRM_METRICS:
         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
     return df[CRM_COLUMNS]

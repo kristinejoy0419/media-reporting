@@ -6,8 +6,9 @@ Two summarizers share one interface:
                       is set so the pipeline still runs end to end
 
 The LLM only ever sees numbers the pipeline already computed. It is asked to
-explain and recommend, not to calculate, and the draft is always reviewed by a
-person before it goes anywhere.
+explain and recommend, not to calculate; verify.py then checks every figure in
+its draft against those numbers, and the draft is always reviewed by a person
+before it goes anywhere.
 """
 from __future__ import annotations
 
@@ -28,13 +29,24 @@ marketing team. The data comes from Google Ads, LinkedIn Ads, Meta Ads and the C
 and an automated rules engine has already flagged the campaigns that need attention.
 
 Write for busy marketers and sales leaders. Use plain English, short paragraphs and \
-bullets. Use only the numbers provided; never invent or recompute figures. When you \
-give a likely reason, present it as a hypothesis to check (for example "likely", \
-"worth checking whether"), because you cannot see the ad accounts themselves.
+bullets. Use only the numbers provided, written as they appear or rounded; never \
+invent, add up or recompute figures (percent changes are already in the data as \
+fractions: 0.42 means up 42%). Every number you write is checked against the data \
+automatically. When you give a likely reason, present it as a hypothesis to check \
+(for example "likely", "worth checking whether"), because you cannot see the ad \
+accounts themselves.
+
+The report period may be a week or any other range; describe it with the \
+"report_period" and "compared_with" values. Read "data_status" first: if a source \
+is missing or a data note applies, say so in the headline rather than drawing \
+conclusions from partial data. Flags marked "provisional" are based on conversions \
+that can still fill in; say so. Pipeline is judged on a trailing multi-week window \
+because it lags clicks by weeks; describe it that way. Where a flag has an "owner", \
+name them in the next step.
 
 Use exactly these Markdown sections:
 ## Headline
-Two or three sentences: total spend, conversions and pipeline vs the usual week, and \
+Two or three sentences: total spend, conversions and pipeline vs the comparison, and \
 the one thing the reader most needs to know.
 ## What changed
 One bullet per flagged issue, most serious first, with the numbers.
@@ -53,56 +65,77 @@ tracking updates) that would change the interpretation.
 
 
 def build_payload(
-    scorecard: pd.DataFrame, flags: list[Flag], week_start: date, history_weekly: pd.DataFrame
+    scorecard: pd.DataFrame,
+    flags: list[Flag],
+    window,
+    periods: pd.DataFrame,
+    trend: pd.DataFrame | None = None,
+    data_status: dict | None = None,
 ) -> dict:
-    """Compact JSON the LLM reads: totals, platform rollup, flags, and notable wins."""
-    week_end = week_start + timedelta(days=6)
+    """Compact JSON the LLM reads: totals, platform rollup, flags, wins and data status.
+
+    `window` is a combine.Window (or a week-start date for a weekly report).
+    """
+    from .combine import Window
+
+    if not isinstance(window, Window):
+        window = Window(window, window + timedelta(days=6), "baseline")
+    if "period_start" not in periods.columns and "week_start" in periods.columns:
+        periods = periods.rename(columns={"week_start": "period_start"})
     metrics = ["spend", "impressions", "clicks", "conversions", "opportunities", "pipeline"]
 
     def totals(df: pd.DataFrame) -> dict:
-        t = df[metrics].sum()
+        t = df[metrics].sum() if not df.empty else pd.Series(0.0, index=metrics)
         return {k: round(float(v), 2) for k, v in t.items()}
 
-    hist = history_weekly[history_weekly["week_start"] < week_start]
-    n_weeks = max(hist["week_start"].nunique(), 1)
-    baseline_totals = {k: round(v / n_weeks, 2) for k, v in totals(hist).items()}
+    def changes(now: dict, base: dict) -> dict:
+        return {k: round((now[k] - base[k]) / base[k], 4) for k in now if base.get(k)}
+
+    hist = periods[periods["period_start"] != window.start]
+    n_periods = max(hist["period_start"].nunique(), 1)
+    baseline_totals = {k: round(v / n_periods, 2) for k, v in totals(hist).items()}
+    this_period = totals(scorecard) if not scorecard.empty else totals(hist.iloc[0:0])
 
     by_platform = []
-    for platform, grp in scorecard.groupby("platform"):
+    for platform, grp in (scorecard.groupby("platform") if not scorecard.empty else []):
         ph = hist[hist["platform"] == platform]
-        by_platform.append(
-            {
-                "platform": platform,
-                "this_week": totals(grp),
-                "weekly_average": {k: round(v / n_weeks, 2) for k, v in totals(ph).items()},
-            }
-        )
+        now = totals(grp)
+        avg = {k: round(v / n_periods, 2) for k, v in totals(ph).items()}
+        by_platform.append({"platform": platform, "this_period": now, "comparison": avg, "change_pct": changes(now, avg)})
 
-    # Wins: pipeline well above normal on real deal volume, for campaigns with no flags.
+    # Wins: trailing pipeline well above normal on real deal volume, for campaigns with no flags.
     flagged = {(f.platform, f.campaign_name) for f in flags}
-    wins = []
-    for _, row in scorecard.iterrows():
-        base = row.get("pipeline_baseline")
-        if (row["platform"], row["campaign_name"]) in flagged:
-            continue
-        if base and not pd.isna(base) and row["pipeline"] > 1.5 * base and row["opportunities"] >= 4:
-            wins.append(
-                {
-                    "platform": row["platform"],
-                    "campaign": row["campaign_name"],
-                    "pipeline": round(float(row["pipeline"]), 0),
-                    "pipeline_weekly_average": round(float(base), 0),
-                }
-            )
+    wins, trend_rows = [], []
+    if trend is not None and not trend.empty:
+        for _, t in trend.iterrows():
+            base = t.get("pipeline_window_baseline")
+            if pd.isna(base) or not base:
+                continue
+            trend_rows.append({
+                "platform": t["platform"], "campaign": t["campaign_name"],
+                "pipeline_window": round(float(t["pipeline_window"]), 0),
+                "pipeline_window_baseline": round(float(base), 0),
+                "change_pct": round(float((t["pipeline_window"] - base) / base), 4),
+            })
+            if (t["platform"], t["campaign_name"]) in flagged:
+                continue
+            if t["pipeline_window"] > 1.5 * base and t["opps_window"] >= 4:
+                wins.append(trend_rows[-1])
 
+    status = data_status or {}
     return {
-        "report_week": f"{week_start.isoformat()} to {week_end.isoformat()}",
-        "baseline": f"average of the previous {n_weeks} weeks",
-        "totals_this_week": totals(scorecard),
-        "totals_weekly_average": baseline_totals,
+        "report_period": f"{window.start.isoformat()} to {window.end.isoformat()}",
+        "compared_with": window.compare_label,
+        "pipeline_window_weeks": (status.get("pipeline_window_weeks") or 4),
+        "data_status": status,
+        "totals_this_period": this_period,
+        "totals_comparison": baseline_totals,
+        "totals_change_pct": changes(this_period, baseline_totals),
         "by_platform": by_platform,
         "flags": [f.to_dict() for f in flags],
+        "pipeline_trend": trend_rows,
         "wins": wins,
+        "campaign_names": sorted(set(scorecard["campaign_name"].astype(str))) if not scorecard.empty else [],
     }
 
 
@@ -117,7 +150,10 @@ class ClaudeSummarizer:
         self.effort = settings.llm.get("effort", "medium")
         self.max_tokens = int(settings.llm.get("max_tokens", 16000))
 
-    def summarize(self, payload: dict) -> str:
+    def summarize(self, payload: dict, feedback: str | None = None) -> str:
+        content = "Here is this period's data as JSON. Write the note.\n\n" + json.dumps(payload, indent=2, default=str)
+        if feedback:
+            content += "\n\n" + feedback
         response = self.client.beta.messages.create(
             model=self.model,
             max_tokens=self.max_tokens,
@@ -127,13 +163,7 @@ class ClaudeSummarizer:
             # server-chosen fallback model inside the same call.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            messages=[
-                {
-                    "role": "user",
-                    "content": "Here is this week's data as JSON. Write the weekly note.\n\n"
-                    + json.dumps(payload, indent=2, default=str),
-                }
-            ],
+            messages=[{"role": "user", "content": content}],
         )
         if response.stop_reason == "refusal":
             raise RuntimeError("The model declined to write this summary; use the template draft instead.")
@@ -148,25 +178,27 @@ class TemplateSummarizer:
 
     name = "template"
 
-    def summarize(self, payload: dict) -> str:
-        t, b = payload["totals_this_week"], payload["totals_weekly_average"]
+    def summarize(self, payload: dict, feedback: str | None = None) -> str:
+        t, ch = payload["totals_this_period"], payload["totals_change_pct"]
 
         def delta(k: str) -> str:
-            if not b.get(k):
+            if k not in ch:
                 return ""
-            c = (t[k] - b[k]) / b[k]
-            return f" ({'+' if c >= 0 else ''}{c:.0%} vs average)"
+            c = ch[k]
+            return f" ({'+' if c >= 0 else ''}{c:.0%} vs {payload['compared_with']})"
 
         lines = [
             "## Headline",
             f"Spend was {t['spend']:,.0f}{delta('spend')}, with {t['conversions']:,.0f} conversions"
             f"{delta('conversions')} and {t['pipeline']:,.0f} in new pipeline{delta('pipeline')}. "
             f"{len(payload['flags'])} issue(s) were flagged for review.",
-            "",
-            "## What changed",
         ]
+        notes = payload.get("data_status", {}).get("notes", [])
+        if notes:
+            lines.append(f"Data notes to read first: {'; '.join(notes)}.")
+        lines += ["", "## What changed"]
         if not payload["flags"]:
-            lines.append("- Nothing crossed a threshold this week.")
+            lines.append("- Nothing crossed a threshold this period.")
         for f in payload["flags"]:
             lines.append(f"- **{f['campaign_name']}** ({platform_label(f['platform'])}, {f['severity']}): {f['detail']}")
         # Group flags by campaign so each campaign gets one reason and one step.
@@ -180,7 +212,7 @@ class TemplateSummarizer:
             "cpa_spike": "rising CPCs from auction competition, or weaker conversion after a landing page change",
             "conversion_rate_drop": "a broken form or tracking tag, landing page changes, or creative fatigue",
             "ctr_drop": "creative fatigue or a shift in placements or audience",
-            "pipeline_drop": "lead quality changes or a lag in CRM attribution",
+            "pipeline_trend_drop": "lead quality changes, missing UTMs on new opportunities, or a lag in CRM attribution",
         }
         for (_, name), fs in grouped.items():
             rule = _primary_rule(fs)
@@ -192,21 +224,26 @@ class TemplateSummarizer:
             "cpa_spike": "Review auction insights and search terms; tighten bids or negatives.",
             "conversion_rate_drop": "Submit a test conversion and confirm the tag and form fire.",
             "ctr_drop": "Rotate in fresh creative and review placement reports.",
-            "pipeline_drop": "Check with sales ops that new opportunities carry UTM attribution.",
+            "pipeline_trend_drop": "Check with sales ops that new opportunities carry UTM attribution.",
         }
         for i, ((_, name), fs) in enumerate(grouped.items(), 1):
-            lines.append(f"{i}. {name}: {steps.get(_primary_rule(fs), 'Investigate recent changes.')}")
+            owner = next((f.get("owner") for f in fs if f.get("owner")), "")
+            who = f" (owner: {owner})" if owner else ""
+            step = steps.get(_primary_rule(fs), "Investigate recent changes.")
+            if any(f.get("provisional") for f in fs):
+                step += " Conversions here are provisional; recheck in a few days before acting."
+            lines.append(f"{i}. {name}{who}: {step}")
         if payload["wins"]:
             lines += ["", "## Wins worth noting"]
             for w in payload["wins"]:
                 lines.append(
-                    f"- **{w['campaign']}** ({platform_label(w['platform'])}) generated {w['pipeline']:,.0f} in pipeline "
-                    f"vs a weekly average of {w['pipeline_weekly_average']:,.0f}."
+                    f"- **{w['campaign']}** ({platform_label(w['platform'])}) generated {w['pipeline_window']:,.0f} in pipeline "
+                    f"over the last {payload['pipeline_window_weeks']} weeks vs a usual {w['pipeline_window_baseline']:,.0f}."
                 )
         lines += [
             "",
             "## Needs your context",
-            "- Were there planned budget, bid or creative changes this week?",
+            "- Were there planned budget, bid or creative changes in this period?",
             "- Any tracking, website or form changes that could affect conversions?",
         ]
         return "\n".join(lines)
@@ -218,7 +255,7 @@ def _primary_rule(flags: list[dict]) -> str:
     A conversion-rate drop explains a CPA spike, so it wins over CPA.
     """
     rules = [f["rule"] for f in flags]
-    for preferred in ("overspend", "underspend", "conversion_rate_drop", "ctr_drop", "cpa_spike", "pipeline_drop"):
+    for preferred in ("overspend", "underspend", "conversion_rate_drop", "ctr_drop", "cpa_spike", "pipeline_trend_drop"):
         if preferred in rules:
             return preferred
     return rules[0]
