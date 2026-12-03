@@ -1,8 +1,15 @@
 """Command line entry point.
 
-    python -m reporter run                 # live where credentials exist, sample data elsewhere
-    python -m reporter run --mock          # everything on sample data
+    python -m reporter run                          # last full week, live where credentials exist
+    python -m reporter run --mock                   # everything on sample data
     python -m reporter run --week-ending 2026-11-29
+    python -m reporter run --start 2026-11-01 --end 2026-11-30 --compare previous
+    python -m reporter run --utm-source linkedin --utm-medium paid_social --utm-campaign webinar
+    python -m reporter run --require-live           # scheduled runs: fail instead of using sample data
+    python -m reporter health-issue                 # open/close the GitHub issue from output/run_health.json
+
+Exit codes: 0 healthy or self-fixed, 1 needs attention (draft made), 2 data checks
+failed, 3 the run failed. output/run_health.json says what happened either way.
 """
 from __future__ import annotations
 
@@ -13,19 +20,46 @@ from datetime import date
 
 from .config import load_settings
 from .pipeline import run
+from .validate import DataCheckFailed
+
+
+def _csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="reporter", description="Weekly paid media report")
+    parser = argparse.ArgumentParser(prog="reporter", description="Paid media report")
     sub = parser.add_subparsers(dest="command", required=True)
-    r = sub.add_parser("run", help="Run the weekly report")
+    r = sub.add_parser("run", help="Run the report")
     r.add_argument("--mock", action="store_true", help="Use sample data for every source")
     r.add_argument("--no-llm", action="store_true", help="Skip the Claude call and write a template draft")
-    r.add_argument("--local", action="store_true", help="Write CSVs and draft files only (no Sheets/BigQuery/Gmail)")
+    r.add_argument("--local", action="store_true", help="Write CSVs and draft files only (no Sheets/BigQuery/Gmail/Slack)")
+    r.add_argument("--require-live", action="store_true",
+                   help="Fail if any source lacks credentials or errors, instead of using sample data")
     r.add_argument("--crm", choices=["hubspot", "salesforce", "csv", "mock"], help="Override the CRM set in settings.yaml")
+    r.add_argument("--store", choices=["csv", "sheets", "bigquery"], help="Override the store set in settings.yaml")
     r.add_argument("--week-ending", type=date.fromisoformat, help="Sunday that ends the report week (YYYY-MM-DD)")
+    r.add_argument("--start", type=date.fromisoformat, help="Custom range start (YYYY-MM-DD); needs --end")
+    r.add_argument("--end", type=date.fromisoformat, help="Custom range end (YYYY-MM-DD); needs --start")
+    r.add_argument("--compare", choices=["baseline", "previous", "last_year"], default="baseline",
+                   help="Compare with the average of earlier periods (default), the previous period, or last year")
+    r.add_argument("--utm-source", type=_csv, help="Only these utm_source values / platforms, comma-separated")
+    r.add_argument("--utm-medium", type=_csv, help="Only these utm_medium values, comma-separated")
+    r.add_argument("--utm-campaign", type=_csv, help="Only campaigns whose name contains one of these, comma-separated")
     r.add_argument("-v", "--verbose", action="store_true")
+    h = sub.add_parser("health-issue", help="Open, update or close the GitHub issue for the latest run's health")
+    h.add_argument("--path", default="output/run_health.json")
+    h.add_argument("--run-url", default="")
     args = parser.parse_args(argv)
+    if args.command == "health-issue":
+        from pathlib import Path
+
+        from .github_issue import sync
+
+        print(sync(Path(args.path), args.run_url))
+        return 0
+    if (args.start is None) != (args.end is None):
+        parser.error("--start and --end go together")
 
     logging.basicConfig(
         level=logging.INFO if args.verbose else logging.WARNING,
@@ -34,27 +68,59 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     if args.crm:
         settings.raw["crm"] = args.crm
-    result = run(
-        settings,
-        week_ending=args.week_ending,
-        mock=args.mock,
-        no_llm=args.no_llm,
-        local_only=args.local,
-    )
+    if args.store:
+        settings.raw["store"] = args.store
+    if args.require_live:
+        settings.raw["require_live"] = True
+    filters = settings.raw.setdefault("filters", {})
+    for key, value in (("utm_source", args.utm_source), ("utm_medium", args.utm_medium),
+                       ("utm_campaign_contains", args.utm_campaign)):
+        if value:
+            filters[key] = value
 
-    print(f"Report week: {result.week_start} to {result.week_end}")
+    try:
+        result = run(
+            settings,
+            week_ending=args.week_ending,
+            mock=args.mock,
+            no_llm=args.no_llm,
+            local_only=args.local,
+            start=args.start,
+            end=args.end,
+            compare=args.compare,
+        )
+    except DataCheckFailed as exc:
+        print("Stopped: the data checks failed, so no draft was written.")
+        for issue in exc.issues:
+            print(f"  [{issue.level}] {issue}")
+        print(f"Run health written to {settings.output_dir / 'run_health.json'}")
+        return 2
+    except Exception as exc:  # noqa: BLE001 - report it, then fail the job
+        logging.getLogger("reporter").exception("Run failed")
+        print(f"Run failed: {exc}")
+        print(f"Run health written to {settings.output_dir / 'run_health.json'}")
+        return 3
+
+    print(f"Report period: {result.window.start} to {result.window.end} (vs {result.window.compare_label})")
     print("Sources:   " + ", ".join(f"{k}={v}" for k, v in result.modes.items()))
     print(f"Flags:     {len(result.flags)}")
     for f in result.flags:
-        print(f"  [{f.severity}] {f.platform} / {f.campaign_name}: {f.detail}")
+        owner = f" -> {f.owner}" if f.owner else ""
+        print(f"  [{f.severity}{', provisional' if f.provisional else ''}] {f.platform} / {f.campaign_name}: {f.detail}{owner}")
+    print(f"Summary:   {result.verification}")
+    print(f"Health:    {result.health.summary_line()}")
+    for i in result.health.incidents:
+        print(f"  [{i.status}] {i.source} ({i.step}): {i.what}" + (f" -> {i.how_to_fix}" if i.how_to_fix else ""))
     print(f"Data:      {result.store_location}")
     for p in result.delivery["files"]:
         print(f"Draft:     {p}")
     if result.delivery.get("gmail_draft_id"):
         print(f"Gmail draft created: {result.delivery['gmail_draft_id']} (review and send from Gmail)")
+    for n in result.notes:
+        print(f"Note:      {n}")
     if result.errors:
         print("Errors:    " + "; ".join(result.errors))
-    return 1 if result.errors else 0
+    return 1 if result.health.state == "needs attention" else 0
 
 
 if __name__ == "__main__":

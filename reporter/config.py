@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "config"
@@ -56,6 +56,36 @@ class Settings:
     def attribution(self) -> dict[str, Any]:
         return self.raw.get("attribution", {})
 
+    @property
+    def require_live(self) -> bool:
+        """Scheduled runs set this so a missing credential fails the run instead of using sample data."""
+        return bool(self.raw.get("require_live", False))
+
+    @property
+    def reporting(self) -> dict[str, Any]:
+        """Reporting time zone, currency and exchange rates."""
+        return {"timezone": "UTC", "currency": "USD", "fx_rates": {}, **self.raw.get("reporting", {})}
+
+    @property
+    def filters(self) -> dict[str, list[str]]:
+        """Which UTMs to pull (the dashboard's "UTMs to pull" panel). Empty list = everything."""
+        f = self.raw.get("filters", {}) or {}
+        return {k: [str(v) for v in (f.get(k) or [])] for k in ("utm_source", "utm_medium", "utm_campaign_contains")}
+
+    @property
+    def pipeline(self) -> dict[str, Any]:
+        return {"window_weeks": 4, "baseline_windows": 3, "drop_pct": 0.40, "min_opportunities": 4,
+                **self.raw.get("pipeline", {})}
+
+    @property
+    def checks(self) -> dict[str, Any]:
+        return {"block_on_fail": True, "spend_tolerance_pct": 0.02, "max_unmatched_pipeline_pct": 0.20,
+                **self.raw.get("checks", {})}
+
+    def owner_for(self, platform: str, campaign: str) -> str:
+        owners = self.raw.get("owners", {}) or {}
+        return owners.get(f"{platform}:{campaign}") or owners.get(platform) or owners.get("default") or ""
+
     def budget_for(self, platform: str, campaign: str) -> float | None:
         value = self.budgets.get(platform, {}).get(campaign)
         return float(value) if value is not None else None
@@ -70,10 +100,25 @@ def has_env(*names: str) -> bool:
     return all(env(n) for n in names)
 
 
+def load_env_file(path: Path) -> None:
+    """Load NAME=value lines from .env, filling any variable that is unset or blank.
+
+    In GitHub Actions the workflow writes the REPORTING_ENV secret to .env, and
+    unset individual secrets arrive as empty strings, so a plain
+    load_dotenv(override=False) would leave them blank. A non-empty individual
+    secret still wins over the file.
+    """
+    if not path.exists():
+        return
+    for key, value in dotenv_values(path).items():
+        if value and not env(key):
+            os.environ[key] = value
+
+
 def load_settings(
     settings_path: Path | None = None, budgets_path: Path | None = None
 ) -> Settings:
-    load_dotenv(ROOT / ".env")
+    load_env_file(ROOT / ".env")
     settings_path = settings_path or CONFIG_DIR / "settings.yaml"
     budgets_path = budgets_path or CONFIG_DIR / "budgets.yaml"
     raw = yaml.safe_load(settings_path.read_text()) or {}

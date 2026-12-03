@@ -5,7 +5,7 @@ import pytest
 
 from reporter.config import load_settings
 from reporter.sources import MockCrmSource, build_crm_source
-from reporter.sources.crm import CsvCrmSource, HubSpotSource, SalesforceSource
+from reporter.sources.crm import Attribution, CsvCrmSource, HubSpotSource, SalesforceSource
 from tests.test_connectors import FakeResponse, FakeSession
 
 SOURCE_MAP = {"linkedin": "linkedin", "google": "google_ads", "facebook": "meta"}
@@ -38,6 +38,8 @@ def test_hubspot_deals_search(monkeypatch):
 def test_salesforce_soql_with_relationship_field(monkeypatch):
     monkeypatch.setenv("SALESFORCE_INSTANCE_URL", "https://acme.my.salesforce.com")
     monkeypatch.setenv("SALESFORCE_ACCESS_TOKEN", "x")
+    for var in SalesforceSource.REFRESH_ENV:
+        monkeypatch.setenv(var, "")
     fields = {**load_settings().raw["crm_fields"]["salesforce"], "utm_campaign": "Campaign.Name"}
     page = {"records": [{"CreatedDate": "2026-11-25T10:00:00.000+0000", "Amount": 22000,
                          "UTM_Source__c": "google", "Campaign": {"Name": "Search - Non-Brand"}}]}
@@ -48,10 +50,14 @@ def test_salesforce_soql_with_relationship_field(monkeypatch):
 
 
 def test_csv_export_template():
-    src = CsvCrmSource(SOURCE_MAP, path="examples/crm_export_template.csv")
+    attribution = Attribution.from_settings(load_settings())
+    src = CsvCrmSource(attribution, path="examples/crm_export_template.csv")
     out = src.fetch_daily(START, END)
-    assert set(out["platform"]) == {"linkedin", "google_ads", "meta"}  # organic row dropped
+    assert set(out["platform"]) == {"linkedin", "google_ads", "meta"}
+    # The organic row and the organic LinkedIn post (utm_medium=organic_social) are left out.
     assert out["pipeline"].sum() == 48000 + 22000 + 12500
+    assert src.stats["organic_or_untagged"] == 1 and src.stats["not_ad_platform"] == 1
+    assert set(out["campaign_id"]) == {"5201", "1102", "9301"}
 
 
 def test_csv_custom_headers(tmp_path):
@@ -64,7 +70,8 @@ def test_csv_custom_headers(tmp_path):
 
 @pytest.mark.parametrize("kind", ["hubspot", "salesforce", "csv"])
 def test_selected_crm_without_credentials_falls_back_to_sample_data(kind, monkeypatch):
-    for var in ("HUBSPOT_PRIVATE_APP_TOKEN", "SALESFORCE_INSTANCE_URL", "SALESFORCE_ACCESS_TOKEN", "CRM_CSV_PATH"):
+    for var in ("HUBSPOT_PRIVATE_APP_TOKEN", "SALESFORCE_INSTANCE_URL", "SALESFORCE_ACCESS_TOKEN", "CRM_CSV_PATH",
+                *SalesforceSource.REFRESH_ENV):
         monkeypatch.setenv(var, "")
     settings = load_settings()
     settings.raw["crm"] = kind

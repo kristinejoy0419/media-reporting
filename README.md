@@ -1,11 +1,13 @@
 # Weekly Paid Media Reporter
 
-An automated weekly report for B2B paid media. Every Monday it pulls last week's
-performance from **Google Ads, LinkedIn Ads and Meta Ads**, lines it up with
-**pipeline from the CRM**, checks every campaign against its **budget pacing** and
-its **usual performance range**, and has **Claude** write a plain-English draft:
-what changed, the likely reasons, and what to do next. A person reviews the draft
-and sends it.
+An automated weekly report for B2B paid media. Every Monday at 7 AM Pacific it
+pulls last week's performance from **Google Ads, LinkedIn Ads and Meta Ads**, lines
+it up with **pipeline from the CRM**, **checks the data** before trusting it,
+compares every campaign with its **budget pacing** and its **usual performance
+range**, and has **Claude** write a plain-English draft: what changed, the likely
+reasons, and what to do next. Every number in the draft is **checked against the
+data**, a person reviews it and sends it, and Slack gets a "draft ready" ping (or
+an alert saying what broke).
 
 It turns a few hours of spreadsheet work into a few minutes of review, so the team
 spends its time acting on what the data says instead of building the report.
@@ -27,9 +29,10 @@ flowchart LR
         CRM[CRM<br/>HubSpot / Salesforce / CSV]
     end
 
-    subgraph Combine["2. Combine"]
-        J[Daily rows joined on<br/>platform + campaign<br/>UTM attribution for CRM]
-        W[Roll up to weeks<br/>CTR, CPC, CVR, CPA,<br/>cost per opp, pipeline ROAS]
+    subgraph Combine["2. Check + combine"]
+        V{Data checks<br/>totals reconcile,<br/>no gaps or dupes,<br/>one currency}
+        J[Daily rows joined on<br/>platform + campaign ID/name<br/>paid UTMs only]
+        W[Roll up to the report period<br/>+ comparison periods<br/>CTR, CPC, CVR, CPA, ROAS]
     end
 
     subgraph Store["3. Store"]
@@ -37,24 +40,25 @@ flowchart LR
     end
 
     subgraph Rules["4. Rules engine"]
-        R[Budget pacing<br/>CPA spike<br/>Conversion rate drop<br/>CTR drop<br/>Pipeline drop]
+        R[Budget pacing<br/>CPA spike<br/>Conversion rate drop<br/>CTR drop<br/>Trailing pipeline drop]
     end
 
     subgraph LLM["5. Summarize"]
         C[Claude API<br/>what changed, likely reasons,<br/>next steps]
+        N{Every number<br/>checked against<br/>the data}
     end
 
     subgraph Review["6. Human review"]
-        D[Gmail draft +<br/>HTML / Markdown file]
+        D[Gmail draft +<br/>HTML / Markdown file<br/>+ Slack ping]
         H((You review,<br/>add context,<br/>send))
     end
 
-    GA --> J
-    LI --> J
-    META --> J
-    CRM --> J
-    J --> W --> S
-    W --> R --> C --> D --> H
+    GA --> V
+    LI --> V
+    META --> V
+    CRM --> V
+    V --> J --> W --> S
+    W --> R --> C --> N --> D --> H
 ```
 
 ### 1. Extract
@@ -65,40 +69,72 @@ format, adding a platform (TikTok, Reddit, Microsoft Ads) means writing one file
 
 | Source | API | What it pulls |
 |---|---|---|
-| Google Ads | Google Ads API via the official `google-ads` client, GAQL on the `campaign` resource | `cost_micros`, impressions, clicks, conversions by `segments.date` |
-| LinkedIn | Marketing API `rest/adAnalytics`, `pivot=CAMPAIGN`, daily granularity | cost, impressions, clicks, website conversions + Lead Gen Form leads |
-| Meta | Graph API `act_{id}/insights`, `level=campaign`, `time_increment=1` | spend, impressions, clicks, and the conversion `actions` you choose |
-| CRM | HubSpot deals search API, Salesforce SOQL, or any CSV export | opportunities and pipeline amount, attributed by UTM source/campaign |
+| Google Ads | Google Ads API via the official `google-ads` client, GAQL on the `campaign` resource | `cost_micros`, impressions, clicks, `conversions_by_conversion_date` by `segments.date` |
+| LinkedIn | Marketing API `rest/adAnalytics` (version `202611`), `pivot=CAMPAIGN`, daily granularity | cost, impressions, clicks, website conversions + Lead Gen Form leads |
+| Meta | Graph API `v27.0` `act_{id}/insights`, `level=campaign`, `time_increment=1`, `action_report_time=conversion` | spend, impressions, clicks, and the conversion `actions` you choose |
+| CRM | HubSpot deals search API, Salesforce SOQL, or any CSV export | opportunities and pipeline amount, attributed by UTMs |
 
-It always pulls the report week **plus the previous six weeks**, so every run
-has its own baseline and doesn't depend on what an earlier run stored.
+Each run pulls the report period, its comparison periods, and 16 weeks of
+pipeline history, so it has its own baseline and doesn't depend on what an
+earlier run stored. Before pulling, every live source does a cheap
+**pre-flight call**: it confirms the token works, records the account's
+currency and time zone, and warns two to four weeks before a token expires.
 
-### 2. Combine
-Ad rows and CRM rows are joined on date, platform and campaign name (matched
-case-insensitively; CRM `utm_source` values are mapped to a platform in
-`config/settings.yaml`). CRM pipeline that matches no live campaign is kept with
-zero spend, so it never silently disappears. Daily rows roll up to Monday-Sunday
-weeks with efficiency metrics: CTR, CPC, conversion rate, CPA, cost per
-opportunity and pipeline ROAS.
+### Handling the hard parts
 
-### 3. Store
-Four tables land side by side: `daily`, `weekly`, `scorecard` (the report week
-next to each campaign's baseline and pacing) and `flags`. The store is pluggable:
+These are the things that make paid media numbers quietly wrong. Each one has a
+specific answer here.
 
-- **Google Sheets** (default for teams): one tab per table, refreshed each run.
-- **BigQuery**: `paid_media_*` tables; a re-run of the same week replaces it rather than double counting.
-- **CSV**: local files under `output/<week>/`, used for demos and tests.
+| Problem | What the pipeline does |
+|---|---|
+| **Conversion lag.** Platforms credit a conversion to the click date, so last week keeps gaining conversions for days and always looks worse than older weeks. | Google Ads and Meta are pulled **by conversion date** (`conversions_by_conversion_date`, `action_report_time=conversion`), so a finished week is complete. LinkedIn only reports by click date, so its CPA and conversion-rate flags are marked **provisional** (and capped at medium) until the period is 7 days old. |
+| **Pipeline lags clicks by weeks.** A single week of pipeline vs a single week of spend is mostly noise. | Pipeline is judged on a **trailing 4-week window** vs the three windows before it. It can be dated by the lead's first-touch date (`attributed_date`) instead of opportunity creation. |
+| **Organic traffic counted as paid.** An organic LinkedIn post tagged `utm_source=linkedin` looks like a paid lead. | A configurable **paid identifier** (by default `utm_medium` in `paid_social, cpc, ...`) must be present. Set it to whatever UTM your team uses to mark paid vs organic. |
+| **Campaign renames break the join.** | Records match on **campaign ID** (`utm_id`) first, then on name. The share of paid pipeline that matched no campaign is reported. |
+| **UTMs live on the Lead/Contact, not the Opportunity.** | Salesforce can read them through the primary `OpportunityContactRole` (example in `settings.yaml`). |
+| **Time zones and currencies.** Google and Meta use the account's zone; LinkedIn uses UTC; accounts can bill in different currencies. | CRM timestamps are converted to the **reporting time zone**; each source's zone is listed and mismatches are flagged. Spend is converted to the **reporting currency** with configured rates; a missing rate stops the run. |
+| **Bad pulls.** A platform returns nothing, rows double up, or totals don't match the UI. | **Data checks** run before anything is summarized: campaign spend must reconcile with the platform's own account total within 2%, and empty pulls, duplicates and negative values stop the run with an alert. |
+| **Expiring credentials.** | Salesforce and LinkedIn use **refresh tokens**, so a fresh access token is fetched every run; Meta uses a system user token and warns before any expiry; Google's client refreshes itself. |
+| **Sample data leaking into a real report.** | Scheduled runs use `--require-live`: a missing credential or failed pull **fails the run and alerts** instead of falling back. Every draft opens with a **Data status** block that says what each source was. |
+
+### 2. Check and combine
+Data checks run first (see above). Then ad rows and CRM rows are joined on date,
+platform and campaign: by campaign ID when the CRM has `utm_id`, else by name
+(case-insensitive). CRM `utm_source` values, including variants like
+`linkedin.com` or `fb`, are mapped to a platform in `config/settings.yaml`, and
+only records carrying the paid identifier count. CRM pipeline that matches no
+live campaign is kept with zero spend, so it never silently disappears. Daily
+rows roll up to the report period and its comparison periods with efficiency
+metrics: CTR, CPC, conversion rate, CPA, cost per opportunity and pipeline ROAS.
+
+### 3. Store, with history
+Tables land side by side: `daily`, `periods`, `scorecard` (the report period
+next to each campaign's baseline and pacing), `flags`, `pipeline_trend`, and a
+`report_log` with one row per run: the period, what each source was, the data
+notes, the summary check and the summary itself. Every row is tagged with
+`report_period_start`, and a re-run replaces only its own period, so you can
+always see what an earlier report said and what it was based on.
+
+- **Google Sheets**: one tab per table, earlier periods kept.
+- **BigQuery**: `paid_media_*` tables; a re-run of the same period replaces it rather than double counting.
+- **CSV**: local files under `output/<period>/` plus `output/report_log.csv`, used for demos and tests.
+
+Use Sheets or BigQuery for scheduled runs; on GitHub Actions the CSVs only live
+as a 90-day build artifact.
 
 ### 4. Rules engine
-`reporter/rules.py` checks every campaign in the report week:
+`reporter/rules.py` checks every campaign in the report period:
 
 | Rule | Fires when |
 |---|---|
-| Overspend / underspend | Week spend is >110% or <75% of the week's share of the monthly budget (`config/budgets.yaml`) |
+| Overspend / underspend | Spend is >110% or <75% of the period's share of the monthly budget (`config/budgets.yaml`) |
 | CPA spike | CPA is up 30%+ **and** conversions came in well below what that spend usually buys |
 | Conversion rate drop | Click-to-conversion rate is down 25%+ **and** the drop is statistically unusual |
 | CTR drop | CTR is down 30%+ **and** statistically unusual |
-| Pipeline drop | Attributed pipeline is down 40%+ **and** outside the usual weekly range |
+| Pipeline trend drop | Pipeline over the last 4 weeks is down 40%+ vs the usual 4-week window, on enough opportunities to judge |
+
+Each flag carries an **owner** (set per platform or campaign under `owners:`),
+so the draft's next steps say who acts.
 
 The second condition is what keeps it useful. A campaign with 20 conversions a week
 swings far more by chance than one with 500, so rate metrics use a volume-aware
@@ -109,12 +145,18 @@ tune sensitivity without touching code.
 
 ### 5. Summarize with Claude
 The flagged rows, platform totals and baseline averages go to the Claude API as
-compact JSON, with a system prompt that asks for a fixed set of sections:
-**Headline, What changed, Likely reasons, Recommended next steps, Wins worth
-noting, Needs your context**. Two guardrails matter here:
+compact JSON, along with the data status, with a system prompt that asks for a
+fixed set of sections: **Headline, What changed, Likely reasons, Recommended next
+steps, Wins worth noting, Needs your context**. Three guardrails matter here:
 
-- **The LLM explains, it doesn't calculate.** Every number is computed by the
-  pipeline; the prompt tells Claude to use only the figures provided.
+- **The LLM explains, it doesn't calculate.** Every number, including each
+  percent change, is computed by the pipeline; the prompt tells Claude to use
+  only the figures provided.
+- **Every number is checked.** `reporter/verify.py` pulls each figure out of the
+  draft and matches it, after rounding, against the numbers Claude was given. If
+  one doesn't match, Claude gets one retry with the offending numbers named;
+  if it still fails, the deterministic template draft is used instead and the
+  draft says so.
 - **Reasons are framed as hypotheses.** Claude can't see the ad accounts, so it
   suggests what to check ("likely auction pressure; check auction insights")
   rather than stating causes as fact.
@@ -123,12 +165,44 @@ With no `ANTHROPIC_API_KEY`, a rule-based template writes the same sections, so
 the pipeline still produces a complete draft.
 
 ### 6. Human review
-The draft is saved as Markdown and HTML (with a campaign scorecard table) and,
-if Gmail is configured, as a **Gmail draft**. Nothing is ever sent automatically.
-The reviewer adds the context only they have (a planned budget change, a
-landing page launch), then sends it.
+The draft opens with a **Data status** block (live or sample per source,
+currency, time zone, how conversions are dated, data notes, the summary check),
+then the note and a campaign scorecard. It is saved as Markdown and HTML and,
+if Gmail is configured, as a **Gmail draft**. Nothing is ever sent
+automatically. With `SLACK_WEBHOOK_URL` set, Slack gets "draft ready" with the
+headline, or an alert saying what failed. The reviewer adds the context only
+they have (a planned budget change, a landing page launch), then sends it.
 
 ---
+
+## When something goes wrong
+
+Every run records its **health** in one place, whether or not it finished:
+
+| State | Meaning |
+|---|---|
+| healthy | nothing went wrong |
+| self-fixed | something failed and the pipeline recovered on its own (a retry worked, or the template draft stood in for Claude) |
+| needs attention | a draft was made, but something needs a person (a platform kept failing, a token is about to expire, UTMs don't match) |
+| failed | no draft; the run stopped (missing credentials, failed data checks) |
+
+Each problem is an **incident** with the step, the source, what happened,
+what the pipeline did about it, and **how to fix it**. You can find them in:
+
+- **The GitHub Issues tab.** The scheduled workflow keeps one issue,
+  *Weekly report needs attention* (label `report-health`), open while a run
+  needs a person, comments on it after each bad run, and closes it after the
+  next clean one.
+- **Slack.** The draft-ready or failure message lists open incidents and their fixes.
+- **The draft.** The data status block opens with the run health.
+- **History.** There's an `incidents` table in Sheets or BigQuery (and
+  `output/incidents.csv`), `output/run_health.json` for the latest run, and
+  a `run_health` column in `report_log`.
+
+Self-healing is deliberately limited to things a retry can fix. API calls are
+retried three times with backoff (network errors, 5xx, 429). Config problems
+(a missing secret, a wrong field name, a rejected token) aren't retried; they
+go straight to "needs attention" with the fix.
 
 ## Quick start
 
@@ -148,83 +222,112 @@ engine finds all three:
 
 - Meta **Prospecting - Lookalike 1%** spends 173% of its weekly budget
 - Google Ads **Search - Non-Brand** CPA jumps 83% as CPCs rise
-- LinkedIn **Lead Gen Forms - Ebook** conversion rate halves
+- LinkedIn **Lead Gen Forms - Ebook** conversion rate halves (flagged as
+  provisional, because LinkedIn dates conversions by click and the week is
+  only a few days old)
 
 ## Choosing a CRM
 
 Salesforce is the default. HubSpot and a CSV export are built in too. Set `crm:` in
 `config/settings.yaml`, or pick one per run with `--crm hubspot|salesforce|csv|mock`.
-Each opportunity is attributed to a campaign by its UTM source and campaign.
+Each opportunity is attributed to a campaign by its UTMs: `utm_source` picks
+the platform, the paid identifier (`utm_medium` by default) separates paid from
+organic, and `utm_id` / `utm_campaign` pick the campaign.
 
 | CRM | How it connects | Default fields (change under `crm_fields`) |
 |---|---|---|
-| HubSpot | Deals search API with a private app token | `createdate`, `amount`, deal properties `utm_source` / `utm_campaign` |
-| Salesforce | REST API, SOQL over `Opportunity` | `CreatedDate`, `Amount`, `UTM_Source__c` / `UTM_Campaign__c` (dotted paths like `Campaign.Name` work too) |
-| CSV export | Any CRM's export, one row per opportunity | columns `date`, `amount`, `utm_source`, `utm_campaign` (see [`examples/crm_export_template.csv`](examples/crm_export_template.csv)) |
+| HubSpot | Deals search API with a private app token | `createdate`, `amount`, deal properties `utm_source` / `utm_medium` / `utm_campaign` |
+| Salesforce | REST API, SOQL over `Opportunity` (or `OpportunityContactRole` to read UTMs from the contact) | `CreatedDate`, `Amount`, `UTM_Source__c` / `UTM_Medium__c` / `UTM_Campaign__c` (dotted paths like `Contact.UTM_Source__c` work too) |
+| CSV export | Any CRM's export, one row per opportunity | columns `date`, `amount`, `utm_source`, `utm_medium`, `utm_campaign`, optional `utm_id` (see [`examples/crm_export_template.csv`](examples/crm_export_template.csv)) |
 
-If the CRM you pick has no credentials yet, the run uses sample pipeline data and
-says so, so the rest of the report still works.
+If the CRM you pick has no credentials yet, a local run uses sample pipeline
+data and says so in the draft; a `--require-live` run stops instead.
 
 ## Going live
 
 1. `cp .env.example .env` and fill in credentials for the sources you have.
-   Any source without credentials keeps using sample data, so you can switch
-   platforms on one at a time.
-2. In `config/settings.yaml`, set `crm`, `store` and `delivery`, and rename the
-   CRM fields under `crm_fields` to match your UTM fields.
-3. Put each campaign's monthly budget in `config/budgets.yaml`.
-4. `pip install -r requirements-live.txt`, then `python -m reporter run -v`.
+   Locally, any source without credentials keeps using sample data, so you can
+   switch platforms on one at a time.
+2. In `config/settings.yaml`, set `crm`, `store` and `delivery`; rename the
+   CRM fields under `crm_fields` to match your UTM fields; set
+   `attribution.paid_identifier` to the UTM your team uses to mark paid links;
+   and set `reporting` (time zone, currency, exchange rates) and `owners`.
+3. Put each campaign's monthly budget in `config/budgets.yaml`, in the reporting currency.
+4. `pip install -r requirements-live.txt`, then `python -m reporter run -v --require-live`.
 
 | Flag | Effect |
 |---|---|
 | `--mock` | Sample data for every source |
 | `--no-llm` | Skip Claude, use the template draft |
 | `--local` | CSVs and draft files only (skip Sheets, BigQuery, Gmail) |
+| `--require-live` | Fail (and alert) instead of using sample data; scheduled runs use this |
 | `--crm hubspot\|salesforce\|csv\|mock` | Override the CRM for this run |
+| `--store csv\|sheets\|bigquery` | Override the store for this run |
 | `--week-ending YYYY-MM-DD` | Report on a specific week (a Sunday) |
+| `--start YYYY-MM-DD --end YYYY-MM-DD` | Report on any date range |
+| `--compare baseline\|previous\|last_year` | Compare with the average of earlier periods (default), the previous period, or the same dates last year |
+| `--utm-source`, `--utm-medium`, `--utm-campaign` | Only pull these UTMs (comma-separated; campaign matches on "contains") |
+
+The date range, comparison and UTM options are the same choices as the
+dashboard's date picker and "UTMs to pull" panel.
 
 ### Credentials you'll need
 
 - **Google Ads**: developer token, OAuth client, refresh token, customer ID (and the manager account ID if you go through an MCC).
-- **LinkedIn**: an access token with `r_ads` and `r_ads_reporting`, and the ad account ID.
-- **Meta**: a system user token with `ads_read`, and the ad account ID.
-- **HubSpot**: a private app token with `crm.objects.deals.read`. **Salesforce**: instance URL and an OAuth access token.
+  Publish the OAuth app (in "Testing" mode refresh tokens expire after 7 days).
+- **LinkedIn**: app client ID and secret plus a refresh token (lasts a year) with `r_ads` and `r_ads_reporting`, and the ad account ID. Bump `LINKEDIN_API_VERSION` about once a year; LinkedIn retires versions after roughly 12 months.
+- **Meta**: a system user token with `ads_read` (can be set to never expire), and the ad account ID.
+- **HubSpot**: a private app token with `crm.objects.deals.read`. **Salesforce**: instance URL plus a connected app's client ID, secret and refresh token.
+- **Slack**: an incoming webhook URL for alerts.
 - **Google Sheets / BigQuery**: a service account JSON; share the sheet or dataset with its email.
 - **Gmail**: an OAuth user token with the `gmail.compose` scope (drafts only).
 - **Claude**: an Anthropic API key.
 
 ## Scheduling
 
-`.github/workflows/weekly-report.yml` runs every Monday at 13:00 UTC and can be
-run by hand for any week. Add the credentials as repository secrets; the run
-uploads the CSVs and draft as a build artifact and creates the Gmail draft if
-configured. Cron, Cloud Scheduler + Cloud Run, or Airflow work just as well,
-because the whole job is a single command.
+`.github/workflows/weekly-report.yml` runs every Monday at **7 AM Pacific**.
+GitHub's cron is UTC-only, so it is scheduled at both 14:00 and 15:00 UTC and
+a first step lets through only the one that lands at 7 AM Pacific, whether or
+not daylight saving is on. It can also be run by hand with a week, a custom
+range, a comparison and UTM filters. Add the credentials as repository
+secrets: either one secret named `REPORTING_ENV` holding the `.env` lines
+(`NAME=value`, one per line, as in `.env.example`), or one secret per
+variable. An individual secret that is set wins over its line in
+`REPORTING_ENV`. `GOOGLE_SA_JSON` and `GMAIL_TOKEN_JSON` hold whole JSON files,
+so they stay separate secrets. The run uses `--require-live`, uploads the CSVs and draft as a 90-day
+build artifact, creates the Gmail draft if configured, and posts to Slack when
+the draft is ready or when anything fails. Cron, Cloud Scheduler + Cloud Run,
+or Airflow work just as well, because the whole job is a single command.
 
 ## Project layout
 
 ```
 reporter/
   sources/          one connector per platform + CRM, plus sample data
-  combine.py        joins ads and CRM, rolls up to weeks, computes ratios
+  validate.py       data checks: reconciliation, gaps, duplicates, currency, time zones
+  combine.py        report windows, joins ads and CRM, rolls up periods, pipeline trend
   rules.py          pacing and anomaly rules
-  stores.py         Google Sheets, BigQuery, CSV
+  stores.py         Google Sheets, BigQuery, CSV, all keeping history
   summarize.py      Claude summary + template fallback
+  verify.py         checks every number in the summary against the data
   deliver.py        Markdown/HTML draft and Gmail draft
-  pipeline.py       the weekly run, step by step
+  notify.py         Slack "draft ready" and failure alerts
+  health.py         run health, incidents, retries with backoff
+  github_issue.py   opens/closes the "needs attention" GitHub issue
+  pipeline.py       one run, step by step
 config/
   settings.yaml     sources, thresholds, attribution, model
   budgets.yaml      monthly budget per campaign
-tests/              rules, joins, connectors (faked HTTP), end-to-end mock run
+tests/              rules, joins, connectors (faked HTTP), checks, end-to-end mock run
 ```
 
 ## Design choices
 
-- **Every source has a sample-data mode.** The pipeline runs end to end with no
-  credentials, which makes it easy to demo, test in CI, and switch on one
-  platform at a time.
-- **One failing API doesn't sink the report.** Errors are caught per source and
-  listed at the bottom of the draft as data gaps.
+- **Every source has a sample-data mode, but never by accident.** The pipeline
+  runs end to end with no credentials for demos and CI; scheduled runs require
+  live data and every draft says what each source was.
+- **Bad data stops the run; it doesn't become a report.** Checks run before the
+  summary, and a failure alerts in Slack with the reason.
 - **Deterministic rules decide what matters; the LLM explains it.** The rules are
   auditable and tunable, and the LLM only sees a small, pre-computed payload,
   which keeps cost low and the output grounded.

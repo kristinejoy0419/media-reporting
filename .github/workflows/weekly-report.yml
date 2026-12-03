@@ -2,33 +2,84 @@ name: Weekly paid media report
 
 on:
   schedule:
-    - cron: "0 13 * * 1"   # Mondays 13:00 UTC, after the weekend's data settles
+    # GitHub cron is UTC only. 7 AM Pacific is 15:00 UTC in winter and 14:00 UTC
+    # in summer, so both are scheduled and the first step lets only the run that
+    # lands at 7 AM Pacific go ahead.
+    - cron: "0 14 * * 1"
+    - cron: "0 15 * * 1"
   workflow_dispatch:
     inputs:
       week_ending:
         description: "Sunday that ends the report week (YYYY-MM-DD). Blank = last week."
         required: false
+      start:
+        description: "Custom range start (YYYY-MM-DD). Use with end instead of week_ending."
+        required: false
+      end:
+        description: "Custom range end (YYYY-MM-DD)."
+        required: false
+      compare:
+        description: "Compare with: baseline (average of earlier periods), previous, last_year"
+        required: false
+        default: baseline
+      utm_source:
+        description: "Only these utm_source values, comma-separated (blank = all)"
+        required: false
+      utm_medium:
+        description: "Only these utm_medium values, comma-separated (blank = all paid)"
+        required: false
+      utm_campaign:
+        description: "Only campaigns containing these words, comma-separated"
+        required: false
+
+env:
+  REPORT_TIMEZONE: America/Los_Angeles
+  REPORT_HOUR: "07"
 
 jobs:
   report:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write      # to open/close the "Weekly report needs attention" issue
+    # Job-level so the steps' `if:` conditions can see whether they are set
+    # (a step's own env isn't visible to its `if:`).
+    env:
+      # One secret can hold every credential as .env lines (NAME=value). Any
+      # individual secret below that is set takes precedence over its line.
+      REPORTING_ENV: ${{ secrets.REPORTING_ENV }}
+      GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+      GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
+      - name: Only run at 7 AM Pacific
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=$REPORT_TIMEZONE date +%H)" = "$REPORT_HOUR" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not $REPORT_HOUR:00 in $REPORT_TIMEZONE yet; the other scheduled run will handle it."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'true'
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-live.txt
+      - if: steps.gate.outputs.go == 'true'
+        run: pip install -r requirements-live.txt
+      - name: Write credentials file
+        if: steps.gate.outputs.go == 'true' && env.REPORTING_ENV != ''
+        run: printf '%s\n' "$REPORTING_ENV" > .env
       - name: Write Google credentials
-        if: env.GOOGLE_SA_JSON != ''
-        env:
-          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+        if: steps.gate.outputs.go == 'true' && env.GOOGLE_SA_JSON != ''
         run: echo "$GOOGLE_SA_JSON" > service-account.json
       - name: Write Gmail token
-        if: env.GMAIL_TOKEN_JSON != ''
-        env:
-          GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON }}
+        if: steps.gate.outputs.go == 'true' && env.GMAIL_TOKEN_JSON != ''
         run: echo "$GMAIL_TOKEN_JSON" > token.json
       - name: Run report
+        if: steps.gate.outputs.go == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
@@ -37,23 +88,69 @@ jobs:
           GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
           GOOGLE_ADS_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_CUSTOMER_ID }}
           GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
+          LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+          LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+          LINKEDIN_REFRESH_TOKEN: ${{ secrets.LINKEDIN_REFRESH_TOKEN }}
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_AD_ACCOUNT_ID: ${{ secrets.LINKEDIN_AD_ACCOUNT_ID }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
           HUBSPOT_PRIVATE_APP_TOKEN: ${{ secrets.HUBSPOT_PRIVATE_APP_TOKEN }}
           SALESFORCE_INSTANCE_URL: ${{ secrets.SALESFORCE_INSTANCE_URL }}
-          SALESFORCE_ACCESS_TOKEN: ${{ secrets.SALESFORCE_ACCESS_TOKEN }}
+          SALESFORCE_CLIENT_ID: ${{ secrets.SALESFORCE_CLIENT_ID }}
+          SALESFORCE_CLIENT_SECRET: ${{ secrets.SALESFORCE_CLIENT_SECRET }}
+          SALESFORCE_REFRESH_TOKEN: ${{ secrets.SALESFORCE_REFRESH_TOKEN }}
           GOOGLE_SHEETS_SPREADSHEET_ID: ${{ secrets.GOOGLE_SHEETS_SPREADSHEET_ID }}
           BIGQUERY_DATASET: ${{ secrets.BIGQUERY_DATASET }}
           GOOGLE_APPLICATION_CREDENTIALS: service-account.json
           GMAIL_TOKEN_FILE: token.json
+          IN_WEEK_ENDING: ${{ github.event.inputs.week_ending }}
+          IN_START: ${{ github.event.inputs.start }}
+          IN_END: ${{ github.event.inputs.end }}
+          IN_COMPARE: ${{ github.event.inputs.compare }}
+          IN_UTM_SOURCE: ${{ github.event.inputs.utm_source }}
+          IN_UTM_MEDIUM: ${{ github.event.inputs.utm_medium }}
+          IN_UTM_CAMPAIGN: ${{ github.event.inputs.utm_campaign }}
         run: |
-          ARGS=""
-          if [ -n "${{ github.event.inputs.week_ending }}" ]; then ARGS="--week-ending ${{ github.event.inputs.week_ending }}"; fi
-          python -m reporter run -v $ARGS
+          # --require-live: a missing credential or failed pull fails the run and
+          # alerts, instead of quietly reporting on sample data.
+          ARGS=(--require-live -v)
+          [ -n "$IN_WEEK_ENDING" ] && ARGS+=(--week-ending "$IN_WEEK_ENDING")
+          [ -n "$IN_START" ] && ARGS+=(--start "$IN_START" --end "$IN_END")
+          [ -n "$IN_COMPARE" ] && ARGS+=(--compare "$IN_COMPARE")
+          [ -n "$IN_UTM_SOURCE" ] && ARGS+=(--utm-source "$IN_UTM_SOURCE")
+          [ -n "$IN_UTM_MEDIUM" ] && ARGS+=(--utm-medium "$IN_UTM_MEDIUM")
+          [ -n "$IN_UTM_CAMPAIGN" ] && ARGS+=(--utm-campaign "$IN_UTM_CAMPAIGN")
+          python -m reporter run "${ARGS[@]}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.gate.outputs.go == 'true'
         with:
           name: paid-media-report
           path: output/
+          retention-days: 90
+      # One GitHub issue stays open while a run needs a person, listing what broke
+      # and how to fix it; the next clean run closes it.
+      - name: Update the report-health issue
+        if: always() && steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python -m reporter health-issue --run-url "$RUN_URL"
+      # Catches failures before the report code could send its own alert
+      # (e.g. a dependency install failing).
+      - name: Alert on failure
+        if: failure() && (env.SLACK_WEBHOOK_URL != '' || env.REPORTING_ENV != '')
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # The report sends its own detailed alert once it has started; this
+          # only covers crashes before that (no run_health.json yet).
+          [ -f output/run_health.json ] && exit 0
+          URL="$SLACK_WEBHOOK_URL"
+          if [ -z "$URL" ]; then
+            URL=$(printf '%s\n' "$REPORTING_ENV" | sed -n 's/^SLACK_WEBHOOK_URL=//p' | tr -d "\"'\r" | head -n1)
+          fi
+          [ -z "$URL" ] && exit 0
+          curl -sS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\":rotating_light: Weekly paid media report failed. Logs: $RUN_URL\"}" \
+            "$URL"

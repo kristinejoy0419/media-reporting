@@ -14,32 +14,111 @@ sources:
 # A CRM without credentials falls back to sample data.
 crm: salesforce
 
+# Scheduled runs pass --require-live (see .github/workflows/weekly-report.yml).
+# With it on, a source without credentials or a failed pull stops the run and
+# sends an alert, instead of quietly using sample data.
+require_live: false
+
 # Where the combined data is written. One of: csv, sheets, bigquery
+# csv is for local runs and demos. For scheduled runs use sheets or bigquery:
+# both keep every period's rows plus a report_log of what each report said.
 store: csv
 
 # How the reviewed draft is delivered. One of: file, gmail
 # "gmail" creates a Gmail *draft* only. Nothing is ever sent automatically.
 delivery: file
 
-# Report window. The report covers the most recent complete Monday-Sunday
-# week, and compares it with the previous `baseline_weeks` weeks.
+# Report window. By default the report covers the most recent complete
+# Monday-Sunday week and compares it with the average of the previous
+# `baseline_weeks` weeks. Any date range works with --start/--end, and
+# --compare previous|last_year changes what it is compared with.
 baseline_weeks: 6
 
+# Reporting time zone and currency. Every ad account should use this time zone
+# (Google Ads and Meta report days in the account's own zone; LinkedIn reports
+# in UTC). The report lists each source's zone and warns on a mismatch. Spend in
+# another currency is converted with fx_rates (units of reporting currency per
+# 1 unit of the account currency); a missing rate fails the data checks.
+# Budgets in budgets.yaml are in the reporting currency.
+reporting:
+  timezone: America/Los_Angeles
+  currency: USD
+  fx_rates: {}
+    # EUR: 1.08
+    # GBP: 1.27
+
+# Which UTMs to pull, the same choices as the dashboard's "UTMs to pull" panel.
+# Empty = everything paid. Override per run with --utm-source, --utm-medium and
+# --utm-campaign.
+filters:
+  utm_source: []              # e.g. [linkedin, google]
+  utm_medium: []              # e.g. [paid_social]
+  utm_campaign_contains: []   # e.g. [webinar, search]
+
+# Who acts on each flag. Keys are a platform, or "platform:campaign name" for
+# one campaign; "default" catches the rest.
+owners:
+  default: ""
+  # google_ads: Search team
+  # linkedin: ABM team
+  # "meta:Webinar Promo - Q4": Events
+
 # How CRM records are matched to ad campaigns.
-# CRM utm_source values are mapped to a platform, and utm_campaign is matched
-# to the ad platform campaign name (case-insensitive).
 attribution:
+  # utm_source values (lowercased, trimmed) that belong to each platform.
   utm_source_to_platform:
     google: google_ads
+    google_ads: google_ads
+    googleads: google_ads
     adwords: google_ads
     linkedin: linkedin
+    linkedin.com: linkedin
+    lnkd.in: linkedin
+    li: linkedin
     facebook: meta
+    facebook.com: meta
+    fb: meta
     instagram: meta
+    instagram.com: meta
+    ig: meta
     meta: meta
+
+  # The UTM that marks a link as PAID, so organic posts that share a
+  # utm_source (an organic LinkedIn post tagged utm_source=linkedin) are left
+  # out of paid pipeline. Set `field` to whichever UTM your team uses for this
+  # (utm_medium, utm_content, utm_id...) and list the values that mean paid.
+  # Records whose value isn't listed (including blank) are counted as
+  # organic/unpaid. Set `field: ""` to turn the check off.
+  paid_identifier:
+    field: utm_medium
+    values: [paid_social, paidsocial, paid, cpc, ppc, sponsored, display]
+
+  # Match CRM records to ad campaigns by campaign ID first (utm_id carrying the
+  # platform campaign ID, which survives renames), then by campaign name.
+  match_on: [utm_id, utm_campaign]
+
+# Pipeline takes weeks to show up after the click in B2B, so it is judged on a
+# trailing window rather than a single week: the last `window_weeks` weeks vs
+# the `baseline_windows` windows before that. Pipeline is dated by
+# `attributed_date` in crm_fields (e.g. the lead's first-touch date) when set,
+# else by the opportunity's created date.
+pipeline:
+  window_weeks: 4
+  baseline_windows: 3
+  drop_pct: 0.40              # trailing pipeline down 40%+ vs its usual window
+  min_opportunities: 4        # skip campaigns with too few opps to judge
+
+# Data checks run before anything is summarized. A failed check stops the run
+# (block_on_fail) and sends an alert, so a bad pull never becomes a report.
+checks:
+  block_on_fail: true
+  spend_tolerance_pct: 0.02   # campaign rows must add up to the account total within 2%
+  max_unmatched_pipeline_pct: 0.20  # warn when >20% of paid pipeline matches no campaign
 
 # CRM field names that hold the date, value and UTM attribution of each
 # opportunity/deal. Defaults follow the most common setup for each CRM;
-# rename them to match your instance.
+# rename them to match your instance. utm_medium and utm_id are optional:
+# leave blank if you don't capture them. attributed_date is optional too.
 crm_fields:
   hubspot:
     # Deals search API. createdate and amount are standard deal properties.
@@ -48,22 +127,55 @@ crm_fields:
     created: createdate
     amount: amount
     utm_source: utm_source
+    utm_medium: utm_medium
     utm_campaign: utm_campaign
+    utm_id: ""
+    attributed_date: ""
   salesforce:
     # SOQL over Opportunity. Fields can follow relationships with a dot,
     # e.g. utm_campaign: Campaign.Name to use the standard Campaign lookup.
+    #
+    # If your UTMs live on the Lead/Contact rather than the Opportunity (the
+    # usual setup), read them through the primary contact role instead:
+    #   object: OpportunityContactRole
+    #   where: IsPrimary = true
+    #   created: Opportunity.CreatedDate
+    #   amount: Opportunity.Amount
+    #   utm_source: Contact.UTM_Source__c
+    #   utm_medium: Contact.UTM_Medium__c
+    #   utm_campaign: Contact.UTM_Campaign__c
+    #   attributed_date: Contact.CreatedDate
+    # For multi-currency orgs, use amount: convertCurrency(Amount).
     object: Opportunity
+    where: ""
     created: CreatedDate
     amount: Amount
     utm_source: UTM_Source__c
+    utm_medium: UTM_Medium__c
     utm_campaign: UTM_Campaign__c
+    utm_id: ""
+    attributed_date: ""
   csv:
     # Column headers in your export (any CRM). One row per opportunity.
     # See examples/crm_export_template.csv.
     created: date
     amount: amount
     utm_source: utm_source
+    utm_medium: utm_medium
     utm_campaign: utm_campaign
+    utm_id: ""
+    attributed_date: ""
+
+# Conversion lag. Google Ads and Meta normally credit a conversion to the day of
+# the click, so last week keeps gaining conversions for days and always looks
+# worse than older weeks. Reporting by conversion date counts each conversion
+# on the day it happened, so a finished week is complete:
+#   Google Ads: metrics.conversions_by_conversion_date
+#   Meta:       action_report_time=conversion
+# LinkedIn only reports by click date, so its CPA/CVR flags are marked
+# provisional until the period is `conversion_maturity_days` old.
+conversions_by: conversion_date    # conversion_date | click_date
+conversion_maturity_days: 7
 
 # Meta reports conversions as a list of "actions". Pick the action types that
 # count as a conversion for your account.
@@ -81,7 +193,6 @@ rules:
   cpa_spike_pct: 0.30          # CPA up 30%+ vs baseline
   cvr_drop_pct: 0.25           # click-to-conversion rate down 25%+
   ctr_drop_pct: 0.30           # click-through rate down 30%+
-  pipeline_drop_pct: 0.40      # attributed pipeline down 40%+
   min_conversions: 20          # skip CPA/CVR rules when weekly conversions are too few to mean anything
   min_clicks: 100              # skip CTR/CVR rules on tiny traffic
 
@@ -95,3 +206,9 @@ report:
   title: Weekly Paid Media Report
   # Used for the Gmail draft. Leave recipients empty to create an unaddressed draft.
   recipients: []
+
+# Alerts. With SLACK_WEBHOOK_URL set, every run posts to Slack: "draft ready"
+# with the headline and flag count, or what failed and why.
+notify:
+  on_success: true
+  on_failure: true

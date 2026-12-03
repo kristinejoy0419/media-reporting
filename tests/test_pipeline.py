@@ -24,9 +24,10 @@ def settings(tmp_path, monkeypatch):
 
 
 def test_report_window_uses_last_complete_week():
-    hist, start, end = combine.report_window(date(2026, 12, 2), 6)
-    assert (start, end) == (WEEK_START, WEEK_END)
-    assert hist == date(2026, 10, 12)
+    w = combine.report_window(date(2026, 12, 2), 6)
+    assert (w.start, w.end) == (WEEK_START, WEEK_END)
+    assert w.baselines[-1][0] == date(2026, 10, 12) and len(w.baselines) == 6
+    assert w.is_week and w.compare_label == "average of the previous 6 weeks"
 
 
 def test_mock_run_end_to_end_catches_planted_problems(settings):
@@ -38,8 +39,9 @@ def test_mock_run_end_to_end_catches_planted_problems(settings):
     # Low-volume campaigns are not flagged on noise.
     assert not any(f.campaign_name == "ABM - Enterprise Tier 1" for f in result.flags)
     assert len(result.scorecard) == 9
-    for name in ("daily", "weekly", "scorecard", "flags"):
+    for name in ("daily", "periods", "scorecard", "flags", "pipeline_trend"):
         assert (settings.output_dir / WEEK_START.isoformat() / f"{name}.csv").exists()
+    assert (settings.output_dir / "report_log.csv").exists()
     draft = (settings.output_dir / WEEK_START.isoformat() / "report_draft.md").read_text()
     assert "## Recommended next steps" in draft and "Campaign scorecard" in draft
 
@@ -48,10 +50,10 @@ def test_quiet_week_has_no_flags(settings):
     """With no planted anomaly, the clean sample data should raise few or no flags."""
     from reporter.sources.mock_data import generate
 
-    hist_start, start, end = combine.report_window(date.today(), 6, WEEK_END)
-    ads, crm = generate(hist_start, end, anomaly_week_start=None)
-    weekly = combine.to_weekly(combine.combine_daily(ads, crm))
-    _, flags = rules.evaluate(weekly, start, settings)
+    w = combine.report_window(date.today(), 6, WEEK_END)
+    ads, crm = generate(w.baselines[-1][0], w.end, anomaly_week_start=None)
+    periods = combine.to_periods(combine.combine_daily(ads, crm), w)
+    _, flags = rules.evaluate(periods, w, settings)
     assert len(flags) <= 1
 
 
@@ -85,7 +87,7 @@ def test_crm_attribution_maps_utm_to_platform():
             {"date": "2026-11-24T12:00:00Z", "utm_source": "organic", "utm_campaign": "", "amount": 99999},
         ]
     )
-    out = aggregate_records(records, {"linkedin": "linkedin"})
+    out = aggregate_records(records, {"linkedin": "linkedin"})  # no paid identifier configured
     assert len(out) == 1
     assert out.iloc[0]["opportunities"] == 2 and out.iloc[0]["pipeline"] == 75000
 
@@ -121,9 +123,9 @@ def test_claude_summarizer_request_shape(settings):
 
 def test_template_summary_has_all_sections(settings):
     result = run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True)
-    weekly = pd.read_csv(settings.output_dir / WEEK_START.isoformat() / "weekly.csv", parse_dates=["week_start"])
-    weekly["week_start"] = weekly["week_start"].dt.date
-    payload = build_payload(result.scorecard, result.flags, WEEK_START, weekly)
+    periods = pd.read_csv(settings.output_dir / WEEK_START.isoformat() / "periods.csv", parse_dates=["period_start"])
+    periods["period_start"] = periods["period_start"].dt.date
+    payload = build_payload(result.scorecard, result.flags, result.window, periods)
     text = TemplateSummarizer().summarize(payload)
     for section in ("## Headline", "## What changed", "## Likely reasons", "## Recommended next steps", "## Needs your context"):
         assert section in text

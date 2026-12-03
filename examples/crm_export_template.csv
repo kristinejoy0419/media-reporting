@@ -1,5 +1,6 @@
-date,utm_source,utm_campaign,amount
-2026-11-24,linkedin,ABM - Enterprise Tier 1,48000
-2026-11-24,google,Search - Non-Brand,22000
-2026-11-25,facebook,Prospecting - Lookalike 1%,12500
-2026-11-26,organic,,30000
+date,utm_source,utm_medium,utm_campaign,utm_id,amount
+2026-11-24,linkedin,paid_social,ABM - Enterprise Tier 1,5201,48000
+2026-11-24,google,cpc,Search - Non-Brand,1102,22000
+2026-11-25,facebook,paid_social,Prospecting - Lookalike 1%,9301,12500
+2026-11-25,linkedin,organic_social,Company page post,,18000
+2026-11-26,organic,,,,30000

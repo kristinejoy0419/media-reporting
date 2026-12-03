@@ -24,8 +24,10 @@ HTML_SHELL = """<!doctype html>
 </body></html>"""
 
 
-def render(title: str, summary_md: str, scorecard_md: str) -> tuple[str, str]:
-    full_md = f"# {title}\n\n{summary_md}\n\n## Campaign scorecard\n\n{scorecard_md}\n"
+def render(title: str, summary_md: str, scorecard_md: str, status_md: str = "") -> tuple[str, str]:
+    """The draft: data status first (so the reviewer knows what it's based on), then the note and scorecard."""
+    status = f"{status_md}\n\n" if status_md else ""
+    full_md = f"# {title}\n\n{status}{summary_md}\n\n## Campaign scorecard\n\n{scorecard_md}\n"
     html = HTML_SHELL.format(title=title, body=md.markdown(full_md, extensions=["tables"]))
     return full_md, html
 
