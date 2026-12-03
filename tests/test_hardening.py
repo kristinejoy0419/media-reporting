@@ -423,3 +423,18 @@ def test_github_issue_opens_on_trouble_and_closes_when_clean(tmp_path, monkeypat
     session = IssueSession([{"number": 7}])
     assert sync(path, "https://run", session) == "closed #7"
     assert session.calls[-1] == ("patch", "https://api.github.com/repos/me/repo/issues/7", {"state": "closed"})
+
+
+def test_env_file_fills_blank_vars_but_not_set_ones(tmp_path, monkeypatch):
+    from reporter.config import load_env_file
+
+    f = tmp_path / ".env"
+    f.write_text("META_AD_ACCOUNT_ID=111\nMETA_ACCESS_TOKEN=from_file\nLINKEDIN_AD_ACCOUNT_ID=\n")
+    monkeypatch.setenv("META_AD_ACCOUNT_ID", "")          # unset GitHub secret arrives blank
+    monkeypatch.setenv("META_ACCESS_TOKEN", "from_secret")  # individual secret wins
+    monkeypatch.delenv("LINKEDIN_AD_ACCOUNT_ID", raising=False)
+    load_env_file(f)
+    import os
+    assert os.environ["META_AD_ACCOUNT_ID"] == "111"
+    assert os.environ["META_ACCESS_TOKEN"] == "from_secret"
+    assert "LINKEDIN_AD_ACCOUNT_ID" not in os.environ

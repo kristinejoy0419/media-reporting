@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "config"
@@ -100,10 +100,25 @@ def has_env(*names: str) -> bool:
     return all(env(n) for n in names)
 
 
+def load_env_file(path: Path) -> None:
+    """Load NAME=value lines from .env, filling any variable that is unset or blank.
+
+    In GitHub Actions the workflow writes the REPORTING_ENV secret to .env, and
+    unset individual secrets arrive as empty strings, so a plain
+    load_dotenv(override=False) would leave them blank. A non-empty individual
+    secret still wins over the file.
+    """
+    if not path.exists():
+        return
+    for key, value in dotenv_values(path).items():
+        if value and not env(key):
+            os.environ[key] = value
+
+
 def load_settings(
     settings_path: Path | None = None, budgets_path: Path | None = None
 ) -> Settings:
-    load_dotenv(ROOT / ".env")
+    load_env_file(ROOT / ".env")
     settings_path = settings_path or CONFIG_DIR / "settings.yaml"
     budgets_path = budgets_path or CONFIG_DIR / "budgets.yaml"
     raw = yaml.safe_load(settings_path.read_text()) or {}

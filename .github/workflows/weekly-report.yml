@@ -45,6 +45,9 @@ jobs:
     # Job-level so the steps' `if:` conditions can see whether they are set
     # (a step's own env isn't visible to its `if:`).
     env:
+      # One secret can hold every credential as .env lines (NAME=value). Any
+      # individual secret below that is set takes precedence over its line.
+      REPORTING_ENV: ${{ secrets.REPORTING_ENV }}
       GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
       GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -66,6 +69,9 @@ jobs:
           python-version: "3.12"
       - if: steps.gate.outputs.go == 'true'
         run: pip install -r requirements-live.txt
+      - name: Write credentials file
+        if: steps.gate.outputs.go == 'true' && env.REPORTING_ENV != ''
+        run: printf '%s\n' "$REPORTING_ENV" > .env
       - name: Write Google credentials
         if: steps.gate.outputs.go == 'true' && env.GOOGLE_SA_JSON != ''
         run: echo "$GOOGLE_SA_JSON" > service-account.json
@@ -133,13 +139,18 @@ jobs:
       # Catches failures before the report code could send its own alert
       # (e.g. a dependency install failing).
       - name: Alert on failure
-        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        if: failure() && (env.SLACK_WEBHOOK_URL != '' || env.REPORTING_ENV != '')
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # The report sends its own detailed alert once it has started; this
           # only covers crashes before that (no run_health.json yet).
           [ -f output/run_health.json ] && exit 0
+          URL="$SLACK_WEBHOOK_URL"
+          if [ -z "$URL" ]; then
+            URL=$(printf '%s\n' "$REPORTING_ENV" | sed -n 's/^SLACK_WEBHOOK_URL=//p' | tr -d "\"'\r" | head -n1)
+          fi
+          [ -z "$URL" ] && exit 0
           curl -sS -X POST -H 'Content-type: application/json' \
             --data "{\"text\":\":rotating_light: Weekly paid media report failed. Logs: $RUN_URL\"}" \
-            "$SLACK_WEBHOOK_URL"
+            "$URL"

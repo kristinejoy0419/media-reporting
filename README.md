@@ -290,7 +290,11 @@ GitHub's cron is UTC-only, so it is scheduled at both 14:00 and 15:00 UTC and
 a first step lets through only the one that lands at 7 AM Pacific, whether or
 not daylight saving is on. It can also be run by hand with a week, a custom
 range, a comparison and UTM filters. Add the credentials as repository
-secrets. The run uses `--require-live`, uploads the CSVs and draft as a 90-day
+secrets: either one secret named `REPORTING_ENV` holding the `.env` lines
+(`NAME=value`, one per line, as in `.env.example`), or one secret per
+variable. An individual secret that is set wins over its line in
+`REPORTING_ENV`. `GOOGLE_SA_JSON` and `GMAIL_TOKEN_JSON` hold whole JSON files,
+so they stay separate secrets. The run uses `--require-live`, uploads the CSVs and draft as a 90-day
 build artifact, creates the Gmail draft if configured, and posts to Slack when
 the draft is ready or when anything fails. Cron, Cloud Scheduler + Cloud Run,
 or Airflow work just as well, because the whole job is a single command.
