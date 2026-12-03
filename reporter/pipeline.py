@@ -8,6 +8,7 @@ from datetime import date, datetime, timezone
 import pandas as pd
 
 from . import combine, notify, rules, validate
+from .health import NEEDS_ATTENTION, SELF_FIXED, RunHealth, with_retries
 from .config import Settings
 from .deliver import deliver, render
 from .schema import empty_ads, empty_crm
@@ -31,6 +32,7 @@ class RunResult:
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     verification: str = ""
+    health: RunHealth = field(default_factory=RunHealth)
 
     @property
     def week_start(self) -> date:
@@ -71,8 +73,10 @@ def scorecard_markdown(scorecard: pd.DataFrame, window_weeks: int) -> str:
     return "\n".join([header, sep, *body])
 
 
-def status_markdown(status: dict, verification: str) -> str:
+def status_markdown(status: dict, verification: str, health: RunHealth | None = None) -> str:
     lines = ["## Data status"]
+    if health is not None:
+        lines.append("- " + health.markdown())
     for name, s in status["sources"].items():
         bits = [s["mode"]]
         if s.get("currency"):
@@ -109,31 +113,48 @@ def run(
     end: date | None = None,
     compare: str = "baseline",
     send_alerts: bool = True,
+    retry_sleep=None,
 ) -> RunResult:
+    """Run one report. Whatever happens, output/run_health.json says how it went."""
     today = today or date.today()
     window = combine.report_window(today, settings.baseline_weeks, week_ending, start, end, compare)
     title = report_title(settings, window)
+    health = RunHealth(period=f"{window.start.isoformat()} to {window.end.isoformat()}")
+    alerts = send_alerts and not local_only
     try:
-        result = _run(settings, window, title, today, mock, no_llm, local_only)
+        result = _run(settings, window, title, today, mock, no_llm, local_only, health, retry_sleep)
     except Exception as exc:
-        if send_alerts and not local_only:
-            notify.send(settings, notify.failure_text(title, str(exc)), "failure")
+        health.failed = True
+        if isinstance(exc, validate.DataCheckFailed):
+            for issue in exc.issues:
+                if issue.level == "block":
+                    health.add("checks", issue.source, issue.message)
+        else:
+            health.add("run", "pipeline", f"{type(exc).__name__}: {exc}")
+        health.write(settings.output_dir, title)
+        if alerts:
+            notify.send(settings, notify.failure_text(title, str(exc), health), "failure")
         raise
-    if send_alerts and not local_only:
+    health.write(settings.output_dir, title)
+    if alerts:
         headline = result.summary.split("## What changed")[0].replace("## Headline", "").strip()
         notify.send(settings, notify.draft_ready_text(title, headline, len(result.flags), result.delivery,
-                                                      result.notes), "success")
+                                                      result.notes, health), "success")
     return result
 
 
 def _run(settings: Settings, window: combine.Window, title: str, today: date, mock: bool, no_llm: bool,
-         local_only: bool) -> RunResult:
+         local_only: bool, health: RunHealth, retry_sleep=None) -> RunResult:
     log.info("Report period %s to %s, compared with %s", window.start, window.end, window.compare_label)
     pcfg = settings.pipeline
     window_weeks = int(pcfg["window_weeks"])
     ranges = window.fetch_ranges(pipeline_weeks=window_weeks * (int(pcfg["baseline_windows"]) + 1))
     reporting, checks = settings.reporting, settings.checks
     strict = settings.require_live and not mock
+    retry_kw = {"sleep": retry_sleep} if retry_sleep else {}
+
+    def retried(fn, step, source):
+        return with_retries(fn, health, step, source, **retry_kw)
 
     # 1. Build sources and pre-flight (tokens work, nothing about to expire) ------
     ad_sources = build_ad_sources(settings, mock, anomaly_week_start=window.start)
@@ -145,26 +166,31 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
     for src in [*ad_sources, crm_source]:
         name = getattr(src, "platform", None) or f"crm:{src.name}"
         try:
-            for w in src.check():
+            for w in retried(src.check, "preflight", name):
                 issues.append(validate.Issue("warn", name, w))
+                health.add("preflight", name, w)
             usable.append(src)
         except Exception as exc:
             log.exception("%s pre-flight check failed", name)
             errors.append(f"{name}: {exc}")
+            health.add("preflight", name, str(exc), auto_fix="left this source out of the report")
     if strict and errors:
         raise RuntimeError("Pre-flight failed: " + "; ".join(errors))
 
-    # 2. Extract ----------------------------------------------------------------
+    # 2. Extract (each call retried with backoff) ------------------------------------
     frames = []
     for src in ad_sources:
         if src not in usable:
             continue
         try:
-            df = pd.concat([src.fetch_daily(s, e) for s, e in ranges], ignore_index=True)
-            total = src.fetch_account_total(window.start, window.end) if src.mode == "live" else None
+            df = pd.concat([retried(lambda s=s, e=e: src.fetch_daily(s, e), "extract", src.platform)
+                            for s, e in ranges], ignore_index=True)
+            total = (retried(lambda: src.fetch_account_total(window.start, window.end), "extract", src.platform)
+                     if src.mode == "live" else None)
         except Exception as exc:  # one platform failing shouldn't sink a non-strict run
             log.exception("%s fetch failed", src.platform)
             errors.append(f"{src.platform}: {exc}")
+            health.add("extract", src.platform, str(exc), auto_fix="retried 3 times, then left it out of the report")
             continue
         df, fx_issues = validate.convert_currency(df, src.platform, src.currency, reporting)
         issues += fx_issues
@@ -174,11 +200,12 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
         frames.append(df)
     ads = pd.concat(frames, ignore_index=True) if frames else empty_ads()
     crm = empty_crm()
+    crm_stats: dict = {}
     if crm_source in usable:
         try:
-            crm_frames, crm_stats = [], {}
+            crm_frames = []
             for s, e in ranges:
-                crm_frames.append(crm_source.fetch_daily(s, e))
+                crm_frames.append(retried(lambda s=s, e=e: crm_source.fetch_daily(s, e), "extract", f"crm:{crm_source.name}"))
                 for k, v in (getattr(crm_source, "stats", {}) or {}).items():
                     crm_stats[k] = crm_stats.get(k, 0) + v if isinstance(v, (int, float)) else v
             crm = pd.concat(crm_frames, ignore_index=True)
@@ -186,8 +213,8 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
             log.exception("CRM fetch failed")
             errors.append(f"crm: {exc}")
             crm_stats = {}
-    else:
-        crm_stats = {}
+            health.add("extract", f"crm:{crm_source.name}", str(exc),
+                       auto_fix="retried 3 times, then reported without pipeline")
     if strict and errors:
         raise RuntimeError("Data pull failed: " + "; ".join(errors))
 
@@ -208,7 +235,10 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
     # 4. Combine and check ------------------------------------------------------
     match_stats: dict = {}
     daily = combine.combine_daily(ads, crm, match_stats)
-    issues += validate.check_crm(crm_source.name, crm_stats, match_stats, float(checks["max_unmatched_pipeline_pct"]))
+    crm_issues = validate.check_crm(crm_source.name, crm_stats, match_stats, float(checks["max_unmatched_pipeline_pct"]))
+    issues += crm_issues
+    for issue in crm_issues:  # attribution problems need a person to fix the UTMs
+        health.add("checks", issue.source, issue.message, auto_fix="reported with the affected pipeline left unmatched")
     zones = {s.platform: s.timezone for s in ad_sources if s in usable}
     issues += validate.check_timezones(zones, reporting["timezone"])
     blocking = [i for i in issues if i.level == "block"]
@@ -243,16 +273,20 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
     payload = build_payload(scorecard, flags, window, periods, trend, status)
     summarizer = build_summarizer(settings, no_llm)
     try:
-        summary = summarizer.summarize(payload)
+        summary = retried(lambda: summarizer.summarize(payload), "summary", summarizer.name)
         bad = unverified_numbers(summary, payload)
         if bad and summarizer.name != "template":
             log.warning("Summary used numbers not in the data (%s); asking for a rewrite", bad)
+            first_bad = bad
             summary = summarizer.summarize(
                 payload,
                 feedback=f"Your previous draft used these figures that are not in the data: {', '.join(bad)}. "
                          "Rewrite the note using only numbers from the data.",
             )
             bad = unverified_numbers(summary, payload)
+            if not bad:
+                health.add("summary", summarizer.name, f"draft used figures not in the data ({', '.join(first_bad)})",
+                           SELF_FIXED, auto_fix="asked Claude to rewrite it; the rewrite checked out")
         if bad:
             raise ValueError(f"summary used numbers not in the data: {', '.join(bad)}")
         verification = "every figure in the summary matches the data"
@@ -261,27 +295,40 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
         errors.append(f"summary: {exc}")
         summary = TemplateSummarizer().summarize(payload)
         verification = f"Claude's draft was replaced by the template draft ({exc})"
+        health.add("summary", summarizer.name, str(exc), SELF_FIXED,
+                   auto_fix="used the template draft, which only uses numbers from the data")
     modes["summary"] = summarizer.name
 
-    # 7. Store, with history -----------------------------------------------------
+    # 7. Draft for review -----------------------------------------------------------
+    full_md, html = render(title, summary, scorecard_markdown(scorecard, window_weeks),
+                           status_markdown(status, verification, health))
+    folder = settings.output_dir / window.start.isoformat()
+    try:
+        delivery = deliver(settings, folder, title, full_md, html, local_only)
+    except Exception as exc:  # Gmail failing still leaves the draft files
+        log.exception("Delivery failed")
+        delivery = {"files": [str(folder / "report_draft.md"), str(folder / "report_draft.html")], "gmail_draft_id": None}
+        health.add("delivery", "gmail", str(exc), auto_fix="the draft is still saved as files in the build artifact")
+
+    # 8. Store, with history (incidents included) -------------------------------------
     flags_df = rules.flags_frame(flags)
     report_log = pd.DataFrame([{
         "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "period_start": window.start, "period_end": window.end, "compared_with": window.compare_label,
         "sources": "; ".join(f"{k}={v}" for k, v in modes.items()),
-        "flags": len(flags), "notes": " | ".join(notes), "verification": verification, "summary": summary,
+        "flags": len(flags), "run_health": health.summary_line(), "notes": " | ".join(notes),
+        "verification": verification, "summary": summary,
     }])
-    store = build_store(settings, local_only)
-    location = store.write(
-        window.start,
-        {"daily": daily, "periods": periods, "scorecard": scorecard, "flags": flags_df,
-         "pipeline_trend": trend, "report_log": report_log},
-    )
+    tables = {"daily": daily, "periods": periods, "scorecard": scorecard, "flags": flags_df,
+              "pipeline_trend": trend, "report_log": report_log, "incidents": health.frame()}
+    try:
+        store = build_store(settings, local_only)
+        location = retried(lambda: store.write(window.start, tables), "store", settings.store)
+    except Exception as exc:
+        log.exception("Store write failed")
+        health.add("store", settings.store, str(exc), auto_fix="wrote local CSVs instead")
+        from .stores import CsvStore
 
-    # 8. Draft for review -----------------------------------------------------------
-    full_md, html = render(title, summary, scorecard_markdown(scorecard, window_weeks),
-                           status_markdown(status, verification))
-    folder = settings.output_dir / window.start.isoformat()
-    delivery = deliver(settings, folder, title, full_md, html, local_only)
+        location = CsvStore(settings.output_dir).write(window.start, tables)
 
-    return RunResult(window, modes, flags, scorecard, summary, location, delivery, errors, notes, verification)
+    return RunResult(window, modes, flags, scorecard, summary, location, delivery, errors, notes, verification, health)

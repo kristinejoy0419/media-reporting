@@ -324,3 +324,102 @@ def test_utm_filters_limit_the_report(settings):
 def test_period_budget_scales_with_range():
     assert rules.period_budget(3000, date(2026, 11, 1), date(2026, 11, 30)) == pytest.approx(3000)
     assert rules.weekly_budget(3000, WEEK_START) == pytest.approx(700)
+
+
+# --- 12. Run health ----------------------------------------------------------------------
+
+from reporter.health import RunHealth, with_retries  # noqa: E402
+
+
+def test_retry_that_works_is_recorded_as_self_fixed():
+    health, calls = RunHealth(), []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 2:
+            raise ConnectionError("connection reset")
+        return "ok"
+
+    assert with_retries(flaky, health, "extract", "meta", sleep=lambda s: None) == "ok"
+    assert health.state == "self-fixed" and "attempt 2" in health.incidents[0].auto_fix
+
+
+def test_config_errors_are_not_retried():
+    health, calls = RunHealth(), []
+
+    def bad():
+        calls.append(1)
+        raise ValueError("missing columns")
+
+    with pytest.raises(ValueError):
+        with_retries(bad, health, "extract", "crm:csv", sleep=lambda s: None)
+    assert len(calls) == 1
+
+
+def test_a_source_that_keeps_failing_needs_attention(settings, monkeypatch):
+    from reporter.sources import MockAdSource
+
+    def boom(self, start, end):
+        if self.platform == "meta":
+            raise ConnectionError("503 from graph.facebook.com")
+        return orig(self, start, end)
+
+    orig = MockAdSource.fetch_daily
+    monkeypatch.setattr(MockAdSource, "fetch_daily", boom)
+    result = pipeline.run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True,
+                          retry_sleep=lambda s: None)
+    assert result.health.state == "needs attention"
+    inc = result.health.open_incidents[0]
+    assert inc.source == "meta" and "retried 3 times" in inc.auto_fix and inc.how_to_fix
+    draft = (settings.output_dir / WEEK_START.isoformat() / "report_draft.md").read_text()
+    assert "needs attention" in draft
+    assert (settings.output_dir / "incidents.csv").exists()
+
+
+def test_failed_run_still_writes_health(settings):
+    import json
+
+    settings.raw["require_live"] = True
+    with pytest.raises(MissingCredentials):
+        pipeline.run(settings, week_ending=WEEK_END, no_llm=True, local_only=True)
+    health = json.loads((settings.output_dir / "run_health.json").read_text())
+    assert health["state"] == "failed"
+    assert "repository secret" in health["incidents"][0]["how_to_fix"]
+
+
+class IssueSession:
+    def __init__(self, open_issues):
+        self.headers, self.open_issues, self.calls = {}, open_issues, []
+
+    def get(self, url, params=None, timeout=None):
+        return FakeResponse(self.open_issues)
+
+    def post(self, url, json=None, timeout=None):
+        self.calls.append(("post", url, json))
+        return FakeResponse({"number": 7})
+
+    def patch(self, url, json=None, timeout=None):
+        self.calls.append(("patch", url, json))
+        return FakeResponse({})
+
+
+def test_github_issue_opens_on_trouble_and_closes_when_clean(tmp_path, monkeypatch):
+    import json
+
+    from reporter.github_issue import sync
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "me/repo")
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    path = tmp_path / "run_health.json"
+    h = RunHealth(period="2026-11-23 to 2026-11-29")
+    h.add("extract", "linkedin", "401 Client Error: Unauthorized")
+    h.write(tmp_path, "Weekly report")
+    session = IssueSession([])
+    assert sync(path, "https://run", session) == "opened #7"
+    body = session.calls[0][2]["body"]
+    assert "Reconnect the account" in body and session.calls[0][2]["labels"] == ["report-health"]
+
+    path.write_text(json.dumps({"state": "healthy", "summary": "healthy: nothing went wrong", "incidents": []}))
+    session = IssueSession([{"number": 7}])
+    assert sync(path, "https://run", session) == "closed #7"
+    assert session.calls[-1] == ("patch", "https://api.github.com/repos/me/repo/issues/7", {"state": "closed"})

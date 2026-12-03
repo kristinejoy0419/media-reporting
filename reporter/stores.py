@@ -5,7 +5,8 @@ Each store receives the same tables:
   periods     the report period and comparison periods, per campaign
   scorecard   report period per campaign, with baseline and pacing next to actuals
   flags       what the rules engine flagged
-  report_log  one row per run: period, sources, checks, flags and the summary text
+  report_log  one row per run: period, sources, run health, flags and the summary text
+  incidents   every problem in every run: what broke, whether it fixed itself, how to fix it
 
 History is kept: every store tags rows with `report_period_start` and replaces
 only that period on a re-run, so earlier reports stay queryable (what did the
@@ -33,7 +34,7 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     return out.round(4).astype(object).where(out.notna(), "")
 
 
-APPEND_ONLY = {"report_log"}   # tables that keep every run, not one copy per period
+APPEND_ONLY = {"report_log", "incidents"}   # tables that keep every run, not one copy per period
 
 
 def _tag(df: pd.DataFrame, period_start: date) -> pd.DataFrame:

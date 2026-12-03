@@ -175,6 +175,35 @@ they have (a planned budget change, a landing page launch), then sends it.
 
 ---
 
+## When something goes wrong
+
+Every run records its **health** in one place, whether or not it finished:
+
+| State | Meaning |
+|---|---|
+| healthy | nothing went wrong |
+| self-fixed | something failed and the pipeline recovered on its own (a retry worked, or the template draft stood in for Claude) |
+| needs attention | a draft was made, but something needs a person (a platform kept failing, a token is about to expire, UTMs don't match) |
+| failed | no draft; the run stopped (missing credentials, failed data checks) |
+
+Each problem is an **incident** with the step, the source, what happened,
+what the pipeline did about it, and **how to fix it**. You can find them in:
+
+- **The GitHub Issues tab.** The scheduled workflow keeps one issue,
+  *Weekly report needs attention* (label `report-health`), open while a run
+  needs a person, comments on it after each bad run, and closes it after the
+  next clean one.
+- **Slack.** The draft-ready or failure message lists open incidents and their fixes.
+- **The draft.** The data status block opens with the run health.
+- **History.** There's an `incidents` table in Sheets or BigQuery (and
+  `output/incidents.csv`), `output/run_health.json` for the latest run, and
+  a `run_health` column in `report_log`.
+
+Self-healing is deliberately limited to things a retry can fix. API calls are
+retried three times with backoff (network errors, 5xx, 429). Config problems
+(a missing secret, a wrong field name, a rejected token) aren't retried; they
+go straight to "needs attention" with the fix.
+
 ## Quick start
 
 ```bash
@@ -279,6 +308,8 @@ reporter/
   verify.py         checks every number in the summary against the data
   deliver.py        Markdown/HTML draft and Gmail draft
   notify.py         Slack "draft ready" and failure alerts
+  health.py         run health, incidents, retries with backoff
+  github_issue.py   opens/closes the "needs attention" GitHub issue
   pipeline.py       one run, step by step
 config/
   settings.yaml     sources, thresholds, attribution, model

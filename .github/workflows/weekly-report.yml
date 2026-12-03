@@ -39,6 +39,9 @@ env:
 jobs:
   report:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write      # to open/close the "Weekly report needs attention" issue
     # Job-level so the steps' `if:` conditions can see whether they are set
     # (a step's own env isn't visible to its `if:`).
     env:
@@ -119,6 +122,14 @@ jobs:
           name: paid-media-report
           path: output/
           retention-days: 90
+      # One GitHub issue stays open while a run needs a person, listing what broke
+      # and how to fix it; the next clean run closes it.
+      - name: Update the report-health issue
+        if: always() && steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python -m reporter health-issue --run-url "$RUN_URL"
       # Catches failures before the report code could send its own alert
       # (e.g. a dependency install failing).
       - name: Alert on failure
@@ -126,6 +137,9 @@ jobs:
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # The report sends its own detailed alert once it has started; this
+          # only covers crashes before that (no run_health.json yet).
+          [ -f output/run_health.json ] && exit 0
           curl -sS -X POST -H 'Content-type: application/json' \
             --data "{\"text\":\":rotating_light: Weekly paid media report failed. Logs: $RUN_URL\"}" \
             "$SLACK_WEBHOOK_URL"

@@ -6,6 +6,10 @@
     python -m reporter run --start 2026-11-01 --end 2026-11-30 --compare previous
     python -m reporter run --utm-source linkedin --utm-medium paid_social --utm-campaign webinar
     python -m reporter run --require-live           # scheduled runs: fail instead of using sample data
+    python -m reporter health-issue                 # open/close the GitHub issue from output/run_health.json
+
+Exit codes: 0 healthy or self-fixed, 1 needs attention (draft made), 2 data checks
+failed, 3 the run failed. output/run_health.json says what happened either way.
 """
 from __future__ import annotations
 
@@ -43,7 +47,17 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--utm-medium", type=_csv, help="Only these utm_medium values, comma-separated")
     r.add_argument("--utm-campaign", type=_csv, help="Only campaigns whose name contains one of these, comma-separated")
     r.add_argument("-v", "--verbose", action="store_true")
+    h = sub.add_parser("health-issue", help="Open, update or close the GitHub issue for the latest run's health")
+    h.add_argument("--path", default="output/run_health.json")
+    h.add_argument("--run-url", default="")
     args = parser.parse_args(argv)
+    if args.command == "health-issue":
+        from pathlib import Path
+
+        from .github_issue import sync
+
+        print(sync(Path(args.path), args.run_url))
+        return 0
     if (args.start is None) != (args.end is None):
         parser.error("--start and --end go together")
 
@@ -79,7 +93,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Stopped: the data checks failed, so no draft was written.")
         for issue in exc.issues:
             print(f"  [{issue.level}] {issue}")
+        print(f"Run health written to {settings.output_dir / 'run_health.json'}")
         return 2
+    except Exception as exc:  # noqa: BLE001 - report it, then fail the job
+        logging.getLogger("reporter").exception("Run failed")
+        print(f"Run failed: {exc}")
+        print(f"Run health written to {settings.output_dir / 'run_health.json'}")
+        return 3
 
     print(f"Report period: {result.window.start} to {result.window.end} (vs {result.window.compare_label})")
     print("Sources:   " + ", ".join(f"{k}={v}" for k, v in result.modes.items()))
@@ -88,6 +108,9 @@ def main(argv: list[str] | None = None) -> int:
         owner = f" -> {f.owner}" if f.owner else ""
         print(f"  [{f.severity}{', provisional' if f.provisional else ''}] {f.platform} / {f.campaign_name}: {f.detail}{owner}")
     print(f"Summary:   {result.verification}")
+    print(f"Health:    {result.health.summary_line()}")
+    for i in result.health.incidents:
+        print(f"  [{i.status}] {i.source} ({i.step}): {i.what}" + (f" -> {i.how_to_fix}" if i.how_to_fix else ""))
     print(f"Data:      {result.store_location}")
     for p in result.delivery["files"]:
         print(f"Draft:     {p}")
@@ -97,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Note:      {n}")
     if result.errors:
         print("Errors:    " + "; ".join(result.errors))
-    return 1 if result.errors else 0
+    return 1 if result.health.state == "needs attention" else 0
 
 
 if __name__ == "__main__":
