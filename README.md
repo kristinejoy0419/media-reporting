@@ -332,3 +332,8 @@ tests/              rules, joins, connectors (faked HTTP), checks, end-to-end mo
   auditable and tunable, and the LLM only sees a small, pre-computed payload,
   which keeps cost low and the output grounded.
 - **A person stays in the loop.** The output is a draft, never a sent email.
+
+## Dashboard
+
+The Media Pulse reporting dashboard (sample data) lives in `docs/index.html` and is published with GitHub Pages:
+https://kristinejoy0419.github.io/media-reporting/
