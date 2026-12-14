@@ -113,3 +113,73 @@ def generate(start: date, end: date, anomaly_week_start: date | None) -> tuple[p
             )
         day += timedelta(days=1)
     return normalize_ads(pd.DataFrame(ad_rows)), normalize_crm(pd.DataFrame(crm_rows))
+
+
+# Sample ads for the UTM audit, with the tagging mistakes teams actually make
+# planted in a few of them. Columns follow utm_audit.AD_COLUMNS.
+_SITE = "https://www.yourco.com"
+_GOOD_SUFFIX = "utm_source=google&utm_medium=cpc&utm_campaign={campaign}&utm_id={{campaignid}}"
+SAMPLE_AD_URLS: list[dict] = [
+    # Google Ads: a campaign-level suffix tags every ad in a campaign.
+    *[{"platform": "google_ads", "campaign_id": "1101", "campaign_name": "Search - Brand", "group_name": "Brand core",
+       "ad_id": f"g11{i}", "ad_name": f"RSA brand {i}", "status": "ENABLED", "url": f"{_SITE}/",
+       "suffix": _GOOD_SUFFIX.format(campaign="search_brand"), "suffix_level": "campaign"} for i in range(1, 5)],
+    *[{"platform": "google_ads", "campaign_id": "1102", "campaign_name": "Search - Non-Brand", "group_name": g,
+       "ad_id": f"g12{i}", "ad_name": f"RSA {g.lower()} {i}", "status": "ENABLED", "url": f"{_SITE}/platform/",
+       "suffix": _GOOD_SUFFIX.format(campaign="search_non-brand"), "suffix_level": "campaign"}
+      for i, g in enumerate(["Reporting software", "Reporting software", "Dashboards"], 1)],
+    # An ad-level suffix someone typed by hand overrides the campaign one.
+    {"platform": "google_ads", "campaign_id": "1102", "campaign_name": "Search - Non-Brand", "group_name": "Competitors",
+     "ad_id": "g124", "ad_name": "RSA competitor 1", "status": "ENABLED", "url": f"{_SITE}/compare/",
+     "suffix": "utm_source=Google&utm_medium=CPC&utm_campaign=Search - Non-Brand", "suffix_level": "ad"},
+    # Performance Max: no suffix at all.
+    *[{"platform": "google_ads", "campaign_id": "1103", "campaign_name": "PMax - Demo Requests", "group_name": g,
+       "ad_id": f"ag-13{i}", "ad_name": f"Asset group: {g}", "status": "ENABLED", "url": f"{_SITE}/demo/",
+       "suffix": "", "suffix_level": ""} for i, g in enumerate(["Mid-market", "Enterprise"], 1)],
+
+    # LinkedIn: tags live in each post's link.
+    *[{"platform": "linkedin", "campaign_id": "5201", "campaign_name": "ABM - Enterprise Tier 1", "group_name": "",
+       "ad_id": f"l21{i}", "ad_name": f"Enterprise case study {i}", "status": "ACTIVE",
+       "url": f"{_SITE}/customers/enterprise/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_content=case_study_{i}",
+       "suffix": "", "suffix_level": ""} for i in range(1, 4)],
+    # A parameter that isn't in the taxonomy: a person decides whether it stays.
+    {"platform": "linkedin", "campaign_id": "5201", "campaign_name": "ABM - Enterprise Tier 1", "group_name": "",
+     "ad_id": "l214", "ad_name": "Enterprise ROI calculator", "status": "ACTIVE",
+     "url": f"{_SITE}/roi/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_campaign_id=5201",
+     "suffix": "", "suffix_level": ""},
+    # Tagged like an organic post, so its pipeline would be counted as organic.
+    *[{"platform": "linkedin", "campaign_id": "5202", "campaign_name": "Thought Leadership - Retargeting", "group_name": "",
+       "ad_id": f"l22{i}", "ad_name": f"Founder post {i}", "status": "ACTIVE",
+       "url": f"{_SITE}/blog/state-of-b2b-paid-media/?utm_source=linkedin&utm_medium=social&utm_campaign=thought_leadership",
+       "suffix": "", "suffix_level": ""} for i in range(1, 3)],
+    # A misspelled parameter, so utm_campaign never arrives.
+    {"platform": "linkedin", "campaign_id": "5203", "campaign_name": "Lead Gen Forms - Ebook", "group_name": "",
+     "ad_id": "l231", "ad_name": "Ebook single image", "status": "ACTIVE",
+     "url": f"{_SITE}/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campain=ebook_q4",
+     "suffix": "", "suffix_level": ""},
+    {"platform": "linkedin", "campaign_id": "5203", "campaign_name": "Lead Gen Forms - Ebook", "group_name": "",
+     "ad_id": "l232", "ad_name": "Ebook carousel", "status": "PAUSED",
+     "url": f"{_SITE}/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=lead_gen_forms_ebook",
+     "suffix": "", "suffix_level": ""},
+
+    # Meta: the link is clean, the ad's URL parameters carry the tags.
+    *[{"platform": "meta", "campaign_id": "9301", "campaign_name": "Prospecting - Lookalike 1%", "group_name": "LAL 1% US",
+       "ad_id": f"m31{i}", "ad_name": f"Video {i}", "status": "ACTIVE", "url": f"{_SITE}/demo/",
+       "suffix": "utm_source=fb&utm_medium=paidsocial&utm_campaign={{campaign.name}}", "suffix_level": "ad URL parameters"}
+      for i in range(1, 4)],
+    # Tags both in the link and in URL parameters, and on http.
+    *[{"platform": "meta", "campaign_id": "9302", "campaign_name": "Retargeting - Site Visitors", "group_name": "Visitors 30d",
+       "ad_id": f"m32{i}", "ad_name": f"Testimonial {i}", "status": "ACTIVE",
+       "url": "http://yourco.com/pricing?utm_source=facebook",
+       "suffix": "utm_source=facebook&utm_medium=paid_social&utm_campaign=retargeting_site_visitors",
+       "suffix_level": "ad URL parameters"} for i in range(1, 3)],
+    # Copied from a Google ad: the wrong utm_source and medium for Meta.
+    {"platform": "meta", "campaign_id": "9303", "campaign_name": "Webinar Promo - Q4", "group_name": "Webinar registrants LAL",
+     "ad_id": "m331", "ad_name": "Webinar speaker card", "status": "ACTIVE",
+     "url": f"{_SITE}/webinars/q4-planning/?utm_source=google&utm_medium=cpc&utm_campaign=webinar_promo_q4",
+     "suffix": "", "suffix_level": ""},
+    {"platform": "meta", "campaign_id": "9303", "campaign_name": "Webinar Promo - Q4", "group_name": "Webinar registrants LAL",
+     "ad_id": "m332", "ad_name": "Webinar countdown", "status": "ACTIVE",
+     "url": f"{_SITE}/webinars/q4-planning/?utm_source=facebook&utm_medium=paid_social&utm_campaign=webinar_promo_q4",
+     "suffix": "", "suffix_level": ""},
+]

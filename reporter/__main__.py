@@ -6,6 +6,7 @@
     python -m reporter run --start 2026-11-01 --end 2026-11-30 --compare previous
     python -m reporter run --utm-source linkedin --utm-medium paid_social --utm-campaign webinar
     python -m reporter run --require-live           # scheduled runs: fail instead of using sample data
+    python -m reporter utm-audit --mock             # check every ad URL against the UTM taxonomy
     python -m reporter health-issue                 # open/close the GitHub issue from output/run_health.json
 
 Exit codes: 0 healthy or self-fixed, 1 needs attention (draft made), 2 data checks
@@ -47,6 +48,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--utm-medium", type=_csv, help="Only these utm_medium values, comma-separated")
     r.add_argument("--utm-campaign", type=_csv, help="Only campaigns whose name contains one of these, comma-separated")
     r.add_argument("-v", "--verbose", action="store_true")
+    a = sub.add_parser("utm-audit", help="Pull every ad's landing page URL and check it against the UTM taxonomy")
+    a.add_argument("--mock", action="store_true", help="Use the sample ads")
+    a.add_argument("--local", action="store_true", help="Write files to output/utm_audit only, not Sheets/BigQuery")
+    a.add_argument("--platform", type=_csv, help="Only these platforms: google_ads, linkedin, meta")
+    a.add_argument("--require-live", action="store_true", help="Fail instead of using sample ads for a platform")
+    a.add_argument("-v", "--verbose", action="store_true")
     h = sub.add_parser("health-issue", help="Open, update or close the GitHub issue for the latest run's health")
     h.add_argument("--path", default="output/run_health.json")
     h.add_argument("--run-url", default="")
@@ -58,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
 
         print(sync(Path(args.path), args.run_url))
         return 0
+    if args.command == "utm-audit":
+        return _utm_audit(args)
     if (args.start is None) != (args.end is None):
         parser.error("--start and --end go together")
 
@@ -121,6 +130,31 @@ def main(argv: list[str] | None = None) -> int:
     if result.errors:
         print("Errors:    " + "; ".join(result.errors))
     return 1 if result.health.state == "needs attention" else 0
+
+
+def _utm_audit(args) -> int:
+    from .utm_audit import run_audit
+
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
+                        format="%(levelname)s %(name)s: %(message)s")
+    settings = load_settings()
+    if args.require_live:
+        settings.raw["require_live"] = True
+    result = run_audit(settings, mock=args.mock, platforms=args.platform, local_only=args.local)
+    s = result.summary()
+    print("Sources:   " + ", ".join(f"{k}={v}" for k, v in result.modes.items()))
+    print(f"Checked:   {s['urls']} unique URLs across {s['ads']} ads")
+    print(f"Result:    {s['pass']} pass, {s['fix']} auto-fixable, {s['review']} need review")
+    for _, r in result.urls[result.urls["status"] != "pass"].iterrows():
+        print(f"  [{r['status']}] {r['platform_label']} / {r['campaign_name']} ({r['ads']} ads): {r['issues']}")
+        if r["clean_url"] and r["clean_url"] != r["final_url"]:
+            print(f"      clean: {r['clean_url']}")
+    for _, c in result.campaigns[~result.campaigns["consistent"]].iterrows():
+        print(f"  [mixed] {c['platform_label']} / {c['campaign_name']} uses several utm_campaign values: "
+              f"{c['utm_campaign_values']}")
+    print(f"Files:     {settings.output_dir / 'utm_audit'}")
+    errors = [k for k, v in result.modes.items() if v.startswith("error")]
+    return 3 if errors else (1 if s["review"] else 0)
 
 
 if __name__ == "__main__":

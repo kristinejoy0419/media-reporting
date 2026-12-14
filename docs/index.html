@@ -216,6 +216,41 @@ td.m{font-size:11.5px;color:var(--muted)}
 .inc .fix{background:var(--sunk);border-radius:8px;padding:6px 8px}
 .inc .btns{margin-top:2px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+/* UTM audit */
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--sunk);padding:1px 5px;border-radius:5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+.seg button{border:0;border-right:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 14px;cursor:pointer;font-family:var(--f-display);font-style:italic;font-weight:600;font-size:13px}
+.seg button:last-child{border-right:0}
+.seg button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.ufilters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.ufilters input[type=text]{width:auto;flex:1;min-width:180px}
+.ugroups{display:flex;flex-direction:column;gap:14px}
+.ugrp{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.ugh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;background:var(--accent-soft)}
+.ugh .gt{font-family:var(--f-display);font-style:italic;font-weight:600;font-size:16px}
+.ugh .gc{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.ugh .where{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.urow{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border-top:1px solid var(--line);background:var(--surface)}
+.urow:first-of-type{border-top:0}
+.urow .ut{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.urow .lp{font-weight:600;font-size:13px;word-break:break-all}
+.urow .ads{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.prm{display:flex;flex-wrap:wrap;gap:5px}
+.pc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 7px;border-radius:6px;background:var(--sunk);color:var(--ink);border:1px solid var(--line);word-break:break-all}
+.pc.bad{background:var(--over-soft);color:var(--over);border-color:transparent}
+.pc.gone{background:var(--over-soft);color:var(--over);text-decoration:line-through;border-color:transparent}
+.pc.add{background:var(--green-soft);color:var(--green);border:1px dashed var(--green)}
+.pc .to{color:var(--green);font-weight:700}
+.uiss{margin:0;padding-left:18px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.uiss li.rv{color:var(--flag);font-weight:600}
+.clean{display:flex;gap:8px;align-items:flex-start;background:var(--green-soft);border-radius:10px;padding:7px 10px}
+.clean.rv{background:var(--flag-soft)}
+.clean code{background:transparent;padding:0;flex:1;word-break:break-all;font-size:11.5px;line-height:1.5}
+.clean .btn{flex:none}
+.tout{display:flex;flex-direction:column;gap:8px}
+.chip.rv{background:var(--flag-soft);color:var(--flag)}
+@media (max-width:980px){#view-utm .out{order:-1}}
+.ugrp .more{padding:8px 14px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);background:var(--surface)}
 </style>
 
 <div class="wrap">
@@ -237,6 +272,7 @@ td.m{font-size:11.5px;color:var(--muted)}
   <nav class="views" role="tablist" aria-label="Views">
     <button role="tab" aria-selected="true" data-view="report">Report<span class="amt" id="view-range">Nov 23 – 29</span></button>
     <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">7 connected · Mondays 7 AM</span></button>
+    <button role="tab" aria-selected="false" data-view="utm">UTM audit<span class="amt">URLs</span></button>
   </nav>
   <div class="range" role="group" aria-label="Date range">
     <label class="f" for="preset">Date range
@@ -362,6 +398,75 @@ td.m{font-size:11.5px;color:var(--muted)}
       <div class="btns"><button class="btn dark" id="sched-save">Save schedule</button><button class="btn" id="sched-pause">Pause</button><button class="btn" id="sched-test">Send me a test now</button></div>
       <span class="note" id="sched-note">Uses the UTM filters and sign-ins above. Runs on GitHub Actions, so nothing has to stay open.</span>
     </div>
+  </section>
+
+  <section class="layout" id="view-utm" hidden>
+    <aside class="rail">
+      <details open>
+        <summary>Your taxonomy <span class="hint">settings.yaml</span></summary>
+        <div class="sec">
+          <div class="src" id="tax-list"></div>
+          <div class="note">Values are lowercased, spaces become <b>_</b>, and anything outside a–z, 0–9, _ . - is stripped. Placeholders like <code>{campaignid}</code> and <code>{{campaign.name}}</code> pass as they are.</div>
+        </div>
+      </details>
+      <details open>
+        <summary>Most common problems <span class="hint" id="prob-hint"></span></summary>
+        <div class="sec"><div class="bars" id="probs"></div></div>
+      </details>
+      <details open>
+        <summary>Check or build a URL <span class="hint">sanitizer</span></summary>
+        <div class="sec">
+          <div class="row2">
+            <label class="f" for="t-plat">Platform
+              <select id="t-plat"><option value="google_ads">Google Ads</option><option value="linkedin" selected>LinkedIn</option><option value="meta">Meta</option></select>
+            </label>
+            <label class="f" for="t-camp">Campaign name<input type="text" id="t-camp" value="Webinar Promo - Q4"></label>
+          </div>
+          <label class="f" for="t-url">Landing page URL
+            <textarea id="t-url" rows="3" spellcheck="false">https://www.yourco.com/webinars/q4-planning?UTM_Source=LinkedIn&utm_medium=Paid Social</textarea>
+          </label>
+          <div id="t-out" class="tout"></div>
+        </div>
+      </details>
+      <details>
+        <summary>Load a real audit <span class="hint">from a run</span></summary>
+        <div class="sec">
+          <div class="note">Run <code>python -m reporter utm-audit</code> (it also runs after every Monday report), then drop <b>output/utm_audit/utm_audit.json</b> here to see your live ads instead of the sample.</div>
+          <label class="drop" for="utm-file"><input type="file" id="utm-file" accept=".json,application/json"><b>Drop utm_audit.json</b><span class="note" id="utm-file-note">Sample ads loaded</span></label>
+        </div>
+      </details>
+    </aside>
+
+    <main class="out">
+      <div class="panel">
+        <div class="ph">
+          <div><div class="eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta</div><h2>UTM audit</h2></div>
+          <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn dark" id="utm-export">Download fixes (CSV)</button></div>
+        </div>
+        <p class="note intro" id="utm-intro">Each ad's landing page, with the tracking the platform adds on top (Google Ads final URL suffix, Meta URL parameters), checked against your taxonomy. Identical URLs are grouped, and every problem comes with a clean URL to paste back.</p>
+        <section class="tiles" id="utm-tiles" aria-label="Audit totals"></section>
+        <div class="ufilters">
+          <div class="seg" role="tablist" aria-label="Group by" id="utm-group">
+            <button role="tab" aria-selected="true" data-g="campaign">By campaign</button>
+            <button role="tab" aria-selected="false" data-g="page">By landing page</button>
+            <button role="tab" aria-selected="false" data-g="issue">By problem</button>
+          </div>
+          <div class="pills" id="utm-status">
+            <label class="pill"><input type="radio" name="ust" value="all" checked>All</label>
+            <label class="pill"><input type="radio" name="ust" value="review">Needs review</label>
+            <label class="pill"><input type="radio" name="ust" value="fix">Auto-fix</label>
+            <label class="pill"><input type="radio" name="ust" value="pass">Pass</label>
+          </div>
+          <div class="pills" id="utm-plat">
+            <label class="pill"><input type="checkbox" value="google_ads" checked>Google Ads</label>
+            <label class="pill"><input type="checkbox" value="linkedin" checked>LinkedIn</label>
+            <label class="pill"><input type="checkbox" value="meta" checked>Meta</label>
+          </div>
+          <input type="text" id="utm-q" placeholder="Search URL, campaign or ad" aria-label="Search URLs">
+        </div>
+        <div id="utm-groups" class="ugroups"></div>
+      </div>
+    </main>
   </section>
 
   <div class="layout" id="view-report">
@@ -680,7 +785,8 @@ renderConns();
 schedLabel();
 function showView(v){
   document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-selected',x.dataset.view===v));
-  $('#view-setup').hidden=v!=='setup';$('#view-report').hidden=v!=='report';
+  $('#view-setup').hidden=v!=='setup';$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';
+  document.querySelector('.range').hidden=v==='utm';if(v==='utm')$('#range-note').hidden=true;
 }
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 document.querySelectorAll('[data-go=setup]').forEach(b=>b.onclick=()=>{showView('setup');window.scrollTo({top:0,behavior:'smooth'})});
@@ -723,6 +829,204 @@ let ci=Math.floor(Math.random()*CHEERS.length);
 const showCheer=()=>{$('#cheer-t').textContent=CHEERS[ci]};
 const nextCheer=()=>{ci=(ci+1)%CHEERS.length;showCheer()};
 showCheer();$('#cheer-new').onclick=nextCheer;$('#spider').onclick=nextCheer;
+</script>
+
+<script>
+// ---- UTM audit: same rules as reporter/utm_audit.py (config: utm_taxonomy in settings.yaml) ----
+(()=>{
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const TAX={
+  required:['utm_source','utm_medium','utm_campaign'], optional:['utm_id','utm_content','utm_term'],
+  sources:{google_ads:['google'],linkedin:['linkedin'],meta:['facebook','instagram']},
+  mediums:{google_ads:['cpc'],linkedin:['paid_social'],meta:['paid_social']},
+  synonyms:{utm_source:{fb:'facebook','facebook.com':'facebook',ig:'instagram',adwords:'google',google_ads:'google',googleads:'google',li:'linkedin','lnkd.in':'linkedin','linkedin.com':'linkedin'},
+            utm_medium:{paidsocial:'paid_social','paid-social':'paid_social',social_paid:'paid_social','social-paid':'paid_social',ppc:'cpc',paid_search:'cpc',paidsearch:'cpc'}},
+  paid:['paid_social','paidsocial','paid','cpc','ppc','sponsored','display'], pattern:''
+};
+const KNOWN=[...new Set([...TAX.required,...TAX.optional,'utm_source','utm_medium','utm_campaign','utm_id','utm_term','utm_content'])];
+const PL={google_ads:'Google Ads',linkedin:'LinkedIn',meta:'Meta'}, PC={google_ads:'g',linkedin:'l',meta:'m'};
+const WHERE={google_ads:'Fix in Google Ads: set the final URL suffix at the campaign level, and clear ad-level suffixes that override it.',
+  linkedin:'Fix in Campaign Manager: a live Sponsored Content post’s link can’t be edited, so duplicate the ad with the clean URL and pause the old one.',
+  meta:'Fix in Ads Manager: put the tags in the ad’s URL parameters field, and keep the website URL itself clean.'};
+const LABEL={no_url:'No landing page URL',bad_url:'Not a full URL',http:'http instead of https',key_format:'Uppercase parameter name',misspelled_key:'Misspelled parameter',unknown_key:'Parameter not in taxonomy',duplicate_key:'Parameter repeated',value_format:'Value needs cleaning',empty_value:'Empty value',missing:'Missing required parameter',wrong_source:'Wrong utm_source for the platform',wrong_medium:'Wrong utm_medium for the platform',not_paid:'Would count as organic',campaign_pattern:'Breaks the naming pattern',utm_id_mismatch:'utm_id isn’t the campaign ID'};
+const isMacro=v=>/\{\{?[^{}]+\}?\}/.test(v||'');
+function sanitize(k,v){
+  if(isMacro(v))return v.trim();
+  let s=v.trim().toLowerCase().replace(/[\s_\-]*\s[\s_\-]*|[_\-]{2,}/g,'_').replace(/[\/\\|+&=?#,;:]+/g,'_').replace(/[^a-z0-9_.\-]/g,'').replace(/_{2,}/g,'_').replace(/^[_.\-]+|[_.\-]+$/g,'');
+  return (TAX.synonyms[k]||{})[s]||s;
+}
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function typo(k){k=k.replace(/[-\s]/g,'_');if(KNOWN.includes(k))return k;let best=null;for(const c of KNOWN){const dd=lev(k,c);if(dd<=2&&Math.abs(c.length-k.length)<=2&&(!best||dd<best[1]))best=[c,dd]}return best&&best[0]}
+const enc=v=>encodeURIComponent(v).replace(/%7B/g,'{').replace(/%7D/g,'}');
+function parseQ(q){return q?q.split('&').filter(Boolean).map(p=>{const i=p.indexOf('=');const dec=s=>{try{return decodeURIComponent(s.replace(/\+/g,' '))}catch(e){return s}};return i<0?[dec(p),'']:[dec(p.slice(0,i)),dec(p.slice(i+1))]}):[]}
+function splitUrl(u){const m=/^([a-z][a-z0-9+.\-]*):\/\/([^\/?#]+)([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/i.exec(u.trim());return m&&{scheme:m[1].toLowerCase(),host:m[2],path:m[3]||'',query:m[4]||'',frag:m[5]}}
+function landing(u){const p=splitUrl(u||'');return p?p.host.toLowerCase().replace(/^www\./,'')+(p.path.replace(/\/$/,'')||'/'):''}
+function check(url,plat,camp,cid){
+  const iss=[],add=(code,msg,fix)=>iss.push({code,msg,fix});
+  url=(url||'').trim();
+  if(!url){add('no_url','No landing page URL on this ad (fine for a lead gen form with no website link)',false);return{iss,clean:'',status:'review',params:[]}}
+  const p=splitUrl(url);
+  if(!p){add('bad_url','Not a full URL (needs https:// and a domain)',false);return{iss,clean:'',status:'review',params:[]}}
+  if(p.scheme==='http'){add('http','Uses http instead of https',true);p.scheme='https'}
+  const params=parseQ(p.query),out=[],seen={};
+  for(let [key,val] of params){
+    let k=key.trim().toLowerCase();
+    if(k!==key)add('key_format',`Parameter name '${key}' should be '${k}'`,true);
+    if(k.startsWith('utm')&&!KNOWN.includes(k)){const t=typo(k);
+      if(t){add('misspelled_key',`'${key}' looks like a typo for '${t}'`,true);k=t}
+      else{add('unknown_key',`'${key}' isn’t in the UTM taxonomy`,false);out.push([key,val]);continue}}
+    if(KNOWN.includes(k)){
+      if(k in seen){const prev=out[seen[k]][1];add('duplicate_key',`${k} appears twice`+(prev===val?'':` ('${prev}' and '${val}'); the first is kept`),prev===val);continue}
+      const c=sanitize(k,val);
+      if(c!==val&&val.trim())add('value_format',`${k}='${val}' should be '${c}'`,true);
+      if(!c){add('empty_value',`${k} is empty`,!TAX.required.includes(k));if(!TAX.required.includes(k))continue}
+      seen[k]=out.length;out.push([k,c]);
+    } else out.push([key,val]);
+  }
+  const vals=Object.fromEntries(out);
+  const put=(k,v)=>{if(k in seen)out[seen[k]]=[k,v];else{seen[k]=out.length;out.push([k,v])}vals[k]=v};
+  const def={utm_source:(TAX.sources[plat]||[])[0],utm_medium:(TAX.mediums[plat]||[])[0],utm_campaign:sanitize('utm_campaign',camp||'')};
+  for(const k of TAX.required)if(!vals[k]){const f=def[k];add('missing',`Missing ${k}`+(f?` (suggested: ${f})`:''),!!f);if(f)put(k,f)}
+  const before={...vals};
+  for(const [k,map,lab] of [['utm_source',TAX.sources,'source'],['utm_medium',TAX.mediums,'medium']]){
+    const allowed=map[plat],v=vals[k]||'';
+    if(!allowed||!v||isMacro(v)||allowed.includes(v))continue;
+    if(allowed.length===1||k==='utm_source'){add('wrong_'+lab,`${k}='${v}' on a ${PL[plat]} ad should be `+allowed.map(a=>`'${a}'`).join(' or '),true);put(k,allowed[0])}
+    else add('wrong_'+lab,`${k}='${v}' isn’t one of ${allowed.join(', ')}`,false);
+  }
+  const pv=before.utm_medium||'';
+  if(pv&&!isMacro(pv)&&!TAX.paid.includes(pv))add('not_paid',`utm_medium='${pv}' reads as organic, so its pipeline is left out of paid reporting`,TAX.paid.includes(vals.utm_medium));
+  if(TAX.pattern&&vals.utm_campaign&&!isMacro(vals.utm_campaign)&&!new RegExp('^(?:'+TAX.pattern+')$').test(vals.utm_campaign))add('campaign_pattern',`utm_campaign='${vals.utm_campaign}' doesn’t follow the naming pattern`,false);
+  const uid=vals.utm_id||'';if(uid&&!isMacro(uid)&&cid&&uid!==String(cid)){add('utm_id_mismatch',`utm_id='${uid}' but the campaign ID is ${cid}`,true);put('utm_id',String(cid))}
+  const ord=k=>{const i=KNOWN.indexOf(k);return i<0?99:i};
+  out.sort((a,b)=>ord(a[0])-ord(b[0]));
+  const clean=`${p.scheme}://${p.host}${p.path}`+(out.length?'?'+out.map(([k,v])=>enc(k)+'='+enc(v)).join('&'):'')+(p.frag!=null?'#'+p.frag:'');
+  return{iss,clean,status:!iss.length?'pass':iss.every(i=>i.fix)?'fix':'review',params};
+}
+const withSuffix=(u,s)=>{s=(s||'').trim().replace(/^[?&]+/,'');if(!u||!s)return u||'';const [b,...f]=u.split('#');const j=/[?&]$/.test(b)?'':b.includes('?')?'&':'?';return b+j+s+(f.length?'#'+f.join('#'):'')};
+
+// Sample ads: the same set as reporter/sources/mock_data.py SAMPLE_AD_URLS.
+const S='https://www.yourco.com', G=c=>`utm_source=google&utm_medium=cpc&utm_campaign=${c}&utm_id={campaignid}`;
+const AD=(p,cid,c,id,n,st,url,suf='',lvl='')=>({p,cid,c,id,n,st,url,suf,lvl});
+const SAMPLE=[
+ ...[1,2,3,4].map(i=>AD('google_ads','1101','Search - Brand','g11'+i,'RSA brand '+i,'ENABLED',S+'/',G('search_brand'),'campaign')),
+ ...['Reporting software','Reporting software','Dashboards'].map((g,i)=>AD('google_ads','1102','Search - Non-Brand','g12'+(i+1),`RSA ${g.toLowerCase()} ${i+1}`,'ENABLED',S+'/platform/',G('search_non-brand'),'campaign')),
+ AD('google_ads','1102','Search - Non-Brand','g124','RSA competitor 1','ENABLED',S+'/compare/','utm_source=Google&utm_medium=CPC&utm_campaign=Search - Non-Brand','ad'),
+ ...['Mid-market','Enterprise'].map((g,i)=>AD('google_ads','1103','PMax - Demo Requests','ag-13'+(i+1),'Asset group: '+g,'ENABLED',S+'/demo/')),
+ ...[1,2,3].map(i=>AD('linkedin','5201','ABM - Enterprise Tier 1','l21'+i,'Enterprise case study '+i,'ACTIVE',S+`/customers/enterprise/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_content=case_study_${i}`)),
+ AD('linkedin','5201','ABM - Enterprise Tier 1','l214','Enterprise ROI calculator','ACTIVE',S+'/roi/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_campaign_id=5201'),
+ ...[1,2].map(i=>AD('linkedin','5202','Thought Leadership - Retargeting','l22'+i,'Founder post '+i,'ACTIVE',S+'/blog/state-of-b2b-paid-media/?utm_source=linkedin&utm_medium=social&utm_campaign=thought_leadership')),
+ AD('linkedin','5203','Lead Gen Forms - Ebook','l231','Ebook single image','ACTIVE',S+'/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campain=ebook_q4'),
+ AD('linkedin','5203','Lead Gen Forms - Ebook','l232','Ebook carousel','PAUSED',S+'/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=lead_gen_forms_ebook'),
+ ...[1,2,3].map(i=>AD('meta','9301','Prospecting - Lookalike 1%','m31'+i,'Video '+i,'ACTIVE',S+'/demo/','utm_source=fb&utm_medium=paidsocial&utm_campaign={{campaign.name}}','ad URL parameters')),
+ ...[1,2].map(i=>AD('meta','9302','Retargeting - Site Visitors','m32'+i,'Testimonial '+i,'ACTIVE','http://yourco.com/pricing?utm_source=facebook','utm_source=facebook&utm_medium=paid_social&utm_campaign=retargeting_site_visitors','ad URL parameters')),
+ AD('meta','9303','Webinar Promo - Q4','m331','Webinar speaker card','ACTIVE',S+'/webinars/q4-planning/?utm_source=google&utm_medium=cpc&utm_campaign=webinar_promo_q4'),
+ AD('meta','9303','Webinar Promo - Q4','m332','Webinar countdown','ACTIVE',S+'/webinars/q4-planning/?utm_source=facebook&utm_medium=paid_social&utm_campaign=webinar_promo_q4')
+];
+function groupAds(ads){
+  const m=new Map();
+  for(const a of ads){const final=withSuffix(a.url,a.suf),key=[a.p,a.cid,final].join('|');
+    if(!m.has(key)){const r=check(final,a.p,a.c,a.cid);m.set(key,{p:a.p,cid:a.cid,c:a.c,url:final,lp:landing(final),lvl:a.lvl,ads:0,active:0,names:[],...r})}
+    const g=m.get(key);g.ads++;if(/^(active|enabled)$/i.test(a.st))g.active++;g.names.push(a.n)}
+  return[...m.values()];
+}
+// Rows from a real run's utm_audit.json (Python already did the checks).
+function fromFile(j){
+  return (j.urls||[]).map(u=>{const msgs=String(u.issues||'').split(' | ').filter(Boolean),codes=String(u.issue_codes||'').split(',').filter(Boolean);
+    return{p:u.platform,cid:String(u.campaign_id),c:u.campaign_name,url:u.final_url||'',lp:u.landing_page||landing(u.final_url),lvl:u.suffix_level||'',ads:+u.ads||0,active:+u.active_ads||0,names:String(u.ad_names||'').split('; '),
+      status:u.status,clean:u.clean_url||'',params:parseQ((splitUrl(u.final_url||'')||{}).query||''),
+      iss:msgs.map((m,i)=>({code:codes[i]||codes[0]||'',msg:m,fix:u.status!=='review'}))}});
+}
+let ROWS=groupAds(SAMPLE), GROUP='campaign';
+
+function chips(r){
+  const orig=r.params, cl=parseQ((splitUrl(r.clean||'')||{}).query||''), cmap=Object.fromEntries(cl), used={}, out=[];
+  for(const [k,v] of orig){const lk=k.trim().toLowerCase();
+    if(lk in cmap&&!used[lk]){used[lk]=1;out.push(cmap[lk]===v&&k===lk?`<span class="pc">${esc(k)}=${esc(v)}</span>`:`<span class="pc bad">${esc(k)}=${esc(v)} <span class="to">→ ${esc(lk)}=${esc(cmap[lk])}</span></span>`)}
+    else if(lk in cmap)out.push(`<span class="pc gone" title="Repeated">${esc(k)}=${esc(v)}</span>`);
+    else{const t=typo(lk);if(t&&t in cmap&&!used[t]){used[t]=1;out.push(`<span class="pc bad">${esc(k)}=${esc(v)} <span class="to">→ ${esc(t)}=${esc(cmap[t])}</span></span>`)}else out.push(`<span class="pc gone">${esc(k)}=${esc(v)}</span>`)}}
+  for(const [k,v] of cl)if(!used[k]&&!orig.some(([ok])=>ok===k))out.push(`<span class="pc add">+ ${esc(k)}=${esc(v)}</span>`);
+  return out.join('')||'<span class="note">No parameters</span>';
+}
+const STC={pass:['Pass','g'],fix:['Auto-fix','fl'],review:['Needs review','rv']};
+function urow(r){
+  const base=r.url.split('?')[0];
+  return `<div class="urow"><div class="ut"><span class="chip ${STC[r.status][1]}">${STC[r.status][0]}</span><span class="lp">${esc(base)}</span><span class="ads">${r.ads} ad${r.ads>1?'s':''}${r.active!==r.ads?` · ${r.active} active`:''}${r.lvl?` · tags from ${esc(r.lvl)}`:''}</span></div>
+   <div class="prm">${chips(r)}</div>
+   ${r.iss.length?`<ul class="uiss">${r.iss.map(i=>`<li class="${i.fix?'':'rv'}">${esc(i.msg)}</li>`).join('')}</ul>`:''}
+   ${r.status!=='pass'&&r.clean?`<div class="clean${r.status==='review'?' rv':''}"><code>${esc(r.clean)}</code><button class="btn sm" data-copy="${esc(r.clean)}">Copy</button></div>`:''}
+   <div class="note" title="${esc(r.names.join(', '))}">${esc(r.names.slice(0,4).join(' · '))}${r.names.length>4?` +${r.names.length-4} more`:''}</div></div>`;
+}
+function campVariants(rows){const s=new Set();rows.forEach(r=>{const v=Object.fromEntries(parseQ((splitUrl(r.clean||r.url)||{}).query||'')).utm_campaign;if(v)s.add(v)});return[...s]}
+function counts(rows){const c={pass:0,fix:0,review:0};rows.forEach(r=>c[r.status]++);return c}
+function gchips(rows){const c=counts(rows);return ['review','fix','pass'].filter(k=>c[k]).map(k=>`<span class="chip ${STC[k][1]}">${c[k]} ${STC[k][0].toLowerCase()}</span>`).join('')}
+function render(){
+  const st=document.querySelector('input[name=ust]:checked').value, plats=[...document.querySelectorAll('#utm-plat input:checked')].map(i=>i.value), q=$('#utm-q').value.trim().toLowerCase();
+  const vis=ROWS.filter(r=>plats.includes(r.p)&&(st==='all'||r.status===st)&&(!q||(r.url+' '+r.c+' '+r.names.join(' ')).toLowerCase().includes(q)));
+  const all=counts(ROWS), camps=new Map();ROWS.forEach(r=>{const k=r.p+'|'+r.cid;camps.set(k,[...(camps.get(k)||[]),r])});
+  const mixed=[...camps.values()].filter(rs=>campVariants(rs).length>1).length, ads=ROWS.reduce((a,r)=>a+r.ads,0);
+  $('#utm-tiles').innerHTML=
+    `<div class="tile"><span class="k">URLs checked</span><span class="v">${ROWS.length}</span><span class="tf">${ads} ads · ${camps.size} campaigns</span></div>`+
+    `<div class="tile"><span class="k">Pass</span><span class="v" style="color:var(--green)">${all.pass}</span><span class="tf">${ROWS.length?Math.round(all.pass/ROWS.length*100):0}% of URLs</span></div>`+
+    `<div class="tile${all.fix?' warn':''}"><span class="k">Auto-fix</span><span class="v">${all.fix}</span><span class="tf">clean URL ready to paste</span></div>`+
+    `<div class="tile${all.review?' warn':''}"><span class="k">Needs review</span><span class="v">${all.review}</span><span class="tf">a person decides</span></div>`+
+    `<div class="tile${mixed?' warn':''}"><span class="k">Mixed utm_campaign</span><span class="v">${mixed}</span><span class="tf">campaigns with 2+ values</span></div>`;
+  document.querySelector('[data-view=utm] .amt').textContent=`${ROWS.length} URLs · ${all.fix+all.review} to fix`;
+  // groups
+  const groups=new Map(), push=(k,head,r)=>{if(!groups.has(k))groups.set(k,{head,rows:[]});groups.get(k).rows.push(r)};
+  for(const r of vis){
+    if(GROUP==='campaign')push(r.p+'|'+r.cid,{t:r.c,p:r.p,all:camps.get(r.p+'|'+r.cid)},r);
+    else if(GROUP==='page')push(r.lp,{t:r.lp||'(no URL)'},r);
+    else (r.iss.length?[...new Set(r.iss.map(i=>i.code))]:['ok']).forEach(c=>push(c,{t:c==='ok'?'No problems':(LABEL[c]||c)},r));
+  }
+  let gs=[...groups.values()];
+  if(GROUP==='issue')gs.sort((a,b)=>(a.head.t==='No problems')-(b.head.t==='No problems')||b.rows.length-a.rows.length);
+  const rank={review:0,fix:1,pass:2};
+  $('#utm-groups').innerHTML=gs.length?gs.map(g=>{
+    g.rows.sort((a,b)=>rank[a.status]-rank[b.status]||b.ads-a.ads);
+    const h=g.head, v=h.all?campVariants(h.all):[];
+    const plats=[...new Set(g.rows.map(r=>r.p))];
+    return `<div class="ugrp"><div class="ugh"><span class="gt">${esc(h.t)}</span>${plats.map(p=>`<span class="chip ${PC[p]}">${PL[p]}</span>`).join('')}
+      ${v.length>1?`<span class="chip rv" title="${esc(v.join(', '))}">${v.length} utm_campaign values: ${esc(v.join(', '))}</span>`:''}
+      <span class="gc">${gchips(g.rows)}</span>${GROUP==='campaign'&&g.rows.some(r=>r.status!=='pass')?`<span class="where">${WHERE[h.p]}</span>`:''}</div>
+      ${g.rows.map(urow).join('')}</div>`}).join(''):'<div class="note">No URLs match these filters.</div>';
+  // problems bar list
+  const pc={};ROWS.forEach(r=>new Set(r.iss.map(i=>i.code)).forEach(c=>pc[c]=(pc[c]||0)+1));
+  const top=Object.entries(pc).sort((a,b)=>b[1]-a[1]), mx=Math.max(1,...top.map(t=>t[1]));
+  $('#prob-hint').textContent=top.length?top.length+' kinds':'none';
+  $('#probs').innerHTML=top.length?top.map(([c,n])=>`<div class="brow" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 28px"><span class="lab" title="${esc(LABEL[c]||c)}">${esc(LABEL[c]||c)}</span><span class="track"><span class="fill${['unknown_key','campaign_pattern','no_url','bad_url'].includes(c)?' hot':''}" style="width:${n/mx*100}%"></span></span><span class="val">${n}</span></div>`).join(''):'<div class="note">Every URL matches the taxonomy.</div>';
+}
+function tester(){
+  const plat=$('#t-plat').value,r=check($('#t-url').value,plat,$('#t-camp').value,'');
+  $('#t-out').innerHTML=`<div><span class="chip ${STC[r.status][1]}">${STC[r.status][0]}</span></div>`+(r.iss.length?`<ul class="uiss">${r.iss.map(i=>`<li class="${i.fix?'':'rv'}">${esc(i.msg)}</li>`).join('')}</ul>`:'')+
+    (r.clean?`<div class="clean${r.status==='review'?' rv':''}"><code>${esc(r.clean)}</code><button class="btn sm" data-copy="${esc(r.clean)}">Copy</button></div>`:'');
+}
+function taxList(){
+  $('#tax-list').innerHTML=`<span>Required</span><span>${TAX.required.join(', ')}</span>`+
+    Object.keys(PL).map(p=>`<span>${PL[p]}</span><span>${TAX.sources[p].join('/')} · ${TAX.mediums[p].join('/')}</span>`).join('')+
+    `<span>Paid utm_medium</span><span>${TAX.paid.slice(0,3).join(', ')}…</span><span>Naming pattern</span><span>${TAX.pattern?esc(TAX.pattern):'not set'}</span>`;
+}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-copy]');if(!b)return;
+  (navigator.clipboard?navigator.clipboard.writeText(b.dataset.copy):Promise.reject()).then(()=>toast('Clean URL copied'),()=>toast('Select the URL to copy it'))});
+document.querySelectorAll('#utm-group button').forEach(b=>b.onclick=()=>{GROUP=b.dataset.g;document.querySelectorAll('#utm-group button').forEach(x=>x.setAttribute('aria-selected',x===b));render()});
+['#utm-status','#utm-plat'].forEach(id=>$(id).addEventListener('change',render));
+$('#utm-q').addEventListener('input',render);
+['#t-plat','#t-camp','#t-url'].forEach(id=>$(id).addEventListener('input',tester));
+$('#utm-rescan').onclick=()=>toast('Re-scan queued: the next run pulls every ad’s URL again (mockup)');
+$('#utm-export').onclick=()=>{
+  const rows=ROWS.filter(r=>r.status!=='pass'),q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const csv=['platform,campaign,campaign_id,status,ads,current_url,clean_url,issues',...rows.map(r=>[PL[r.p]||r.p,r.c,r.cid,r.status,r.ads,r.url,r.clean,r.iss.map(i=>i.msg).join(' | ')].map(q).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='utm_fixes.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast(`Downloaded ${rows.length} URLs to fix`);
+};
+$('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{const j=JSON.parse(rd.result);const rows=fromFile(j);if(!rows.length)throw new Error('no urls');ROWS=rows;
+    $('#utm-file-note').textContent=`${f.name}: ${rows.length} URLs from ${j.generated_at||'a run'}`;render();toast('Audit loaded')}
+    catch(err){$('#utm-file-note').textContent='That file isn’t a utm_audit.json from the reporter.'}};rd.readAsText(f)};
+taxList();render();tester();
+window.__utmCheck=check;
+})();
 </script>
 
 </body></html>

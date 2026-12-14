@@ -37,6 +37,11 @@ class MockAdSource(AdSource):
         ads, _ = generate(start, end, self.anomaly_week_start)
         return ads[ads["platform"] == self.platform].reset_index(drop=True)
 
+    def fetch_ad_urls(self) -> list[dict]:
+        from .mock_data import SAMPLE_AD_URLS
+
+        return [dict(r) for r in SAMPLE_AD_URLS if r["platform"] == self.platform]
+
 
 class MockCrmSource(CrmSource):
     name = "mock"

@@ -13,3 +13,4 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
       - run: python -m reporter run --mock --no-llm --local
+      - run: python -m reporter utm-audit --mock --local || [ $? -eq 1 ]

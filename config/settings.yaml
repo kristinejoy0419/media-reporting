@@ -97,6 +97,39 @@ attribution:
   # platform campaign ID, which survives renames), then by campaign name.
   match_on: [utm_id, utm_campaign]
 
+# UTM taxonomy, used by `python -m reporter utm-audit` and the dashboard's
+# UTM audit tab. The audit pulls every live and paused ad's landing page URL
+# from each platform (with the Google Ads final URL suffix or Meta URL
+# parameters added), checks it against these rules, and suggests a clean URL.
+# Swap the values below for your team's convention.
+utm_taxonomy:
+  required: [utm_source, utm_medium, utm_campaign]
+  optional: [utm_id, utm_content, utm_term]
+  separator: "_"              # spaces and separator runs in values become this
+  lowercase: true
+  allowed_chars: "a-z0-9_.-"  # anything else is stripped from values
+  # The utm_source and utm_medium each platform's ads must use. The first value
+  # is what a missing or wrong value is replaced with.
+  sources:
+    google_ads: [google]
+    linkedin: [linkedin]
+    meta: [facebook, instagram]
+  mediums:
+    google_ads: [cpc]
+    linkedin: [paid_social]
+    meta: [paid_social]
+  # Common variants, rewritten to the standard value.
+  synonyms:
+    utm_source: {fb: facebook, facebook.com: facebook, ig: instagram, adwords: google, google_ads: google,
+                 googleads: google, li: linkedin, lnkd.in: linkedin, linkedin.com: linkedin}
+    utm_medium: {paidsocial: paid_social, paid-social: paid_social, social_paid: paid_social, social-paid: paid_social,
+                 ppc: cpc, paid_search: cpc, paidsearch: cpc}
+  # Optional regex every utm_campaign must match, e.g. region_quarter_theme:
+  #   ^(na|emea|apac)_(fy\d{2}q[1-4])_[a-z0-9-]+$
+  campaign_pattern: ""
+  fill_campaign_from_name: true  # a missing utm_campaign is suggested from the campaign name
+  require_https: true
+
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs
 # the `baseline_windows` windows before that. Pipeline is dated by

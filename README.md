@@ -226,6 +226,51 @@ engine finds all three:
   provisional, because LinkedIn dates conversions by click and the week is
   only a few days old)
 
+## UTM taxonomy audit
+
+Bad tagging quietly breaks attribution: a LinkedIn ad tagged `utm_medium=social`
+gets its pipeline counted as organic, and a typo like `utm_campain` means the
+campaign never shows up in the CRM. The audit catches these before they cost a
+quarter of data.
+
+```bash
+python -m reporter utm-audit --mock    # sample ads with common mistakes planted
+python -m reporter utm-audit           # your live and paused ads
+```
+
+1. **Pull every landing page URL** from each platform, with the tracking the
+   platform adds on top:
+   - **Google Ads**: each ad's final URLs plus the most specific final URL
+     suffix (ad, ad group, campaign, then account), and Performance Max asset
+     groups.
+   - **Meta**: the link on each ad's creative (single image, video, carousel
+     cards, dynamic creative) plus the ad's URL parameters (`url_tags`).
+   - **LinkedIn**: Text and Spotlight ads' landing pages, and for Sponsored
+     Content, the link on the post the creative points at.
+2. **Check each URL** against `utm_taxonomy` in `config/settings.yaml`:
+   required parameters present, the right `utm_source` and `utm_medium` for
+   the platform, lowercase with no spaces or stray characters, no misspelled or
+   repeated parameters, https, a `utm_medium` that counts as paid (the same
+   `paid_identifier` the CRM attribution uses), `utm_id` equal to the campaign
+   ID, and an optional naming pattern for `utm_campaign`.
+3. **Sanitize**: every value is cleaned (`Search - Non Brand` becomes
+   `search_non_brand`, `fb` becomes `facebook`), missing parameters are filled
+   from the platform and campaign name, and each URL gets a clean version to
+   paste back. Placeholders the platform fills in (`{campaignid}`,
+   `{{campaign.name}}`) pass as they are.
+4. **Group**: identical URLs across ads become one row, grouped by campaign,
+   landing page or problem, and campaigns that use more than one
+   `utm_campaign` value are called out.
+
+Each URL is **pass**, **auto-fix** (the clean URL fixes everything) or **needs
+review** (a person decides, e.g. a parameter that isn't in the taxonomy).
+Results go to `output/utm_audit/` (`urls.csv`, `campaigns.csv`, `issues.csv`,
+`ads.csv`, `utm_audit.json`) and, with Sheets or BigQuery configured, to
+`utm_audit` tabs/tables. The weekly workflow runs it after the report. The
+dashboard's **UTM audit** tab shows the results, loads a run's
+`utm_audit.json`, exports the fixes as CSV, and has a sanitizer for checking or
+building a single URL.
+
 ## Choosing a CRM
 
 Salesforce is the default. HubSpot and a CSV export are built in too. Set `crm:` in
@@ -315,8 +360,9 @@ reporter/
   health.py         run health, incidents, retries with backoff
   github_issue.py   opens/closes the "needs attention" GitHub issue
   pipeline.py       one run, step by step
+  utm_audit.py      UTM taxonomy audit: pull ad URLs, check, sanitize, group
 config/
-  settings.yaml     sources, thresholds, attribution, model
+  settings.yaml     sources, thresholds, attribution, UTM taxonomy, model
   budgets.yaml      monthly budget per campaign
 tests/              rules, joins, connectors (faked HTTP), checks, end-to-end mock run
 ```
