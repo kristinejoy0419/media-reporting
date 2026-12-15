@@ -656,9 +656,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ph"><div><div class="eyebrow">All campaigns</div><h2>Campaign scorecard</h2></div><span class="note">Red cells tripped a rule</span></div>
         <div class="tscroll"><table id="score"></table></div>
         <div class="sfbox">
-          <div class="ph"><div><div class="eyebrow">From Salesforce</div><h3 style="margin:0">Salesforce breakdown</h3></div><span class="note">Campaign Members and Opportunities, matched by utm_campaign</span></div>
+          <div class="ph"><div><div class="eyebrow" id="sf-eyebrow">From Marketo + Salesforce</div><h3 style="margin:0">Salesforce breakdown</h3></div><span class="note" id="sf-sub">Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign</span></div>
           <div class="tscroll"><table id="sf-tbl"></table></div>
-          <p class="note" id="sf-note"></p>
+          <p class="note" id="sf-method"></p>
         </div>
       </section>
 
@@ -834,9 +834,10 @@ function render(){
    const T={lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0};Object.values(by).forEach(o=>{for(const k in T)T[k]+=o[k]});
    const DEDUP=0.72,infT=Math.round(T.inf*DEDUP),rt=(a,b)=>b?Math.round(a/b*100)+'%':'–';
    const row=(n,o,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td><td class="n">${o.lead.toLocaleString()}</td><td class="n">${o.sf.toLocaleString()} <span class="note">${rt(o.sf,o.lead)}</span></td><td class="n">${o.mql.toLocaleString()} <span class="note">${rt(o.mql,o.sf)}</span></td><td class="n">${o.sql.toLocaleString()} <span class="note">${rt(o.sql,o.mql)}</span></td><td class="n">${o.opps} <span class="note">${rt(o.opps,o.sql)}</span></td><td class="n">${usd(o.src)}</td><td class="n">${usd(o.inf)}</td></tr>`;
-   $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Channel · partner</th><th class="n">Platform leads</th><th class="n">In Salesforce</th><th class="n">MQL</th><th class="n">SQL</th><th class="n">Opps</th><th class="n">Sourced pipeline</th><th class="n">Influenced pipeline</th></tr></thead><tbody>'+
+   const MK=mktoOn();$('#sf-eyebrow').textContent=MK?'From Marketo + Salesforce':'From Salesforce';$('#sf-sub').textContent=MK?'Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign':'Campaign Members and Opportunities, matched by utm_campaign';
+   $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Channel · partner</th><th class="n">Platform leads</th><th class="n"'+(MK?' title="Synced from Marketo to Salesforce"':'')+'>'+(MK?'Synced via Marketo':'In Salesforce')+'</th><th class="n"'+(MK?' title="Marketo lead score crossed the MQL threshold"':'')+'>MQL'+(MK?' <span class=\"note\">Marketo</span>':'')+'</th><th class="n">SQL</th><th class="n">Opps</th><th class="n">Sourced pipeline</th><th class="n">Influenced pipeline</th></tr></thead><tbody>'+
      Object.keys(by).map(p=>row(`<span class="chip ${PCHIP[p]}">${p}</span><div class="note">${esc(PARTNER[p]||'')}</div>`,by[p])).join('')+row('Total',{...T,inf:infT},'tot')+'</tbody>':'';
-   $('#sf-note').innerHTML=R.length?`Small numbers next to each count are the step's conversion rate. <b>Sourced</b>: the opportunity's primary campaign is paid (first paid touch before the opportunity was created), opportunity created this week. <b>Influenced</b>: any paid campaign touch in the 90 days before the opportunity was created; per-platform rows count an opportunity under each platform that touched it, so the total is de-duplicated (${usd(infT)}, not ${usd(T.inf)}). Opportunities lag the click by weeks, so read SQL and opps on a trailing 4 weeks.`:''}
+   $('#sf-method').innerHTML=R.length?`${MK?'<b>Marketo</b>: platform lead → Marketo lead → synced to Salesforce, and MQL is when the Marketo score crosses your threshold. ':'Connect Marketo to see where unsynced leads stall and when they became MQLs. '}Small numbers next to each count are the step's conversion rate. <b>Sourced</b>: the opportunity's primary campaign is paid (first paid touch before the opportunity was created), opportunity created this week. <b>Influenced</b>: any paid campaign touch in the 90 days before the opportunity was created; per-platform rows count an opportunity under each platform that touched it, so the total is de-duplicated (${usd(infT)}, not ${usd(T.inf)}). Opportunities lag the click by weeks, so read SQL and opps on a trailing 4 weeks.`:''}
 
 
   // pacing (scale 0..180%) and CPL
@@ -893,7 +894,7 @@ const CONNS=[
  {n:'LinkedIn Ads',how:'Sign in with LinkedIn',acct:'Ad account 508812345',scope:'r_ads, r_ads_reporting',c:'l'},
  {n:'Meta Ads',how:'Log in with Facebook (Business Manager)',acct:'Ad account act_1029384756',scope:'ads_read',c:'m'},
  {n:'DV360',how:'Google service account added as a DV360 user',acct:'Advertiser 4410029 · Bid Manager reports',scope:'Read-only (display-video, doubleclickbidmanager)',c:'g'},
- {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_box_ads',scope:'adsread',c:'m'},
+ {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_yourco_ads',scope:'adsread',c:'m'},
  {n:'Salesforce',how:'Log in with Salesforce',acct:'yourco.my.salesforce.com · Opportunity',scope:'Read-only API user',c:'l'},
  {n:'BigQuery',how:'Google service account',acct:'Dataset paid_media.weekly',scope:'Write to this dataset only',c:'g'},
  {n:'Marketo',how:'Read-only API user (client ID + secret from Marketing Ops)',acct:'Lead sync status and activity · matches platform leads to Salesforce',scope:'Read-only: leads, activities. Never writes',c:'l'},
