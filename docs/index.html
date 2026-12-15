@@ -527,7 +527,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     <div class="panel repo">
       <div class="ph">
         <div><div class="eyebrow">Every tagged URL the audit has seen · kept after the ad stops running</div><h2>UTM repository</h2></div>
-        <div class="btns"><button class="btn" id="repo-export">Copy rows for Sheets</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
+        <div class="btns"><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
       </div>
       <p class="note intro">Each scan adds any new URL and updates when it was last seen, so ended campaigns stay searchable. Rows are one landing page + UTM set per campaign; the full URL is what the ads sent people to.</p>
       <div class="rfilters">
@@ -1239,9 +1239,6 @@ const REPO=repoRows();let REPO_SORT={k:'last',d:-1};
  const fq=$('#repo-fq');[...fq.options].slice(1).sort((a,b)=>b.value.localeCompare(a.value)).forEach(o=>fq.appendChild(o));
  ['#repo-q','#repo-plat','#repo-src','#repo-med','#repo-fq','#repo-reg','#repo-st'].forEach(id=>$(id).addEventListener('input',renderRepo));
  document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;REPO_SORT=REPO_SORT.k===k?{k,d:-REPO_SORT.d}:{k,d:['spend','ads','first','last'].includes(k)?-1:1};renderRepo()});
- $('#repo-export').onclick=()=>{const cols=['status','plat','c','utm_campaign','utm_source','utm_medium','utm_content','utm_term','lp','url','first','last','ads','spend','audit'],HEAD=['Status','Platform','Campaign','utm_campaign','utm_source','utm_medium','utm_content','utm_term','Landing page','URL','First seen','Last seen','Ads','Weekly spend (last seen)','Audit result'];
-  const R=repoFiltered(),tsv=[HEAD.join('\t')].concat(R.map(r=>cols.map(c=>{const v=c==='plat'?PL[r.plat]:c==='spend'?Math.round(r.spend):c==='audit'?auditOf(r):r[c];return (v instanceof Date?ISO(v):String(v??'')).replace(/[\t\n]/g,' ')}).join('\t'))).join('\n'),b=$('#repo-export');
-  (navigator.clipboard?.writeText(tsv)||Promise.reject()).then(()=>{toast(`Copied ${R.length} rows. Paste into Google Sheets.`)},()=>toast('Copy was blocked here'))};
  $('#repo-amt').textContent=`${REPO.length} URLs · ${new Set(REPO.map(r=>r.utm_campaign)).size} campaigns`})();
 function repoFiltered(){const q=$('#repo-q').value.trim().toLowerCase(),f={plat:$('#repo-plat').value,utm_source:$('#repo-src').value,utm_medium:$('#repo-med').value,fq:$('#repo-fq').value,reg:$('#repo-reg').value,status:$('#repo-st').value};
  return REPO.filter(r=>Object.entries(f).every(([k,v])=>!v||r[k]===v)&&(!q||[r.c,r.utm_campaign,r.utm_content,r.utm_term,r.lp,r.url].join(' ').toLowerCase().includes(q)))
