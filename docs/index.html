@@ -46,7 +46,7 @@ header.top .sub{color:#5f574e;max-width:70ch;font-size:13.5px;margin-top:8px}
 .hero-cta .arr{transition:transform .15s}
 .hero-cta:hover{background:#8c2f44}.hero-cta:hover .arr{transform:translateX(3px)}
 .hero-cta:focus-visible{outline:2px solid #8c2f44;outline-offset:2px}
-.hero-cta+.meta{margin-top:14px}
+.conn-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:16px}.conn-line>b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5a3d2b;margin-right:4px}#conn-pills{display:contents}#conn-pills span{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:#5a3d2b;color:#fff}#conn-pills .none{background:transparent;color:#5a3d2b;border:1px dashed var(--hero-line)}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .meta span{font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.72);border:1px solid var(--hero-line);color:#5a3d2b}
 .hero-side{display:flex;align-items:flex-end;gap:6px;max-width:420px}
@@ -148,6 +148,10 @@ textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);backgroun
 .split div{height:100%}
 /* table */
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+#view-repo .repo{margin-top:4px}.rfilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rfilters input{flex:1 1 260px;min-width:200px}.rfilters select{width:auto;flex:0 0 auto}.rfilters input,.rfilters select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px;background:var(--surface);color:var(--ink)}
+.rwrap{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:12px}.rwrap thead th{position:sticky;top:0;z-index:1;cursor:pointer}.rwrap th[data-k]:hover{color:var(--ink)}.rwrap td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+.rst{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}.rst.Live{background:#e3f1e6;color:#2f6b3c}.rst.Paused{background:#f6ecd7;color:#8a6417}.rst.Ended{background:var(--sunk);color:var(--muted)}
+.rwrap .cp{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{background:var(--sunk);font-weight:600;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -191,7 +195,7 @@ td.m{font-size:11.5px;color:var(--muted)}
 .fh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .flag .act{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:2px;margin-top:4px}
 .flag .frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.flag .frow select{width:auto;flex:1;min-width:120px;padding:5px 8px;font-size:12px}
+.flag .frow select,.flag .frow input{width:auto;flex:1;min-width:120px;padding:5px 8px;font-size:12px}.act-t{outline:none;border-radius:4px;padding:1px 2px;margin:-1px -2px;cursor:text}.act-t:hover{background:rgba(255,255,255,.6)}.act-t:focus{background:#fff;box-shadow:0 0 0 2px var(--accent)}.edit-hint{text-transform:none;letter-spacing:0;font-weight:500;opacity:.7}.flag .reply{font-size:12px;background:#eef6f1;border-radius:8px;padding:6px 10px}
 .flag .sent{padding:5px 10px;font-size:11px}
 .flag .btn:disabled{opacity:.55;cursor:not-allowed}
 .flag a.btn{text-decoration:none;display:inline-block}
@@ -280,8 +284,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <div class="eyebrow">Ad platforms + CRM → rules → Claude summary</div>
       <h1>Paid Media Hub</h1>
       <div class="sub">Paid media performance for any date range, what got flagged, and a Claude-written draft for you to review and send.</div>
-      <a class="hero-cta" href="https://kristinejoy0419.github.io/paid-media-demo/" target="_blank" rel="noopener">Let's look at reporting <span class="arr" aria-hidden="true">→</span></a>
-      <div class="meta"><span id="range-chip"></span><span>Google Ads · LinkedIn · Meta</span><span id="crm-chip">CRM: Salesforce</span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
+      <div class="conn-line"><b>Connected platforms</b><span id="conn-pills"></span></div>
+      <div class="meta"><span id="range-chip"></span><span id="crm-chip" hidden></span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
     </div>
     <div class="hero-side">
       <div class="cheer" aria-live="polite"><span id="cheer-t"></span><button class="cheer-new" id="cheer-new" title="Another one" aria-label="Show another line">↻</button><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></div>
@@ -293,8 +297,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
   <nav class="views" role="tablist" aria-label="Views">
     <button role="tab" aria-selected="false" data-view="plan">Planning<span class="amt">BOM, flighting, buys</span></button>
     <button role="tab" aria-selected="true" data-view="report">Reporting<span class="amt" id="view-range"></span></button>
-    <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">7 connected · Mondays 7 AM</span></button>
+    <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">9 connected · Mondays 7 AM</span></button>
     <button role="tab" aria-selected="false" data-view="utm">UTM audit<span class="amt">URLs</span></button>
+    <button role="tab" aria-selected="false" data-view="repo">UTM repository<span class="amt" id="repo-amt">All UTMs we've run</span></button>
   </nav>
   <div class="range" role="group" aria-label="Date range">
     <label class="f" for="preset">Date range
@@ -315,7 +320,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
 
   <section class="setup" id="view-setup" hidden>
     <div class="panel">
-      <div class="ph"><div><div class="eyebrow">Step 1 · one time</div><h2>Sign in to your accounts</h2></div><span class="chip g" id="conn-count">7 of 7 connected</span></div>
+      <div class="ph"><div><div class="eyebrow">Step 1 · one time</div><h2>Sign in to your accounts</h2></div><span class="chip g" id="conn-count">9 of 9 connected</span></div>
       <p class="note intro">Each account signs in once with its own login screen. The tool keeps a read-only token for the Monday run and never stores a password. Reconnect if a login expires or the owner leaves.</p>
       <div class="conns" id="conns"></div>
     </div>
@@ -486,7 +491,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <div class="panel">
         <div class="ph">
           <div><div class="eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit · box.com</div><h2 id="utm-head">UTM audit</h2></div>
-          <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button></div>
+          <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=0" target="_blank" rel="noopener">Fix list in Google Sheets ↗</a></div>
         </div>
         <p class="note intro">Each ad's landing page, with the tracking the platform adds on top (Google Ads final URL suffix, Meta URL parameters), checked against your naming rules and your approved tracker, then followed through the page, the form, the pixel and Salesforce. Identical URLs are grouped, landing pages are checked for errors, and every problem comes with a clean URL to paste back. Sample data.</p>
         <section class="tiles" id="utm-tiles" aria-label="Audit totals"></section>
@@ -517,6 +522,28 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ugrp" id="not-live"></div>
       </div>
     </main>
+  </section>
+  <section id="view-repo" hidden>
+    <div class="panel repo">
+      <div class="ph">
+        <div><div class="eyebrow">Every tagged URL the audit has seen · kept after the ad stops running</div><h2>UTM repository</h2></div>
+        <div class="btns"><button class="btn" id="repo-export">Copy rows for Sheets</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
+      </div>
+      <p class="note intro">Each scan adds any new URL and updates when it was last seen, so ended campaigns stay searchable. Rows are one landing page + UTM set per campaign; the full URL is what the ads sent people to.</p>
+      <div class="rfilters">
+        <input type="text" id="repo-q" placeholder="Search campaign, content, landing page or URL" aria-label="Search the repository">
+        <select id="repo-plat" aria-label="Platform"><option value="">All platforms</option></select>
+        <select id="repo-src" aria-label="utm_source"><option value="">Any source</option></select>
+        <select id="repo-med" aria-label="utm_medium"><option value="">Any medium</option></select>
+        <select id="repo-fq" aria-label="Fiscal quarter"><option value="">Any quarter</option></select>
+        <select id="repo-reg" aria-label="Region"><option value="">Any region</option></select>
+        <select id="repo-st" aria-label="Status"><option value="">Live and ended</option><option>Live</option><option>Paused</option><option>Ended</option></select>
+      </div>
+      <div class="rcount note" id="repo-count"></div>
+      <div class="rwrap"><table id="repo-t"><thead><tr>
+        <th data-k="status">Status</th><th data-k="plat">Platform</th><th data-k="utm_campaign">utm_campaign</th><th data-k="utm_source">source</th><th data-k="utm_medium">medium</th><th data-k="utm_content">content</th><th data-k="lp">Landing page</th><th data-k="first">First seen</th><th data-k="last">Last seen</th><th class="n" data-k="ads">Ads</th><th class="n" data-k="spend">Weekly spend</th><th data-k="audit">Audit</th><th>URL</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
   </section>
 
   <div class="layout" id="view-report">
@@ -667,10 +694,10 @@ const C=[
  {p:'Meta',c:'Webinar Promo - Q4',spend:487.62,imp:23288,clk:344,conv:23,opps:4,pipe:71443,bud:560,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'Marketing ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
- {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'Paid search',url:'https://ads.google.com/',where:'Google Ads'},
- {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$3,028 spent vs a $1,750 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $250 a day.',own:'Paid social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'Marketing ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
+ {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
+ {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$3,028 spent vs a $1,750 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $250 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
 const PCHIP={'Google Ads':'g','LinkedIn':'l','Meta':'m'};
 const PCOL={'Google Ads':'var(--green)','LinkedIn':'var(--accent)','Meta':'var(--rose)'};
@@ -683,31 +710,36 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const UTM={ 'Google Ads':{src:'google',med:'cpc'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta':{src:'facebook',med:'paid_social'} };
 let ROWS=C.slice(), FILTERED=false;
 function sum(rows,k){return rows.reduce((a,r)=>a+r[k],0)}
-const OWNERS=['Unassigned','Me','Paid search','Paid social','Marketing ops'];
+const OWNERS=['Unassigned','Me','@paid-search','@paid-social','@marketing-ops','@web-team','#paid-media'];
+const REPLIES={'@paid-search':'On it. Adding negatives and pulling the search terms report this morning.','@paid-social':'Seen. That cap was raised by mistake, resetting it now.','@marketing-ops':'Looking now. Will submit a test lead and report back.','@web-team':'Checking the form deploy from last week.','#paid-media':'Thanks, one of us will pick this up today.'};
 FLAGS.forEach(f=>{f.st='open'});
 const ST={open:['Open','over'],fixed:['Fixed','g'],snoozed:['Snoozed to '+SHORT(ADD(TODAY,7)),'fl'],expected:['Expected','l']};
 function ownerBtn(f,i){
   if(f.own==='Unassigned')return `<button class="btn sm" disabled>Pick an owner first</button>`;
   if(f.own==='Me')return `<a class="btn sm dark" href="${f.url}" target="_blank" rel="noopener">Fix it in ${f.where} ↗</a>`;
-  if(f.sent===f.own)return `<span class="chip g sent">Sent to ${f.own} ✓</span>`;
-  return `<button class="btn sm dark" data-send="${i}">Send to ${f.own}</button>`;
+  if(f.sent===f.own)return `<span class="chip g sent">Posted in Slack ✓</span>`;
+  return `<button class="btn sm dark" data-send="${i}">Send in Slack to ${esc(f.own)}</button>`;
 }
 function renderFlags(fl){
   $('#flags').innerHTML=fl.length?fl.map(f=>{const i=FLAGS.indexOf(f),done=f.st!=='open';return `<div class="flag${f.rule==='Overspend'?' warn':''}${done?' done':''}" data-i="${i}">
    <div class="top"><span class="nm">${esc(f.c)}</span><span class="big">${f.big}</span></div>
    <div><span class="chip ${PCHIP[f.p]}">${f.p}</span> <span class="chip over">${f.rule}</span> <span class="chip ${ST[f.st][1]}">${ST[f.st][0]}</span></div>
    <div class="d">${f.d}</div>
-   <div class="act"><span class="eyebrow">Do this</span>${f.act}</div>
-   <div class="frow"><label class="note" for="own${i}">Owner</label><select id="own${i}" data-own="${i}">${OWNERS.map(o=>`<option${o===f.own?' selected':''}>${o}</option>`).join('')}</select>${ownerBtn(f,i)}</div>
+   <div class="act"><span class="eyebrow">Do this <span class="edit-hint">· click to edit</span></span><span class="act-t" contenteditable="plaintext-only" spellcheck="true" data-act="${i}" role="textbox" aria-label="Do this, editable">${esc(f.act)}</span></div>
+   <div class="frow"><label class="note" for="own${i}">Owner in Slack</label><select id="own${i}" data-own="${i}">${[...new Set([...OWNERS,f.own])].map(o=>`<option${o===f.own?' selected':''}>${esc(o)}</option>`).join('')}<option value="__other">Someone else…</option></select>${ownerBtn(f,i)}</div>
+   ${f.sent&&f.sent===f.own?`<div class="reply">${f.reply?`<b>${esc(f.own)}</b> replied in Slack: “${esc(f.reply)}”`:`Waiting for ${esc(f.own)} to reply in Slack…`} · <a href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=1" target="_blank" rel="noopener">Fix sheet ↗</a></div>`:''}
    <div class="btns">${done?`<button class="btn sm" data-st="open">Reopen</button>`:`<button class="btn sm dark" data-st="fixed">Mark fixed</button><button class="btn sm" data-st="snoozed">Snooze a week</button><button class="btn sm" data-st="expected">Expected, ignore</button>`}</div>
   </div>`}).join(''):'<div class="note">No flags in this UTM pull.</div>';
   const open=fl.filter(f=>f.st==='open').length;
   $('#flag-hint').textContent=open?open+' open':'All handled';$('#flag-hint').className='chip '+(open?'over':'g');
 }
 $('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-st]');if(!b)return;FLAGS[+b.closest('.flag').dataset.i].st=b.dataset.st;render()});
-$('#flags').addEventListener('change',e=>{const s=e.target.closest('select[data-own]');if(!s)return;FLAGS[+s.dataset.own].own=s.value;render();const n=document.getElementById(s.id);if(n)n.focus()});
-$('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;render();
-  const t=document.createElement('div');t.className='toast';t.textContent=`Sent to ${f.own} in Slack with the fix steps (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
+$('#flags').addEventListener('change',e=>{const s=e.target.closest('select[data-own]');if(!s)return;let v=s.value;if(v==='__other'){const box=document.createElement('input');box.placeholder='@name or #channel';box.className='own-other';box.dataset.ownOther=s.dataset.own;s.replaceWith(box);box.focus();return}if(!v)v='Unassigned';else if(!['Me','Unassigned'].includes(v)&&!/^[@#]/.test(v))v='@'+v.replace(/\s+/g,'.').toLowerCase();FLAGS[+s.dataset.own].own=v;render();const n=document.getElementById(s.id);if(n)n.focus()});
+$('#flags').addEventListener('change',e=>{const t=e.target.closest('input[data-own-other]');if(!t)return;let v=t.value.trim();if(v&&!/^[@#]/.test(v))v='@'+v.replace(/\s+/g,'.').toLowerCase();if(v){FLAGS[+t.dataset.ownOther].own=v;if(!OWNERS.includes(v))OWNERS.push(v)}render()});
+$('#flags').addEventListener('input',e=>{const t=e.target.closest('[data-act]');if(t)FLAGS[+t.dataset.act].act=t.textContent});
+$('#flags').addEventListener('keydown',e=>{const t=e.target.closest('[data-act]');if(t&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.blur()}});
+$('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;f.reply='';render();const who=f.own;setTimeout(()=>{if(f.sent===who){f.reply=REPLIES[who]||'Got it, taking a look.';render()}},2500);
+  const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps and a link to the Report flags sheet (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
 let CMP='6-wk avg';
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(a,b){const A=new Date(a+'T12:00'),B=new Date(b+'T12:00');if(isNaN(A)||isNaN(B))return '';
@@ -785,7 +817,7 @@ function render(){
 }
 
 // pull controls
-$('#crm').onchange=()=>{const v=$('#crm').value;$('#drop').hidden=v!=='csv';$('#sf-fields').hidden=v!=='Salesforce';$('#sf-note').hidden=v!=='Salesforce';$('#crm-chip').textContent='CRM: '+(v==='csv'?'CSV upload':v)};
+$('#crm').onchange=()=>{setTimeout(renderConns);const v=$('#crm').value;$('#drop').hidden=v!=='csv';$('#sf-fields').hidden=v!=='Salesforce';$('#sf-note').hidden=v!=='Salesforce';$('#crm-chip').textContent='CRM: '+(v==='csv'?'CSV upload':v)};
 $('#file').onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   const rd=new FileReader();
@@ -816,6 +848,8 @@ const CONNS=[
  {n:'Google Ads',how:'Sign in with Google',acct:'Customer ID 123-456-7890 (via manager account)',scope:'Read-only reporting',c:'g'},
  {n:'LinkedIn Ads',how:'Sign in with LinkedIn',acct:'Ad account 508812345',scope:'r_ads, r_ads_reporting',c:'l'},
  {n:'Meta Ads',how:'Log in with Facebook (Business Manager)',acct:'Ad account act_1029384756',scope:'ads_read',c:'m'},
+ {n:'DV360',how:'Google service account added as a DV360 user',acct:'Advertiser 4410029 · Bid Manager reports',scope:'Read-only (display-video, doubleclickbidmanager)',c:'g'},
+ {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_box_ads',scope:'adsread',c:'m'},
  {n:'Salesforce',how:'Log in with Salesforce',acct:'yourco.my.salesforce.com · Opportunity',scope:'Read-only API user',c:'l'},
  {n:'BigQuery',how:'Google service account',acct:'Dataset paid_media.weekly',scope:'Write to this dataset only',c:'g'},
  {n:'Claude',how:'API key',acct:'Writes the weekly summary',scope:'Sees flagged results only',c:'m'},
@@ -823,6 +857,8 @@ const CONNS=[
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+   $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;
   $('#conn-count').textContent=`${n} of ${CONNS.length} connected`;$('#conn-count').className='chip '+(n===CONNS.length?'g':'fl');
@@ -837,8 +873,8 @@ function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src
     const ro=new ResizeObserver(fit);ro.observe(d.body)}catch(e){f.style.height='88vh'}}}
 function showView(v){
   document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-selected',x.dataset.view===v));
-  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';
-  document.querySelector('.range').hidden=v==='utm'||v==='plan';if(v==='utm')$('#range-note').hidden=true;
+  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';$('#view-repo').hidden=v!=='repo';
+  document.querySelector('.range').hidden=v==='utm'||v==='plan'||v==='repo';if(v==='utm')$('#range-note').hidden=true;
 }
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 document.querySelectorAll('[data-go=setup]').forEach(b=>b.onclick=()=>{showView('setup');window.scrollTo({top:0,behavior:'smooth'})});
@@ -859,17 +895,16 @@ $('#send').onclick=()=>{
 
 // run health (mock of output/run_health.json)
 const INC=[
- {src:'Meta Ads',step:'Pull',what:'Rate-limited twice (HTTP 429) while pulling insights.',auto:'Retried and succeeded on attempt 3.',st:'fx'},
- {src:'Claude',step:'Summary',what:'First draft used a figure not in the data ($15.2k).',auto:'Asked Claude to rewrite it; the rewrite checked out.',st:'fx'},
- {src:'LinkedIn Ads',step:'Pre-flight',what:'Refresh token expires in 21 days.',auto:'Report ran normally.',fix:'Re-authorize the LinkedIn app and update LINKEDIN_REFRESH_TOKEN in GitHub secrets.',st:'na'}
+ {src:'Reddit Ads',step:'Validate',what:`Reported $0 spend for ${SHORT(ADD(WK_B,-2))} and ${ADD(WK_B,-1).getDate()} while both campaigns show as active.`,auto:'Report ran; Reddit is marked as incomplete for those days.',fix:'Check billing in Reddit Ads. A declined card pauses delivery without pausing the campaigns.',st:'na'},
+ {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'}
 ];
-const HLAB={fx:['Fixed itself','g'],na:['Needs attention','fl'],done:['Resolved','g']};
+const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){
   $('#incidents').innerHTML=INC.map((x,i)=>`<div class="inc ${x.st}"><div class="hstate"><span><b style="font-size:13px;font-family:var(--f-body)">${x.src}</b> <span class="note">· ${x.step}</span></span><span class="chip ${HLAB[x.st][1]}">${HLAB[x.st][0]}</span></div><div>${x.what}</div><div class="note">${x.auto}</div>${x.st==='na'?`<div class="fix"><span class="eyebrow">To fix</span><br>${x.fix}</div><div class="btns"><button class="btn sm dark" data-res="${i}">Mark resolved</button></div>`:''}</div>`).join('');
   const open=INC.filter(x=>x.st==='na').length, fixed=INC.filter(x=>x.st==='fx').length;
-  $('#hstate').textContent=open?'Needs attention':fixed?'Fixed itself':'Healthy';
+  $('#hstate').textContent=open?'Needs attention':fixed?'Recovered in run':'Healthy';
   $('#hchip').textContent=open?open+' open':'All clear';$('#hchip').className='chip '+(open?'fl':'g');
-  $('#health-chip').textContent='Last run: '+(open?'needs attention':'fixed itself');
+  $('#health-chip').textContent='Last run: '+(open?'needs attention':'recovered');
   const last=document.querySelector('.hruns i:last-child');last.className=open?'na':'fx';
 }
 $('#incidents').addEventListener('click',e=>{const b=e.target.closest('button[data-res]');if(!b)return;INC[+b.dataset.res].st='done';renderHealth();toast('Marked resolved; the GitHub issue closes after the next clean run (mockup)')});
@@ -899,11 +934,7 @@ const TAX={
 const KNOWN=[...new Set([...TAX.required,...TAX.optional])];
 const PL={google_ads:'Google Ads',linkedin:'LinkedIn',meta:'Meta',dv360:'DV360',reddit:'Reddit'}, PC={google_ads:'g',linkedin:'l',meta:'m',dv360:'d',reddit:'r'};
 const OWN={google_ads:'Paid search',linkedin:'ABM & LinkedIn',meta:'Paid social',dv360:'Programmatic',reddit:'Paid social'};
-const WHERE={google_ads:'Fix in Google Ads: set the final URL suffix at the campaign level, and clear ad-level suffixes that override it.',
-  linkedin:'Fix in Campaign Manager: a live Sponsored Content post’s link can’t be edited, so duplicate the ad with the clean URL and pause the old one.',
-  meta:'Fix in Ads Manager: put the tags in the ad’s URL parameters field, and keep the website URL itself clean.',
-  dv360:'Fix in DV360: edit the creative’s landing page URL (exit event); line items pick it up without re-review.',
-  reddit:'Fix in Reddit Ads Manager: edit the ad’s click URL; Reddit re-reviews the ad before it serves again.'};
+
 const LABEL={no_url:'No landing page URL',bad_url:'Not a full URL',http:'http instead of https',key_format:'Uppercase parameter name',misspelled_key:'Misspelled parameter',unknown_key:'Parameter not in taxonomy',duplicate_key:'Parameter repeated',value_format:'Value needs cleaning',empty_value:'Empty value',missing:'Missing required parameter',wrong_source:'Wrong utm_source for the platform',wrong_medium:'Wrong utm_medium for the platform',not_paid:'Would count as organic',campaign_pattern:'Breaks the naming pattern',utm_id_mismatch:'utm_id isn’t the campaign ID',tracker_mismatch:'Differs from the tracker',not_in_tracker:'Campaign not in the tracker',wrong_page:'Different page than approved',macro_name:'Macro sends the raw campaign name',page_404:'Landing page is broken',redirect_drops:'Redirect drops the UTMs'};
 const REVIEW_CODES=['unknown_key','campaign_pattern','no_url','bad_url','not_in_tracker','wrong_page','page_404','redirect_drops'];
 const isMacro=v=>/\{\{?[^{}]+\}?\}/.test(v||'');
@@ -986,21 +1017,21 @@ const AD=(p,cid,c,id,n,st,url,spend,suf='',lvl='',nw=false)=>({p,cid,c,id,n,st,u
 const SAMPLE=[
  ...[1,2,3,4].map(i=>AD('google_ads','2101','Brand - Box','g'+i,'RSA brand '+i,'ENABLED',B+'/home',4600,G('fy27q4_na_brand'),'campaign')),
  ...['Content management','Content management','Secure file sharing'].map((g,i)=>AD('google_ads','2102','NB - Content Cloud','g1'+i,`RSA ${g.toLowerCase()} ${i+1}`,'ENABLED',B+'/platform',2900,G('fy27q4_na_nb-content-cloud'),'campaign')),
- AD('google_ads','2102','NB - Content Cloud','g14','RSA enterprise file sync','ENABLED',B+'/platform',700,'utm_source=Google&utm_medium=CPC&utm_campaign=NB Content Cloud','ad',true),
+ AD('google_ads','2102','NB - Content Cloud','g14','RSA enterprise file sync','ENABLED',B+'/platform',500,'utm_source=Google&utm_medium=CPC&utm_campaign=NB Content Cloud','ad',true),
  ...[1,2].map(i=>AD('google_ads','2103','NB - Competitor SharePoint','g2'+i,'RSA vs SharePoint '+i,'ENABLED',B+'/compare/box-vs-sharepoint',3300,G('fy27q4_na_nb-competitor_sharepoint'),'campaign')),
  ...['Box AI - IT leaders','Box AI - Ops leaders'].map((g,i)=>AD('google_ads','2104','PMax - Box AI Trial','ag'+i,'Asset group: '+g,'ENABLED',B+'/ai',5200,G('fy27q4_na_pmax_box-ai-trial'),'campaign')),
- ...[1,2,3,4].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv&utm_content=case-study-${i}`,3100)),
- ...[1,2].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE','https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_global_box-ai_thought-leadership',1450)),
- AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',900),
+ ...[1,2,3,4,5,6].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv&utm_content=case-study-${i}`,3100)),
+ ...[1,2,3].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE',`https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_global_box-ai_thought-leadership&utm_content=ceo-post-${i}`,1000)),
+ AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',700),
  AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l32','AI readiness guide, document ad','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_lead-gen_ai-readiness-ebook',2200),
- ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_webinar_ai-agents-live',600)),
+ ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_webinar_ai-agents-live',400)),
  ...[1,2].map(i=>AD('meta','9401','Retargeting - Pricing Visitors','m1'+i,'Plans comparison '+i,'ACTIVE',B+'/pricing',1600,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_retargeting_pricing','ad URL parameters')),
- ...[1,2,3].map(i=>AD('meta','9402','Prospecting - Box Sign','m2'+i,'Box Sign video '+i,'ACTIVE',B+'/esignature',600,'utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.name}}','ad URL parameters')),
+ ...[1,2,3].map(i=>AD('meta','9402','Prospecting - Box Sign','m2'+i,'Box Sign video '+i,'ACTIVE',B+'/esignature',600,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_prospecting_box-sign','ad URL parameters')),
  AD('meta','9403','Box AI - Lookalike','m31','Box AI agents reel','ACTIVE',B+'/ai',2400,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_box-ai_lookalike','ad URL parameters'),
  ...[1,2].map(i=>AD('dv360','7501','Programmatic - F500 ABM Display','d1'+i,`ABM display ${i===1?'300x250':'728x90'}`,'ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_campaign=fy27q4_na_programmatic_f500-abm',2700)),
- AD('dv360','7501','Programmatic - F500 ABM Display','d13','ABM display 160x600','ACTIVE',B+'/enterprise?utm_source=DV360&utm_medium=programmatic&utm_campaign=fy27q4_na_programmatic_f500-abm',800,'','',true),
+ AD('dv360','7501','Programmatic - F500 ABM Display','d13','ABM display 160x600','ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_content=160x600&utm_campaign=fy27q4_na_programmatic_f500-abm',800,'','',true),
  AD('dv360','7502','CTV - Box AI Brand','d21','Box AI 30s spot','ACTIVE',B+'/ai?utm_source=dv360&utm_medium=video&utm_campaign=fy27q4_na_ctv_box-ai-brand',6100),
- AD('reddit','8601','Reddit - r/sysadmin Box AI','r11','Promoted post: AI agents for IT','ACTIVE',B+'/ai?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_sysadmin-box-ai',1300),
+ ...[1,2,3].map(i=>AD('reddit','8601','Reddit - r/sysadmin Box AI','r1'+i,'Promoted post: AI agents for IT '+i,'ACTIVE',B+`/ai?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_sysadmin-box-ai&utm_content=post-${i}`,500)),
  AD('reddit','8602','Reddit - r/ITManagers Shield','r21','Promoted post: ransomware playbook','ACTIVE',B+'/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_itmanagers-shield',1100,'','',true)
 ];
 const TRK_SAMPLE=`platform,campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
@@ -1020,7 +1051,7 @@ dv360,Programmatic - F500 ABM Display,dv360,display,fy27q4_na_programmatic_f500-
 dv360,CTV - Box AI Brand,dv360,video,fy27q4_na_ctv_box-ai-brand,,box.com/ai
 reddit,Reddit - r/sysadmin Box AI,reddit,paid_social,fy27q4_na_reddit_sysadmin-box-ai,,box.com/ai
 reddit,Reddit - r/ITManagers Shield,reddit,paid_social,fy27q4_na_reddit_itmanagers-shield,,box.com/shield`;
-const HISTORY=[68,71,70,73,74]; // compliance % for the 5 earlier weekly scans (sample)
+const HISTORY=[81,83,82,85,86]; // compliance % for the 5 earlier weekly scans (sample)
 
 // ---- tracker parsing ----
 function parseCsv(text){
@@ -1131,7 +1162,7 @@ function render(){
       ${GROUP==='campaign'&&TRACKER.length?(h.trk?'<span class="chip trk">In tracker</span>':'<span class="chip rv">Not in tracker</span>'):''}
       ${v.length>1?`<span class="chip rv" title="${esc(v.join(', '))}">${v.length} utm_campaign values</span>`:''}
       <span class="gc">${sp?`<span class="chip">${usd(sp)}/wk</span>`:''}${gchips(g.rows)}</span>
-      ${GROUP==='campaign'&&bad.length?`<span class="where">${WHERE[h.p]}</span>`:''}</div>
+      </div>
       ${g.rows.map(urow).join('')}</div>`}).join(''):'<div class="note">No URLs match these filters.</div>';
   $('#not-live').innerHTML=notLive.length&&GROUP!=='issue'?`<div class="ugh"><span class="gt">Approved in the tracker, not running</span><span class="gc"><span class="chip">${notLive.length}</span></span><span class="where">Planned campaigns with no live ad yet, or launched under a different name. Check before the flight date.</span></div>`+
     notLive.map(t=>`<div class="urow"><div class="ut"><span class="chip ${PC[t.platform]||''}">${PL[t.platform]||esc(t.platform||'Any')}</span><span class="lp">${esc(t.campaign)}</span><span class="ads">${esc(t.landing_page)}</span></div><div class="prm"><span class="pc">utm_source=${esc(t.utm_source)}</span><span class="pc">utm_medium=${esc(t.utm_medium)}</span><span class="pc">utm_campaign=${esc(t.utm_campaign)}</span></div></div>`).join(''):'';
@@ -1180,8 +1211,51 @@ $('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new 
     $('#utm-file-note').textContent=`${f.name}: ${ads.length} URLs from ${j.generated_at||'a run'}`;toast('Audit loaded')}
     catch(err){$('#utm-file-note').textContent='Couldn’t read that file. It needs platform, campaign and url columns.'}};rd.readAsText(f)};
 loadTracker(TRK_SAMPLE,TRK_NAME);renderRules();rebuild();
-$('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the "UTM fixes" Google Sheet`:'Nothing to fix')};
+$('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the UTM fixes Google Sheet`:'Nothing to fix')};
+// ---- UTM repository: every URL the audit has seen, kept after ads stop (sample history) ----
+const REPO_HIST=[ // ended campaigns from earlier quarters (sample)
+ ['google_ads','NB - Box Hubs Launch','https://www.box.com/hubs?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_nb-box-hubs',4,18400,-150,-92],
+ ['google_ads','Brand - Box','https://www.box.com/home?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_brand',4,41200,-150,-61],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=speaker-lineup',3,22600,-130,-78],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=agenda-carousel',2,9800,-130,-78],
+ ['linkedin','ABM - Public Sector FedRAMP','https://www.box.com/industries/government?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_na_abm_public-sector-fedramp',3,14100,-120,-70],
+ ['meta','Retargeting - Box AI Webinar','https://www.box.com/events/box-ai-webinar?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q3_na_retargeting_box-ai-webinar',2,5200,-110,-84],
+ ['dv360','CTV - Content Cloud Brand','https://www.box.com/platform?utm_source=dv360&utm_medium=video&utm_campaign=fy27q3_na_ctv_content-cloud-brand',1,31500,-140,-66],
+ ['reddit','Reddit - r/sysadmin Box Shield','https://www.box.com/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q3_na_reddit_sysadmin-box-shield',2,6300,-100,-64],
+ ['google_ads','NB - Competitor Dropbox','https://www.box.com/compare/box-vs-dropbox?utm_source=google&utm_medium=cpc&utm_campaign=fy27q2_na_nb-competitor_dropbox',3,27900,-230,-155],
+ ['linkedin','Lead Gen - State of AI Report','https://www.box.com/resources/state-of-ai?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q2_emea_lead-gen_state-of-ai-report',2,16700,-220,-160],
+ ['meta','Prospecting - Box Notes','https://www.box.com/notes?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q2_na_prospecting_box-notes',3,8900,-210,-170],
+ ['linkedin','ABM - Healthcare Payers','https://www.box.com/industries/healthcare?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_healthcare-payers',2,3400,-40,-21,'Paused']
+];
+const qparams=u=>{const o={};const i=u.indexOf('?');if(i<0)return o;u.slice(i+1).split('#')[0].split('&').forEach(kv=>{const j=kv.indexOf('=');const k=decodeURIComponent(j<0?kv:kv.slice(0,j)).toLowerCase();if(k.startsWith('utm_'))o[k]=decodeURIComponent((j<0?'':kv.slice(j+1)).replace(/\+/g,' '))});return o};
+function repoRows(){const m=new Map();
+ SAMPLE.forEach((a,i)=>{const url=withSuffix(a.url,a.suf),k=a.p+'|'+a.c+'|'+url;const r=m.get(k)||{plat:a.p,c:a.c,url,ads:0,spend:0,first:ADD(TODAY,a.nw?-6:-35-(i%5)*7),last:ADD(TODAY,-1),status:'Live'};r.ads++;r.spend+=a.spend;m.set(k,r)});
+ REPO_HIST.forEach(([p,c,url,ads,spend,f,l,st])=>m.set(p+'|'+c+'|'+url,{plat:p,c,url,ads,spend:Math.round(spend/900)*100,hist:1,first:ADD(TODAY,f),last:ADD(TODAY,l),status:st||'Ended'}));
+ return [...m.values()].map(r=>{const q=qparams(r.url),camp=q.utm_campaign||'',fq=(camp.match(/^(fy\d\dq[1-4])_/)||[])[1]||'',reg=(camp.match(/^fy\d\dq[1-4]_([a-z]+)_/)||[])[1]||'';
+  return {...r,...q,utm_campaign:camp,fq,reg,lp:r.url.split('?')[0].replace(/^https?:\/\/(www\.)?/,'')}})}
+const REPO=repoRows();let REPO_SORT={k:'last',d:-1};
+(()=>{const opts=(id,vals,lab)=>{const s=$(id);[...new Set(vals)].filter(Boolean).sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=lab?lab(v):v;s.appendChild(o)})};
+ opts('#repo-plat',REPO.map(r=>r.plat),v=>PL[v]);opts('#repo-src',REPO.map(r=>r.utm_source));opts('#repo-med',REPO.map(r=>r.utm_medium));opts('#repo-fq',REPO.map(r=>r.fq).sort().reverse());opts('#repo-reg',REPO.map(r=>r.reg));
+ const fq=$('#repo-fq');[...fq.options].slice(1).sort((a,b)=>b.value.localeCompare(a.value)).forEach(o=>fq.appendChild(o));
+ ['#repo-q','#repo-plat','#repo-src','#repo-med','#repo-fq','#repo-reg','#repo-st'].forEach(id=>$(id).addEventListener('input',renderRepo));
+ document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;REPO_SORT=REPO_SORT.k===k?{k,d:-REPO_SORT.d}:{k,d:['spend','ads','first','last'].includes(k)?-1:1};renderRepo()});
+ $('#repo-export').onclick=()=>{const cols=['status','plat','c','utm_campaign','utm_source','utm_medium','utm_content','utm_term','lp','url','first','last','ads','spend','audit'],HEAD=['Status','Platform','Campaign','utm_campaign','utm_source','utm_medium','utm_content','utm_term','Landing page','URL','First seen','Last seen','Ads','Weekly spend (last seen)','Audit result'];
+  const R=repoFiltered(),tsv=[HEAD.join('\t')].concat(R.map(r=>cols.map(c=>{const v=c==='plat'?PL[r.plat]:c==='spend'?Math.round(r.spend):c==='audit'?auditOf(r):r[c];return (v instanceof Date?ISO(v):String(v??'')).replace(/[\t\n]/g,' ')}).join('\t'))).join('\n'),b=$('#repo-export');
+  (navigator.clipboard?.writeText(tsv)||Promise.reject()).then(()=>{toast(`Copied ${R.length} rows. Paste into Google Sheets.`)},()=>toast('Copy was blocked here'))};
+ $('#repo-amt').textContent=`${REPO.length} URLs · ${new Set(REPO.map(r=>r.utm_campaign)).size} campaigns`})();
+function repoFiltered(){const q=$('#repo-q').value.trim().toLowerCase(),f={plat:$('#repo-plat').value,utm_source:$('#repo-src').value,utm_medium:$('#repo-med').value,fq:$('#repo-fq').value,reg:$('#repo-reg').value,status:$('#repo-st').value};
+ return REPO.filter(r=>Object.entries(f).every(([k,v])=>!v||r[k]===v)&&(!q||[r.c,r.utm_campaign,r.utm_content,r.utm_term,r.lp,r.url].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>{const k=REPO_SORT.k,x=a[k],y=b[k];return (x instanceof Date?x-y:typeof x==='number'?x-y:String(x||'').localeCompare(String(y||'')))*REPO_SORT.d})}
+function auditOf(r){if(r.hist)return 'Pass';const x=ROWS.find(y=>y.p===r.plat&&y.url===r.url);return x?{pass:'Pass',fix:'Fix ready',review:'Needs review'}[x.status]||x.status:'Pass'}
+function renderRepo(){const R=repoFiltered(),fmt=d=>SHORT(d)+(d.getFullYear()!==TODAY.getFullYear()?' '+d.getFullYear():''),$$=n=>'$'+Math.round(n).toLocaleString();
+ $('#repo-count').textContent=`${R.length} of ${REPO.length} URLs · ${$$(R.reduce((s,r)=>s+r.spend,0))} weekly spend when last seen`;
+ $('#repo-t tbody').innerHTML=R.map((r,i)=>`<tr><td><span class="rst ${r.status}">${r.status}</span></td><td>${PL[r.plat]}</td><td class="mono" title="${esc(r.c)}">${esc(r.utm_campaign)}</td><td class="mono">${esc(r.utm_source||'')}</td><td class="mono">${esc(r.utm_medium||'')}</td><td class="mono">${esc(r.utm_content||'—')}</td><td>${esc(r.lp)}</td><td>${fmt(r.first)}</td><td>${r.status==='Live'?'Yesterday':fmt(r.last)}</td><td class="n">${r.ads}</td><td class="n">${$$(r.spend)}</td><td>${auditOf(r)}</td><td><button class="cp" data-u="${i}">Copy</button></td></tr>`).join('')||'<tr><td colspan="13" class="note">No URLs match these filters.</td></tr>';
+ $('#repo-t tbody').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b)return;const u=R[+b.dataset.u].url;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>{b.textContent='Copied ✓'},()=>toast(u))};
+ document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===REPO_SORT.k?(REPO_SORT.d>0?'ascending':'descending'):'none'))}
+renderRepo();
+
 })();
+
 </script>
 
 </body></html>

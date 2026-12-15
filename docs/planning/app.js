@@ -163,7 +163,7 @@ Markets: US first, with the UK, Canada and Mexico growing.
 Launch calendar: Q1-Mar Spend Platform 2027 brand campaign; Q2-Apr AP automation + bill pay launch; Q2-May spring finance leaders conference; Q2-Jun self-serve onboarding v2; Q3-Jul 2027 State of Business Spend report; Q3-Sep startup and VC conference; Q4-Oct travel and expense launch; Q4-Nov CFO summit; Q4-Dec year-end close campaign. Ongoing: customer video stories, CFO newsletter, ERP partner co-marketing, close and budgeting webinars.`;
 function exampleState(){return{
  name:EX_NAME,product:'Spend Platform (corporate cards, expense management, bill pay and business accounts)',brief:EXAMPLE_BRIEF,
- budgets:{lean:1500000,standard:2500000,full:4000000},start:'2027-03-01',end:'2027-12-31',
+ budgets:{lean:1500000,standard:2500000,full:4000000},start:'2026-12-01',end:'2027-12-31',
  markets:[
   {id:'NA',name:'North America',lang:'EN',on:true,weight:75},
   {id:'EMEA',name:'EMEA',lang:'EN',on:true,weight:15},
@@ -217,7 +217,7 @@ let S;try{S=JSON.parse(localStorage.getItem(LSKEY)||'null')}catch(e){S=null}
 if(!S||!S.markets||isOldEx(S))S=exampleState();
 if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===900000&&+S.budgets.full===1600000)S.budgets={lean:1500000,standard:2500000,full:4000000};
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
-if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
+if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
 // Projects: every plan lives in a library in this browser; the open one autosaves. Backups are one JSON file with every project.
@@ -287,6 +287,14 @@ function fyq(iso){const d=String(iso||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(d)
 function nmName(month,prog,prod){const f=fyq(month),p=nmSlug(prog);if(!f||!p)return '';return [f,NM().region||'na',p,nmSlug(prod)].filter(Boolean).join('_')}
 const iniProg=x=>x.prog||nmSlug(x.name,3), momProg=x=>x.prog||x.type||'launch', momProd=x=>x.prod!=null&&x.prod!==''?x.prod:nmSlug(x.name,3);
 const iniUtm=x=>nmName(S.start,iniProg(x),x.prod||''), momUtm=x=>nmName(x.month,momProg(x),momProd(x));
+// UTM base: a landing page plus any UTMs the user has locked in; the builder appends the rest
+const UTM_KEYS=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+function parseBase(str){str=String(str||'').trim();if(!str)return {url:'',fixed:{},extra:[]};
+ const m=str.match(/https?:\/\/[^\s,"']+/);let url='',q='';
+ if(m){const u=m[0],i=u.indexOf('?');url=i<0?u:u.slice(0,i);q=i<0?'':u.slice(i+1)}else{q=str.replace(/^\?/,'')}
+ const fixed={},extra=[];q.split('&').filter(Boolean).forEach(kv=>{const j=kv.indexOf('='),k=decodeURIComponent(j<0?kv:kv.slice(0,j)).trim().toLowerCase(),v=j<0?'':decodeURIComponent(kv.slice(j+1).replace(/\+/g,' ')).trim();if(!k)return;if(UTM_KEYS.includes(k)&&v)fixed[k]=v;else extra.push([k,v])});
+ return {url,fixed,extra}}
+const BASE=()=>parseBase(NM().base||'');
 function utmCampFor(l){if(!nmOn())return '';const i=iniIdx(l.p);return i>=0?iniUtm(S.initiatives[i]):''}
 function iniIdx(p){const L=S.initiatives;if(!L.length)return -1;const m=L.map((x,i)=>x.stage===p.stage?i:-1).filter(i=>i>=0);
  return m.length?m[(p.ini||0)%m.length]:(L[p.ini]?p.ini:0)}
@@ -491,12 +499,12 @@ function workback(){const t=trafficOf(),live=parseD(S.start),d=n=>isoD(new Date(
 function geoBudget(R){const m={};R.lines.forEach(l=>{const k=l.market;(m[k]=m[k]||{market:k,lines:0,budget:0,ch:new Set()});m[k].lines++;m[k].budget+=l.budget;m[k].ch.add(l.channel)});
  const rows=Object.values(m).sort((a,b)=>b.budget-a.budget).map(r=>({...r,ch:[...r.ch].join(', ')}));return {rows,total:sum(rows.map(r=>r.budget))}}
 function utmTable(R){
- const base=(S.landing||'https://example.com/').trim(),camp0=slugU(S.name)+'_'+TIERS[R.tier];
+ const B=BASE(),base=(B.url||S.landing||'https://example.com/').trim(),camp0=slugU(S.name)+'_'+TIERS[R.tier],FX=B.fixed;
  const cols=[['Line','id'],['Channel','channel'],['Placement','placement'],['Market','market'],['Lang','lang'],['BOM items','bom'],['Files to traffic','files'],['Campaign name','cname'],['Campaign group','cgroup'],['Objective','obj'],['Optimization goal','opt'],['Budget','budget'],['Daily budget','daily'],['Ad set / audience','adset'],['Exclusions','excl'],['Devices','devices'],['Conversion event','conv'],['Lead gen form','lgf'],['CTA','cta'],['# of ads','nads'],['Builds needed','build'],['Platform ad copy','copy'],['On-image copy','onimg'],['Ad / placement name','adname'],['Ad names (one per file)','adnames'],['Test cells','test'],['Pixel / tag','pixel'],['utm_source','src'],['utm_medium','med'],['utm_campaign','camp'],['utm_content','cont'],['utm_term','term'],['Tracked URL','url'],['Flight','flight'],['Creative due','due'],['Cost center','cc'],['CRM campaign ID','crm'],['Content type','ctype'],['Campaign ID (agency)','x1'],['Ad IDs (agency)','x2'],['Est. audience size (agency)','x3'],['Client QA','x4']];
  const TR=trafficOf(),days=Math.max(1,(parseD(S.end)-parseD(S.start))/864e5+1),yymm=String(S.start||'').slice(0,7);
  const idByKey=Object.fromEntries(R.masters.map(m=>[m.key,m])),TP=testPlan(R);
- const rows=R.lines.map(l=>{const camp=utmCampFor(l)||camp0,tt=testOfLine(TP,l.id);const src=UTM_SRC[l.c.id]||slugU(l.channel),med=TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium,cont=slugU(l.id+'_'+l.p.id),term=slugU(l.m.id+'_'+l.lang);
-  const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`;
+ const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id);const camp=FX.utm_campaign||utmCampFor(l)||camp0,src=FX.utm_source||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||slugU(l.id+'_'+l.p.id),term=FX.utm_term||slugU(l.m.id+'_'+l.lang);
+  const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`+B.extra.map(([k,v])=>'&'+encodeURIComponent(k)+'='+encodeURIComponent(v)).join('');
   const lim={};l.units.forEach(u=>{const L=LIMS[u]||{};for(const k in L)lim[k]=Math.min(lim[k]??1e9,L[k])});
   const lm=l.bomIds.map(id=>R.masters.find(m=>m.id===id)).filter(m=>m&&m.ad.rows.length),oi=lm[0];
   const cu=l.units.find(u=>(LIMS[u]||{}).b||(LIMS[u]||{}).h)||l.units[0],pa=platformAd(cu,{ini:Math.max(0,iniIdx(l.p)),concepts:l.concepts,langs:[l.lang]});
@@ -840,7 +848,7 @@ function renderMix(R0){const Z=mixModel(R0),{M,X,A,T}=Z,G=gr(),P=pipe(),b0=plBud
  <div><h2 style="font-size:18px">Same ${money(T)}, two mixes</h2><div class="note">Brand earns its place only if the mix beats putting those dollars into the demand placements. The 100% demand column reruns the plan with every Brand placement at $0 and the Demand placements scaled up, so diminishing returns come from the channel saturation curves.</div></div>
  ${cmp}
  <div><h2 style="font-size:18px">Buy Details by role</h2><div class="note">Role, saved budget and what each placement returns at the scenario spend. Rates, audience, targeting, markets and KPIs stay in Buy Details. Brand placement leads are their own direct-response leads; brand's wider effect shows up in the demand rows and the brand-driven row.</div>
-  <div class="btns" style="margin:8px 0 10px"><button class="btn sm" id="mx-open-bd">Open full Buy Details</button><button class="btn sm" data-mx-x="x-xlsx">Download .xlsx</button><button class="btn sm" data-mx-x="x-csv">CSV</button><button class="btn sm" data-mx-x="x-copy">Copy for Sheets</button></div>${bd}</div>
+  <div class="btns" style="margin:8px 0 10px"><button class="btn sm" id="mx-open-bd">Open full Buy Details</button><button class="btn sm" data-mx-x="x-gs">Open in Google Sheets</button></div>${bd}</div>
  <div class="mx-two"><div><h2 style="font-size:18px">Upper funnel delivery</h2><div class="note">Brand placements at the scenario spend. Reach uses the planned frequency in card 1 until platform reach reporting is in.</div>${dlv}</div>
   <div><h2 style="font-size:18px">Exposed vs unexposed</h2><div class="note">Unexposed is the plan's projected rates. Exposed applies the uplifts in card 4.</div>${exp}</div></div>
  <div><h2 style="font-size:18px">Lift study plan</h2><div class="note">Each study replaces one assumption in the chain. When a readout lands, type it into its card.</div>
@@ -1060,7 +1068,14 @@ function renderCopyInputs(){
  banks.forEach((x,i)=>{$('#cp-h-'+i).oninput=e=>{C.ini[i].h=e.target.value;changed()};$('#cp-b-'+i).oninput=e=>{C.ini[i].b=e.target.value;changed()}});
 }
 function renderInputs(){
+ {S.excl=S.excl||{};const sw=(k,arr,st)=>{if(S.excl[k]&&S[arr].length){S[st]=S[arr];S[arr]=[]}};sw('ini','initiatives','iniStash');sw('mom','moments','momStash');
+  [['ini','initiatives','iniStash','Initiatives & pillars are excluded. Placements run without initiative names, and utm_campaign falls back to the plan name.'],['mom','moments','momStash','Launch moments are excluded. Spend follows the channel flighting with no launch bursts.']].forEach(([k,arr,st,msg])=>{const c=$('#ex-'+k);if(!c)return;c.checked=!!S.excl[k];
+   c.onchange=()=>{S.excl[k]=c.checked;if(c.checked){S[st]=S[arr];S[arr]=[]}else{if(!S[arr].length&&S[st])S[arr]=S[st];S[st]=null}renderInputs();changed()};
+   $('#add-'+k).hidden=!!S.excl[k];const h=$('#'+k+'-hint');if(h)h.textContent=S.excl[k]?'excluded':(k==='mom'?'drive bursts':'');UI['_exmsg_'+k]=S.excl[k]?msg:''})}
  {const N=NM(),on=$('#nm-on');if(on){on.checked=!!N.on;$('#nm-opts').hidden=!N.on;$('#nm-region').value=N.region||'na';$('#nm-fy').value=String(N.fyStart||1);
+  const bi=$('#nm-base');if(bi){if(N.base==null)N.base=S.landing||'';if(document.activeElement!==bi)bi.value=N.base;bi.oninput=()=>{N.base=bi.value;const B=BASE();if(B.url)S.landing=B.url;changed()}}
+  const nf=$('#nm-file');if(nf)nf.onchange=async()=>{const f=nf.files[0];if(!f)return;const t=await f.text(),ln=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),hit=ln.map(x=>(x.match(/https?:\/\/[^\s,"']+/)||[])[0]).find(Boolean)||ln.find(x=>/utm_/.test(x))||'';
+   $('#nm-file-note').textContent=hit?'Used '+f.name:'No URL or UTMs found in '+f.name;if(hit){N.base=hit;const B=BASE();if(B.url)S.landing=B.url;renderInputs();changed()}nf.value=''};
   on.onchange=e=>{N.on=e.target.checked;renderInputs();changed()};$('#nm-region').onchange=e=>{N.region=e.target.value;renderInputs();changed()};$('#nm-fy').onchange=e=>{N.fyStart=+e.target.value;renderInputs();changed()}}}
  bindSimple();renderCopyInputs();
  const plU={};CH.forEach(c=>c.pl.forEach(p=>{const us=typeof p.units==='function'?[...new Set(S.markets.flatMap(m=>p.units(m)))]:p.units;us.forEach(u=>(plU[u]=plU[u]||new Set()).add(c.name+' · '+p.name))}));
@@ -1118,6 +1133,7 @@ function renderInputs(){
  S.initiatives.forEach((x,i)=>{const nu=()=>{const u=$(`#in-u-${i}`);if(u)u.textContent=iniUtm(x)||'Set a flight start to build the name'};if($(`#in-pg-${i}`)){$(`#in-pg-${i}`).oninput=e=>{x.prog=e.target.value;nu();changed()};$(`#in-pd-${i}`).oninput=e=>{x.prod=e.target.value;nu();changed()}}
  $(`#in-n-${i}`).oninput=e=>{x.name=e.target.value;nu();const pg=$(`#in-pg-${i}`);if(pg)pg.placeholder=nmSlug(x.name,3)||'program';renderCopyInputs();changed()};$(`#in-s-${i}`).onchange=e=>{x.stage=e.target.value;renderInputs();changed()};$(`#in-p-${i}`).oninput=e=>{x.pillar=e.target.value;changed()}});
  $('#ini-list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{S.initiatives.splice(+b.dataset.i,1);S.copy.ini.splice(+b.dataset.i,1);renderInputs();changed()});
+ if(S.excl.ini)$('#ini-list').innerHTML=`<div class="note">${UI._exmsg_ini} Untick to bring back the ${(S.iniStash||[]).length} you had.</div>`;
  // moments
  $('#mom-list').innerHTML=S.moments.map((x,i)=>`<div class="li mom"><input class="full" type="text" id="mo-n-${i}" value="${esc(x.name)}" aria-label="Moment name" placeholder="Milestone, launch or event">
   <select id="mo-t-${i}" aria-label="Type">${['launch','content','event'].map(t=>`<option value="${t}" ${t===x.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select>
@@ -1129,6 +1145,7 @@ function renderInputs(){
   if($(`#mo-pg-${i}`)){$(`#mo-pg-${i}`).oninput=e=>{x.prog=e.target.value;nu();changed()};$(`#mo-pd-${i}`).oninput=e=>{x.prod=e.target.value;nu();changed()}}
   $(`#mo-n-${i}`).oninput=e=>{x.name=e.target.value;nu();const pd=$(`#mo-pd-${i}`);if(pd)pd.placeholder=nmSlug(x.name,3)||'product';changed()};$(`#mo-t-${i}`).onchange=e=>{x.type=e.target.value;renderInputs();changed()};$(`#mo-m-${i}`).onchange=e=>{x.month=e.target.value;nu();changed()}});
  $('#mom-list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{S.moments.splice(+b.dataset.i,1);renderInputs();changed()});
+ if(S.excl.mom){$('#mom-list').innerHTML=`<div class="note">${UI._exmsg_mom} Untick to bring back the ${(S.momStash||[]).length} you had.</div>`;$('#mom-empty').textContent=''}
  // channels
  let html=`<div class="li ch note"><span></span><span>Channel</span>${TIERNAME.map(n=>`<span class="n">${n} $</span>`).join('')}</div>`,g='';const GO=[...new Set(CH.map(c=>c.group))];CH.slice().sort((x,y)=>GO.indexOf(x.group)-GO.indexOf(y.group)).forEach(c=>{if(c.group!==g){g=c.group;html+=`<div class="chgroup">${esc(g)}</div>`}
   const st=S.channels[c.id]=S.channels[c.id]||{on:true,weight:c.weight}
@@ -1677,7 +1694,12 @@ function teStart(el){if(el.isContentEditable)return;const key=teKey(el),scope=te
  const onBlur=()=>done(true),onKey=e=>{if(e.key===' '&&el.tagName==='BUTTON'){e.preventDefault();document.execCommand('insertText',false,' ')}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();el.blur()}else if(e.key==='Escape'){e.preventDefault();done(false)}};
  el.addEventListener('blur',onBlur);el.addEventListener('keydown',onKey)}
 document.addEventListener('dblclick',e=>{const el=e.target.closest&&e.target.closest(TE_SEL);if(!el||!el.closest('#view,#tabs')||!teOk(el))return;e.preventDefault();teStart(el)});
-function renderOut(){_renderOut();applyTextEdits()}
+function renderOut(){_renderOut();applyTextEdits();renderNmPrev()}
+function renderNmPrev(){const box=$('#nm-prev');if(!box)return;let T;try{T=utmTable(compute(UI.tier))}catch(e){box.innerHTML='';return}
+ const B=BASE(),seen=new Set(),rows=T.rows.filter(r=>!seen.has(r.channel)&&seen.add(r.channel)).slice(0,5),lock=Object.keys(B.fixed).concat(B.extra.map(x=>x[0]));
+ box.innerHTML=rows.length?`<div class="nm-prev"><h5>Built from your base · ${T.rows.length} line${T.rows.length>1?'s':''}</h5>${rows.map(r=>{const i=r.url.indexOf('?');return `<p class="u"><b>${esc(r.channel)}</b>${esc(r.url.slice(0,i))}<span class="add">${esc(r.url.slice(i))}</span></p>`}).join('')}
+  <div class="acts"><button class="btn ghost sm" id="nm-copy">Copy all ${T.rows.length} URLs</button><span class="note">${lock.length?'Kept from your base: '+esc(lock.join(', ')):'Every line is in the Tagging tab'}</span></div></div>`:'';
+ const c=$('#nm-copy');if(c)c.onclick=()=>{const txt=T.rows.map(r=>[r.id,r.channel,r.placement,r.url].join('\t')).join('\n');(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>{c.textContent='Copied ✓'},()=>{c.textContent='Copy blocked'})}}
 function _renderOut(){
  renderSeg();
  const v=$('#view');
@@ -1692,7 +1714,7 @@ function _renderOut(){
  v.querySelectorAll('.g-in').forEach(el=>el.onchange=()=>{S.growth=S.growth||{};S.growth[el.dataset.k]=Math.max(0,+el.value||0);changed()});
  const gt=$('#g-goaltype');if(gt)gt.onchange=()=>{S.growth=S.growth||{};S.growth.goalType=gt.value;if(gt.value==='pipe'&&gr().goal<10000)S.growth.goal=3000000;if(gt.value!=='pipe'&&gr().goal>=10000)S.growth.goal=gt.value==='sql'?300:40;changed()};
  v.querySelectorAll('.pipe-in').forEach(el=>el.onchange=()=>{S.pipe=S.pipe||{};S.pipe[el.dataset.k]=Math.min(100,Math.max(0,+el.value||0))/100;changed()});
- const ld=$('#in-landing');if(ld)ld.onchange=()=>{S.landing=ld.value;save();renderOut()};
+ const ld=$('#in-landing');if(ld)ld.onchange=()=>{S.landing=ld.value;const N=NM();if(N.base){const i=N.base.indexOf('?');N.base=ld.value.trim()+(i>=0?N.base.slice(i):'');const bi=$('#nm-base');if(bi)bi.value=N.base}save();renderOut()};
  v.querySelectorAll('.tr-in').forEach(el=>el.onchange=()=>{S.traffic=S.traffic||{};S.traffic[el.dataset.k]=el.value.trim();save();setTimeout(renderOut,0)});
  v.querySelectorAll('.cp-edit').forEach(el=>{const lim=+el.dataset.lim||0;const mark=()=>{const n=el.value.length,c=el.parentElement.querySelector('.cp-count');c.textContent=lim?n+'/'+lim:n+' chars';const o=lim&&n>lim;c.classList.toggle('over',!!o);el.classList.toggle('over',!!o)};mark();
   el.oninput=()=>{S.copyEdits=S.copyEdits||{};(S.copyEdits[el.dataset.lk]=S.copyEdits[el.dataset.lk]||{})[el.dataset.key]=el.value;mark();save()}});
@@ -1766,6 +1788,13 @@ $('#x-xlsx').onclick=()=>{if(!window.XLSX)return setStatus('#x-status','The spre
 $('#x-all').onclick=()=>{if(!window.XLSX)return setStatus('#x-status','The spreadsheet library did not load. Reload the page and try again.',true);
  saveFile(`${slug()}-all-versions-paid-media-bom.xlsx`,XLSX.write(workbookFor([0,1,2]),{type:'array',bookType:'xlsx'}))};
 $('#x-csv').onclick=()=>saveFile(`${slug()}-${TIERS[UI.tier]}-${UI.tab}.csv`,toDelim(currentTable(),','));
+const openSheet=()=>{const w=window.open('https://sheets.new','_blank','noopener');return !!w};
+$('#x-gs').onclick=()=>{if(UI.tier===3)return setStatus('#x-status','Pick one version (Lean, Standard or Full) to open it in Google Sheets, or use All versions.',true);
+ const txt=toDelim(currentTable(),'\t'),done=()=>{openSheet();setStatus('#x-status','Copied this tab. A new Google Sheet is opening: click cell A1 and paste (Ctrl+V or ⌘V).')};
+ (navigator.clipboard?.writeText(txt)||Promise.reject()).then(done,()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){setStatus('#x-status','Copy was blocked here. Select the table and copy it by hand.',true)}ta.remove()})};
+$('#x-gs-all').onclick=async()=>{if(!window.XLSX)return setStatus('#x-status','The spreadsheet library did not load. Reload the page and try again.',true);
+ const f=`${slug()}-all-versions-paid-media-bom.xlsx`;await saveFile(f,XLSX.write(workbookFor([0,1,2]),{type:'array',bookType:'xlsx'}));openSheet();
+ setStatus('#x-status',`Saved ${f}. In the new Google Sheet, choose File › Import › Upload and pick it: every version and tab comes in as its own sheet.`)};
 $('#x-refresh').onclick=()=>{save();renderInputs();renderOut();setStatus('#x-status','Refreshed. Every number was recalculated from your inputs at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.')};
 $('#te-reset').onclick=()=>{if(S.textEdits)delete S.textEdits[UI.tier===3?'_compare':UI.tab];save();renderOut();setStatus('#x-status','Text edits on this tab were undone.')};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.activeElement?.isContentEditable)renderOut()});

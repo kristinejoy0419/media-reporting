@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <link rel="stylesheet" href="styles.css">
 <script>try{if(window.self!==window.top)document.documentElement.classList.add("embed")}catch(e){document.documentElement.classList.add("embed")}</script>
-<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}</style>
+<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}.nm-up{display:flex;gap:8px;align-items:center;margin:6px 0}.nm-prev{margin-top:8px;border-top:1px solid var(--line,#e6dccf);padding-top:8px}.nm-prev h5{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a7f72)}.nm-prev .u{font-size:11.5px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}.nm-prev .u b{display:block;font-size:11px}.nm-prev .u .add{color:var(--rose,#b5525c)}.nm-prev .acts{display:flex;gap:6px;align-items:center}</style>
 <style>.embed header.top{display:none}.embed .wrap{padding-top:0}.embed body{background:transparent}</style>
 </head>
 <body>
@@ -32,14 +32,18 @@
     <!-- ============ INPUTS ============ -->
     <aside class="rail" aria-label="Inputs">
       <details open id="d-nm">
-        <summary>Naming convention <span class="hint">matches the UTM tracker</span></summary>
+        <summary>UTM builder <span class="hint">start from your base</span></summary>
         <div class="sec">
-          <label class="nm-chk"><input type="checkbox" id="nm-on"> Use the UTM naming convention for initiatives and launch moments</label>
+          <label class="f">Your UTM base<input type="text" id="nm-base" placeholder="https://www.box.com/ai?utm_id=fy27q1-ai"></label>
+          <div class="nm-up"><label class="btn ghost sm" for="nm-file">Upload base (.csv or .txt)</label><input type="file" id="nm-file" accept=".csv,.txt,text/csv,text/plain" hidden><span class="note" id="nm-file-note"></span></div>
+          <div class="note">Paste the landing page, with any UTMs you've already locked in (utm_campaign, utm_id…). Those stay as you wrote them; the builder appends the rest for every line in the plan.</div>
+          <label class="nm-chk"><input type="checkbox" id="nm-on"> Name campaigns with the UTM naming convention</label>
           <div class="row2" id="nm-opts">
             <label class="f">Region<select id="nm-region"><option>na</option><option>emea</option><option>apac</option><option>latam</option><option>global</option></select></label>
             <label class="f">Fiscal year starts<select id="nm-fy"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
           </div>
-          <div class="note">Names follow <code>fy27q4_region_program_product</code>, the same format as the UTM taxonomy tracker. Initiatives take the quarter of the flight start, launch moments their own month, and the Tagging tab uses the initiative's name as utm_campaign. Turn it off to keep free-form names.</div>
+          <div class="note" id="nm-rule">utm_campaign follows <code>fy27q4_region_program_product</code> from the UTM tracker. Turn it off for free-form names.</div>
+          <div id="nm-prev"></div>
         </div>
       </details>
       <details open id="d-proj">
@@ -131,15 +135,17 @@
       </details>
 
       <details>
-        <summary>5 · Initiatives &amp; pillars</summary>
-        <div class="sec"><div class="list" id="ini-list"></div>
+        <summary>5 · Initiatives &amp; pillars <span class="hint" id="ini-hint"></span></summary>
+        <div class="sec"><label class="nm-chk"><input type="checkbox" id="ex-ini"> Exclude initiatives &amp; pillars from this plan</label>
+          <div class="list" id="ini-list"></div>
           <div class="btns"><button class="btn sm" id="add-ini">Add initiative</button></div>
           <div class="note">Filled from the GTM doc. Each placement uses the initiative whose funnel stage matches its own.</div></div>
       </details>
 
       <details>
-        <summary>6 · Launch moments <span class="hint">drive bursts</span></summary>
-        <div class="sec"><div class="list" id="mom-list"></div>
+        <summary>6 · Launch moments <span class="hint" id="mom-hint">drive bursts</span></summary>
+        <div class="sec"><label class="nm-chk"><input type="checkbox" id="ex-mom"> Exclude launch moments from this plan</label>
+          <div class="list" id="mom-list"></div>
           <div class="btns"><button class="btn sm" id="add-mom">Add moment</button></div>
           <div class="note" id="mom-empty"></div>
           <div class="note">Launches and content drops add weight to that month and the next. Events pull event-amplification spend into their months.</div></div>
@@ -204,10 +210,12 @@
         <div class="seg" role="group" aria-label="Version" id="ver-seg"></div>
         <div class="btns">
           <button class="btn" id="x-refresh" title="Re-run every calculation and redraw the dashboard">↻ Refresh</button>
-          <button class="btn" id="x-xlsx">Download .xlsx</button>
-          <button class="btn" id="x-all">All versions .xlsx</button>
-          <button class="btn" id="x-csv">CSV of this tab</button>
-          <button class="btn ghost" id="x-copy">Copy table</button>
+          <button class="btn" id="x-gs" title="Copies this tab and opens a new Google Sheet to paste it into">Open in Google Sheets</button>
+          <button class="btn" id="x-gs-all" title="Every version and tab as one workbook, ready for File › Import in Google Sheets">All versions → Google Sheets</button>
+          <button class="btn" id="x-xlsx" hidden>Download .xlsx</button>
+          <button class="btn" id="x-all" hidden>All versions .xlsx</button>
+          <button class="btn" id="x-csv" hidden>CSV of this tab</button>
+          <button class="btn ghost" id="x-copy" hidden>Copy table</button>
         </div>
       </div>
       <div class="te-bar"><span class="sub2">Tip: double-click any text to edit it. Press Enter to save, Esc to cancel.</span><button class="btn sm ghost" id="te-reset" hidden>Undo my text edits on this tab</button></div>
