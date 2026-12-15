@@ -100,7 +100,7 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
-#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
+#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.sfbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -658,6 +658,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <section class="panel" data-panel="score" hidden>
         <div class="ph"><div><div class="eyebrow">All campaigns</div><h2>Campaign scorecard</h2></div><span class="note">Red cells tripped a rule</span></div>
         <div class="tscroll"><table id="score"></table></div>
+        <div class="sfbox">
+          <div class="ph"><div><div class="eyebrow">From Salesforce</div><h3 style="margin:0">Salesforce breakdown</h3></div><span class="note">Campaign Members and Opportunities, matched by utm_campaign</span></div>
+          <div class="tscroll"><table id="sf-tbl"></table></div>
+          <p class="note" id="sf-note"></p>
+        </div>
       </section>
 
       <section class="panel" data-panel="pace" hidden>
@@ -687,16 +692,16 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Ads',c:'PMax - Demo Requests',seg:'ent',lq:0.9,spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
- {p:'Google Ads',c:'Search - Brand',seg:'ent',lq:0.97,spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
- {p:'Google Ads',c:'Search - Non-Brand',seg:'ss',lq:0.95,spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
- {p:'LinkedIn',c:'ABM - Enterprise Tier 1',seg:'ent',lq:0.98,spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
- {p:'LinkedIn',c:'Lead Gen Forms - Ebook',seg:'ent',lq:0.81,spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
- {p:'LinkedIn',c:'Thought Leadership - Retargeting',seg:'ent',lq:0.95,spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
- {p:'Meta',c:'Prospecting - Lookalike 1%',seg:'ss',lq:0.9,spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
- {p:'Meta',c:'Retargeting - Site Visitors',seg:'ss',lq:0.96,spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
- {p:'LinkedIn',c:'Conversation Ads _test-t01',seg:'ent',lq:0.93,spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
- {p:'Meta',c:'Webinar Promo - Q4',seg:'ss',lq:0.97,spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
+ {p:'Google Ads',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',lq:0.9,spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
+ {p:'Google Ads',c:'Search - Brand',sf:{sync:0.99,mql:0.325,sql:0.22,inf:1.5},seg:'ent',lq:0.97,spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
+ {p:'Google Ads',c:'Search - Non-Brand',sf:{sync:0.98,mql:0.275,sql:0.165,inf:1.9},seg:'ss',lq:0.95,spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
+ {p:'LinkedIn',c:'ABM - Enterprise Tier 1',sf:{sync:0.99,mql:0.375,sql:0.275,inf:3.2},seg:'ent',lq:0.98,spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
+ {p:'LinkedIn',c:'Lead Gen Forms - Ebook',sf:{sync:0.95,mql:0.15,sql:0.11,inf:2.4},seg:'ent',lq:0.81,spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
+ {p:'LinkedIn',c:'Thought Leadership - Retargeting',sf:{sync:0.98,mql:0.3,sql:0.22,inf:2.8},seg:'ent',lq:0.95,spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
+ {p:'Meta',c:'Prospecting - Lookalike 1%',sf:{sync:0.96,mql:0.175,sql:0.11,inf:2.0},seg:'ss',lq:0.9,spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
+ {p:'Meta',c:'Retargeting - Site Visitors',sf:{sync:0.98,mql:0.25,sql:0.165,inf:1.7},seg:'ss',lq:0.96,spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
+ {p:'LinkedIn',c:'Conversation Ads _test-t01',sf:{sync:0.97,mql:0.3,sql:0.22,inf:2.0},seg:'ent',lq:0.93,spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
+ {p:'Meta',c:'Webinar Promo - Q4',sf:{sync:0.98,mql:0.225,sql:0.138,inf:2.2},seg:'ss',lq:0.97,spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPL spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
@@ -809,6 +814,17 @@ function render(){
   });
   if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.lq,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
+
+  // Salesforce breakdown: platform leads -> found in Salesforce -> MQL -> SQL -> opportunities, sourced vs influenced pipeline
+  {const fn=r=>{const sf=Math.round(r.conv*r.sf.sync),mql=Math.round(sf*r.sf.mql),sql=Math.max(r.opps,Math.round(mql*r.sf.sql));return {lead:r.conv,sf,mql,sql,opps:r.opps,src:r.pipe,inf:Math.round(r.pipe*r.sf.inf)}};
+   const by={};R.forEach(r=>{const x=fn(r),o=(by[r.p]=by[r.p]||{lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0});for(const k in x)o[k]+=x[k]});
+   const T={lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0};Object.values(by).forEach(o=>{for(const k in T)T[k]+=o[k]});
+   const DEDUP=0.72,infT=Math.round(T.inf*DEDUP),rt=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+   const row=(n,o,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td><td class="n">${o.lead.toLocaleString()}</td><td class="n">${o.sf.toLocaleString()} <span class="note">${rt(o.sf,o.lead)}</span></td><td class="n">${o.mql.toLocaleString()} <span class="note">${rt(o.mql,o.sf)}</span></td><td class="n">${o.sql.toLocaleString()} <span class="note">${rt(o.sql,o.mql)}</span></td><td class="n">${o.opps} <span class="note">${rt(o.opps,o.sql)}</span></td><td class="n">${usd(o.src)}</td><td class="n">${usd(o.inf)}</td></tr>`;
+   $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Platform</th><th class="n">Platform leads</th><th class="n">In Salesforce</th><th class="n">MQL</th><th class="n">SQL</th><th class="n">Opps</th><th class="n">Sourced pipeline</th><th class="n">Influenced pipeline</th></tr></thead><tbody>'+
+     Object.keys(by).map(p=>row(`<span class="chip ${PCHIP[p]}">${p}</span>`,by[p])).join('')+row('Total',{...T,inf:infT},'tot')+'</tbody>':'';
+   $('#sf-note').innerHTML=R.length?`Small numbers next to each count are the step's conversion rate. <b>Sourced</b>: the opportunity's primary campaign is paid (first paid touch before the opportunity was created), opportunity created this week. <b>Influenced</b>: any paid campaign touch in the 90 days before the opportunity was created; per-platform rows count an opportunity under each platform that touched it, so the total is de-duplicated (${usd(infT)}, not ${usd(T.inf)}). Opportunities lag the click by weeks, so read SQL and opps on a trailing 4 weeks.`:''}
+
 
   // pacing (scale 0..180%) and CPL
   document.querySelectorAll('#pacing .brow,#cpa .brow,#cpa .note').forEach(e=>e.remove());
