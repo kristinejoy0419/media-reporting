@@ -343,6 +343,18 @@ _PLATFORM_NAMES = {"google": "google_ads", "google ads": "google_ads", "adwords"
                    "display & video 360": "dv360", "display and video 360": "dv360", "reddit": "reddit"}
 
 
+def _platform_from_source(source: str, tax: Taxonomy) -> str:
+    """Map a utm_source value to its platform via the taxonomy, then common names; '' matches any platform."""
+    v = source.strip().lower()
+    if not v:
+        return ""
+    v = (tax.synonyms.get("utm_source") or {}).get(v, v)
+    for platform, allowed in tax.sources.items():
+        if v in allowed:
+            return platform
+    return {"youtube": "google_ads"}.get(v) or _PLATFORM_NAMES.get(v, v)
+
+
 def tracker_from_frame(df: pd.DataFrame, tax: Taxonomy) -> pd.DataFrame:
     """Normalize a tracker sheet: header spellings, platform names, and clean UTM values."""
     df = df.copy()
@@ -350,7 +362,10 @@ def tracker_from_frame(df: pd.DataFrame, tax: Taxonomy) -> pd.DataFrame:
     if "campaign" not in df or "utm_campaign" not in df:
         raise ValueError("The UTM tracker needs at least 'campaign' and 'utm_campaign' columns")
     df = df.reindex(columns=TRACKER_COLUMNS).fillna("").astype(str)
-    df["platform"] = [_PLATFORM_NAMES.get(p.strip().lower(), p.strip().lower().replace(" ", "_")) for p in df["platform"]]
+    # The tracker template has no platform column: utm_source says which platform a row belongs to.
+    # A platform column, if a team keeps one, still wins.
+    df["platform"] = [_PLATFORM_NAMES.get(p.strip().lower(), p.strip().lower().replace(" ", "_")) if p.strip()
+                      else _platform_from_source(s, tax) for p, s in zip(df["platform"], df["utm_source"])]
     for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content"):
         df[k] = [tax.sanitize(k, v) if v.strip() else "" for v in df[k]]
     df["campaign"] = df["campaign"].str.strip()

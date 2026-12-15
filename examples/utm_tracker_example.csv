@@ -1,13 +1,13 @@
-platform,campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
-Google Ads,Search - Brand,google,cpc,search_brand,,yourco.com/
-Google Ads,Search - Non-Brand,google,cpc,search_non-brand,,
-Google Ads,PMax - Demo Requests,google,cpc,pmax_demo_requests,,yourco.com/demo
-LinkedIn,ABM - Enterprise Tier 1,linkedin,paid_social,abm_enterprise_tier_1,,
-LinkedIn,Lead Gen Forms - Ebook,linkedin,paid_social,lead_gen_forms_ebook,,yourco.com/ebook/paid-media-benchmarks
-LinkedIn,ABM - Healthcare,linkedin,paid_social,abm_healthcare,,yourco.com/industries/healthcare
-Meta,Prospecting - Lookalike 1%,facebook,paid_social,prospecting_lookalike_1,,yourco.com/demo
-Meta,Retargeting - Site Visitors,facebook,paid_social,retargeting_site_visitors,,yourco.com/pricing
-Meta,Webinar Promo - Q4,facebook,paid_social,webinar_promo_q4,,yourco.com/webinars/q4-planning
-DV360,Programmatic - ABM Display,dv360,display,programmatic_abm_display,,yourco.com/platform
-DV360,CTV - Brand Awareness,dv360,video,ctv_brand_awareness,,
-Reddit,Reddit - r/sysadmin Conversation,reddit,paid_social,reddit_sysadmin,,
+campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
+Search - Brand,google,cpc,search_brand,,yourco.com/
+Search - Non-Brand,google,cpc,search_non-brand,,
+PMax - Demo Requests,google,cpc,pmax_demo_requests,,yourco.com/demo
+ABM - Enterprise Tier 1,linkedin,paid_social,abm_enterprise_tier_1,,
+Lead Gen Forms - Ebook,linkedin,paid_social,lead_gen_forms_ebook,,yourco.com/ebook/paid-media-benchmarks
+ABM - Healthcare,linkedin,paid_social,abm_healthcare,,yourco.com/industries/healthcare
+Prospecting - Lookalike 1%,facebook,paid_social,prospecting_lookalike_1,,yourco.com/demo
+Retargeting - Site Visitors,facebook,paid_social,retargeting_site_visitors,,yourco.com/pricing
+Webinar Promo - Q4,facebook,paid_social,webinar_promo_q4,,yourco.com/webinars/q4-planning
+Programmatic - ABM Display,dv360,display,programmatic_abm_display,,yourco.com/platform
+CTV - Brand Awareness,dv360,video,ctv_brand_awareness,,
+Reddit - r/sysadmin Conversation,reddit,paid_social,reddit_sysadmin,,

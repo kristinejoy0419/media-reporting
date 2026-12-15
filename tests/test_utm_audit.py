@@ -173,6 +173,15 @@ def test_tracker_values_win_and_unknown_campaigns_need_review(tax):
     assert codes(page) == ["wrong_page"]
 
 
+def test_tracker_without_platform_column_takes_platform_from_source(tax):
+    trk = tracker_from_frame(pd.DataFrame([
+        {"campaign": "Brand", "utm_source": "google", "utm_campaign": "brand"},
+        {"campaign": "Lookalike", "utm_source": "meta", "utm_campaign": "lal"},
+        {"campaign": "ABM", "utm_source": "linkedin", "utm_campaign": "abm"},
+        {"campaign": "Untagged", "utm_source": "", "utm_campaign": "x"}]), tax)
+    assert list(trk["platform"]) == ["google_ads", "meta", "linkedin", ""]
+
+
 def test_meta_campaign_name_macro_is_checked_against_tracker(tax):
     row = {"utm_source": "facebook", "utm_medium": "paid_social", "utm_campaign": "fy27q4_sign"}
     c = check_url("https://y.com/?utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.name}}",
