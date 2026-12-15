@@ -492,7 +492,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     <main class="out">
       <div class="panel">
         <div class="ph">
-          <div><div class="eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit</div><h2 id="utm-head">UTM audit</h2></div>
+          <div><div class="eyebrow" id="utm-eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit</div><h2 id="utm-head">UTM audit</h2></div>
           <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=0" target="_blank" rel="noopener">Fix list in Google Sheets ↗</a></div>
         </div>
         <p class="note intro">Each ad's landing page, with the tracking the platform adds on top (Google Ads final URL suffix, Meta URL parameters), checked against your naming rules and your approved tracker, then followed through the page, the form, the pixel and Salesforce. Identical URLs are grouped, landing pages are checked for errors, and every problem comes with a clean URL to paste back. Sample data.</p>
@@ -1145,6 +1145,11 @@ function render(){
   const comp=ROWS.length?Math.round(all.pass/ROWS.length*100):0, hist=[...HISTORY,comp], mxH=Math.max(...hist,1);
   const live=new Set(ROWS.map(r=>r.p+'|'+r.c.toLowerCase())), offT=new Set(ROWS.filter(r=>!r.trk).map(r=>r.p+'|'+r.cid)).size, notLive=TRACKER.filter(t=>!live.has(t.platform+'|'+t.campaign.toLowerCase()));
   const newBad=ROWS.filter(r=>r.nw&&r.status!=='pass').length;
+  // Header: platforms actually in the scan, plus the landing-page domain only when one domain carries at least DOMAIN_SHARE of the URLs
+  {const DOMAIN_SHARE=0.8,host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+   const dc=new Map();ROWS.forEach(r=>{const h=host(r.url);if(h)dc.set(h,(dc.get(h)||0)+1)});const top=[...dc.entries()].sort((a,b)=>b[1]-a[1])[0];
+   const ps=Object.keys(PL).filter(k=>ROWS.some(r=>r.p===k)).map(k=>PL[k]);
+   $('#utm-eyebrow').textContent='Every live and paused ad'+(ps.length?' · '+ps.join(', '):'')+(top&&ROWS.length&&top[1]/ROWS.length>=DOMAIN_SHARE?' · '+top[0]:'')}
   $('#utm-tiles').innerHTML=
     `<div class="tile"><span class="k">Tagging compliance</span><span class="v">${comp}%</span><span class="tf">${all.pass} of ${ROWS.length} URLs pass${FROM_FILE?'':` · <span class="${comp>=hist[hist.length-2]?'up':'dn'}">${comp>=hist[hist.length-2]?'+':''}${comp-hist[hist.length-2]} pts</span> vs last scan`}</span>${FROM_FILE?'':`<span class="spark" title="Last 6 weekly scans">${hist.map(v=>`<i style="height:${v/mxH*100}%"></i>`).join('')}</span>`}</div>`+
     `<div class="tile${risk?' warn':''}"><span class="k">Spend on mis-tagged URLs</span><span class="v">${spend?usd(risk):'–'}</span><span class="tf">${spend?Math.round(risk/spend*100)+'% of '+usd(spend)+' a week':'spend not in this file'}</span></div>`+
