@@ -92,7 +92,7 @@ class RunHealth:
     def markdown(self) -> str:
         lines = [f"**Run health**: {self.summary_line()}"]
         for i in self.incidents:
-            mark = "✅ fixed itself" if i.status == SELF_FIXED else "❗ needs attention"
+            mark = "✅ recovered in the run" if i.status == SELF_FIXED else "❗ needs attention"
             line = f"  - {mark} · {i.source} ({i.step}): {i.what}"
             if i.auto_fix:
                 line += f" Pipeline: {i.auto_fix}."

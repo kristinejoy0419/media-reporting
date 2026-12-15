@@ -33,7 +33,7 @@ def body_for(health: dict, run_url: str) -> str:
         lines += ["### Needs a person", "| Step | Source | What happened | How to fix |", "|---|---|---|---|"]
         lines += [f"| {i['step']} | {i['source']} | {i['what']} | {i['how_to_fix']} |" for i in open_]
     if fixed:
-        lines += ["", "### Fixed itself", *[f"- {i['source']} ({i['step']}): {i['what']}. {i['auto_fix']}." for i in fixed]]
+        lines += ["", "### Recovered in the run (no action needed)", *[f"- {i['source']} ({i['step']}): {i['what']}. {i['auto_fix']}." for i in fixed]]
     lines += ["", f"Logs and draft: {run_url}",
               "", "This issue closes on its own after the next clean run."]
     return "\n".join(lines)
