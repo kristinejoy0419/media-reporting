@@ -126,10 +126,10 @@ SAMPLE_AD_URLS: list[dict] = [
     # Google Ads: a campaign-level suffix tags every ad in a campaign.
     *[{"platform": "google_ads", "campaign_id": "1101", "campaign_name": "Search - Brand", "group_name": "Brand core",
        "ad_id": f"g11{i}", "ad_name": f"RSA brand {i}", "status": "ENABLED", "url": f"{_SITE}/",
-       "suffix": _GOOD_SUFFIX.format(campaign="search_brand"), "suffix_level": "campaign"} for i in range(1, 5)],
+       "suffix": _GOOD_SUFFIX.format(campaign="mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_brand_x_x"), "suffix_level": "campaign"} for i in range(1, 5)],
     *[{"platform": "google_ads", "campaign_id": "1102", "campaign_name": "Search - Non-Brand", "group_name": g,
        "ad_id": f"g12{i}", "ad_name": f"RSA {g.lower()} {i}", "status": "ENABLED", "url": f"{_SITE}/platform/",
-       "suffix": _GOOD_SUFFIX.format(campaign="search_non-brand"), "suffix_level": "campaign"}
+       "suffix": _GOOD_SUFFIX.format(campaign="mkt_dd_all_amer_us_en_pu_sem-gg_acq_nb-pr_2026-12_reporting-software_x_x"), "suffix_level": "campaign"}
       for i, g in enumerate(["Reporting software", "Reporting software", "Dashboards"], 1)],
     # An ad-level suffix someone typed by hand overrides the campaign one.
     {"platform": "google_ads", "campaign_id": "1102", "campaign_name": "Search - Non-Brand", "group_name": "Competitors",
@@ -143,17 +143,17 @@ SAMPLE_AD_URLS: list[dict] = [
     # LinkedIn: tags live in each post's link.
     *[{"platform": "linkedin", "campaign_id": "5201", "campaign_name": "ABM - Enterprise Tier 1", "group_name": "",
        "ad_id": f"l21{i}", "ad_name": f"Enterprise case study {i}", "status": "ACTIVE",
-       "url": f"{_SITE}/customers/enterprise/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_content=case_study_{i}",
+       "url": f"{_SITE}/customers/enterprise/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_enterprise-tier-1_x_x&utm_content=case_study_{i}",
        "suffix": "", "suffix_level": ""} for i in range(1, 4)],
     # A parameter that isn't in the taxonomy: a person decides whether it stays.
     {"platform": "linkedin", "campaign_id": "5201", "campaign_name": "ABM - Enterprise Tier 1", "group_name": "",
      "ad_id": "l214", "ad_name": "Enterprise ROI calculator", "status": "ACTIVE",
-     "url": f"{_SITE}/roi/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abm_enterprise_tier_1&utm_campaign_id=5201",
+     "url": f"{_SITE}/roi/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_enterprise-tier-1_x_x&utm_campaign_id=5201",
      "suffix": "", "suffix_level": ""},
     # Tagged like an organic post, so its pipeline would be counted as organic.
     *[{"platform": "linkedin", "campaign_id": "5202", "campaign_name": "Thought Leadership - Retargeting", "group_name": "",
        "ad_id": f"l22{i}", "ad_name": f"Founder post {i}", "status": "ACTIVE",
-       "url": f"{_SITE}/blog/state-of-b2b-paid-media/?utm_source=linkedin&utm_medium=social&utm_campaign=thought_leadership",
+       "url": f"{_SITE}/blog/state-of-b2b-paid-media/?utm_source=linkedin&utm_medium=social&utm_campaign=mkt_abm_all_amer_us_en_aw_soc-li_acq_rt_2026-12_thought-leadership_x_x",
        "suffix": "", "suffix_level": ""} for i in range(1, 3)],
     # A misspelled parameter, so utm_campaign never arrives.
     {"platform": "linkedin", "campaign_id": "5203", "campaign_name": "Lead Gen Forms - Ebook", "group_name": "",
@@ -162,7 +162,7 @@ SAMPLE_AD_URLS: list[dict] = [
      "suffix": "", "suffix_level": ""},
     {"platform": "linkedin", "campaign_id": "5203", "campaign_name": "Lead Gen Forms - Ebook", "group_name": "",
      "ad_id": "l232", "ad_name": "Ebook carousel", "status": "PAUSED",
-     "url": f"{_SITE}/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=lead_gen_forms_ebook",
+     "url": f"{_SITE}/ebook/paid-media-benchmarks/?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ebook_x_x",
      "suffix": "", "suffix_level": ""},
 
     # Meta: the link is clean, the ad's URL parameters carry the tags.
@@ -174,35 +174,35 @@ SAMPLE_AD_URLS: list[dict] = [
     *[{"platform": "meta", "campaign_id": "9302", "campaign_name": "Retargeting - Site Visitors", "group_name": "Visitors 30d",
        "ad_id": f"m32{i}", "ad_name": f"Testimonial {i}", "status": "ACTIVE",
        "url": "http://yourco.com/pricing?utm_source=facebook",
-       "suffix": "utm_source=facebook&utm_medium=paid_social&utm_campaign=retargeting_site_visitors",
+       "suffix": "utm_source=facebook&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-12_site-visitors_x_x",
        "suffix_level": "ad URL parameters"} for i in range(1, 3)],
     # Copied from a Google ad: the wrong utm_source and medium for Meta.
     {"platform": "meta", "campaign_id": "9303", "campaign_name": "Webinar Promo - Q4", "group_name": "Webinar registrants LAL",
      "ad_id": "m331", "ad_name": "Webinar speaker card", "status": "ACTIVE",
-     "url": f"{_SITE}/webinars/q4-planning/?utm_source=google&utm_medium=cpc&utm_campaign=webinar_promo_q4",
+     "url": f"{_SITE}/webinars/q4-planning/?utm_source=google&utm_medium=cpc&utm_campaign=mkt_dd_all_amer_us_en_co_soc-fb_acq_pr_2026-12_webinar-q4_x_x",
      "suffix": "", "suffix_level": ""},
     {"platform": "meta", "campaign_id": "9303", "campaign_name": "Webinar Promo - Q4", "group_name": "Webinar registrants LAL",
      "ad_id": "m332", "ad_name": "Webinar countdown", "status": "ACTIVE",
-     "url": f"{_SITE}/webinars/q4-planning/?utm_source=facebook&utm_medium=paid_social&utm_campaign=webinar_promo_q4",
+     "url": f"{_SITE}/webinars/q4-planning/?utm_source=facebook&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-fb_acq_pr_2026-12_webinar-q4_x_x",
      "suffix": "", "suffix_level": ""},
 
     # DV360: tags live on each creative's click-through URL.
     *[{"platform": "dv360", "campaign_id": "7401", "campaign_name": "Programmatic - ABM Display", "group_name": "Tier 1 accounts",
        "ad_id": f"d71{i}", "ad_name": f"ABM display 300x250 v{i}", "status": "ACTIVE",
-       "url": f"{_SITE}/platform/?utm_source=dv360&utm_medium=display&utm_campaign=programmatic_abm_display",
+       "url": f"{_SITE}/platform/?utm_source=dv360&utm_medium=display&utm_campaign=mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_abm-display_x_x",
        "suffix": "", "suffix_level": ""} for i in (1, 3)],
     {"platform": "dv360", "campaign_id": "7401", "campaign_name": "Programmatic - ABM Display", "group_name": "Tier 1 accounts",
      "ad_id": "d712", "ad_name": "ABM display 728x90", "status": "ACTIVE",
-     "url": f"{_SITE}/platform/?utm_source=DV360&utm_medium=programmatic&utm_campaign=programmatic_abm_display",
+     "url": f"{_SITE}/platform/?utm_source=DV360&utm_medium=programmatic&utm_campaign=mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_abm-display_x_x",
      "suffix": "", "suffix_level": ""},
     # Points at last year's event page, which now 404s.
     {"platform": "dv360", "campaign_id": "7402", "campaign_name": "CTV - Brand Awareness", "group_name": "CTV 30s",
      "ad_id": "d721", "ad_name": "CTV 30s brand film", "status": "ACTIVE",
-     "url": f"{_SITE}/events/old-summit/?utm_source=dv360&utm_medium=video&utm_campaign=ctv_brand_awareness",
+     "url": f"{_SITE}/events/old-summit/?utm_source=dv360&utm_medium=video&utm_campaign=mkt_dd_all_amer_us_en_aw_vid-dv_acq_pr_2026-12_ctv-brand_x_x",
      "suffix": "", "suffix_level": ""},
     # Reddit: a vanity landing page whose redirect strips the query string.
     {"platform": "reddit", "campaign_id": "8501", "campaign_name": "Reddit - r/sysadmin Conversation", "group_name": "r/sysadmin",
      "ad_id": "r811", "ad_name": "Promoted post: how we cut reporting to minutes", "status": "ACTIVE",
-     "url": f"{_SITE}/lp/reddit-sysadmin/?utm_source=reddit&utm_medium=paid_social&utm_campaign=reddit_sysadmin",
+     "url": f"{_SITE}/lp/reddit-sysadmin/?utm_source=reddit&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_sysadmin_x_x",
      "suffix": "", "suffix_level": ""},
 ]

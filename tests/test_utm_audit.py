@@ -13,7 +13,53 @@ from .test_connectors import FakeSession
 
 @pytest.fixture
 def tax():
+    """The URL rules on their own; the naming convention has its own tests below."""
+    t = Taxonomy.from_settings(load_settings())
+    t.campaign_naming, t.content_naming = {}, {}
+    return t
+
+
+@pytest.fixture
+def named_tax():
     return Taxonomy.from_settings(load_settings())
+
+
+GOOD_CAMPAIGN = "mkt_dd_all_amer_us_en_pu_sem-gg_acq_nb-pr_2027-01_demo-request_x_x"
+GOOD_CONTENT = "ungated_vid-15_nm:tofu-mobilevidv1-15s-sz:1080x1080_custom-b2b_a_all_amer_aw"
+
+
+def test_naming_convention_passes_template_names(named_tax):
+    c = check_url(f"https://www.yourco.com/demo?utm_source=google&utm_medium=cpc&utm_campaign={GOOD_CAMPAIGN}"
+                  f"&utm_content={GOOD_CONTENT}&sfcid=7015G000001abcDQAA&sflsa=2027-01-demo",
+                  "google_ads", GOOD_CAMPAIGN, "1", named_tax)
+    assert c.status == "pass", [i.message for i in c.issues]
+
+
+def test_naming_convention_flags_positions(named_tax):
+    from reporter.utm_audit import check_naming
+    spec = named_tax.campaign_naming
+    assert check_naming(GOOD_CAMPAIGN, spec, "utm_campaign") == []
+    assert "has 13 parts" in check_naming(GOOD_CAMPAIGN.rsplit("_", 1)[0], spec, "utm_campaign")[0]
+    bad = GOOD_CAMPAIGN.replace("_amer_", "_na_").replace("2027-01", "2027-13")
+    msgs = check_naming(bad, spec, "utm_campaign")
+    assert any("position 4 (region) 'na'" in m for m in msgs) and any("month '13'" in m for m in msgs)
+    assert check_naming("{{campaign.name}}", spec, "utm_campaign") == []
+    c = check_url(f"https://www.yourco.com/?utm_source=google&utm_medium=cpc&utm_campaign={bad}", "google_ads",
+                  bad, "1", named_tax)
+    assert c.status == "review" and "campaign_naming" in codes(c)
+    assert check_naming(GOOD_CONTENT, named_tax.content_naming, "utm_content") == []
+    assert check_naming(GOOD_CONTENT.replace("_all_", "_phone_"), named_tax.content_naming, "utm_content")
+
+
+def test_template_tracker_without_campaign_column(named_tax):
+    from reporter.utm_audit import tracker_from_frame
+    df = pd.DataFrame([{"landing_page": "https://www.yourco.com/demo", "utm_source": "google", "utm_medium": "cpc",
+                        "region": "americas", "utm_campaign": GOOD_CAMPAIGN, "utm_content": GOOD_CONTENT,
+                        "sfdc_campaign_id": "7015G000001abcDQAA", "tracking_url": "x", "check": "OK"},
+                       {"utm_source": "", "utm_campaign": ""}])
+    t = tracker_from_frame(df, named_tax)
+    assert len(t) == 1 and t.loc[0, "campaign"] == GOOD_CAMPAIGN and t.loc[0, "platform"] == "google_ads"
+    assert t.loc[0, "utm_content"] == GOOD_CONTENT and t.loc[0, "sfdc_campaign_id"] == "7015G000001abcDQAA"
 
 
 def codes(check):

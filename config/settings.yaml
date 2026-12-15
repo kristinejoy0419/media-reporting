@@ -129,7 +129,7 @@ utm_taxonomy:
   optional: [utm_id, utm_content, utm_term]
   separator: "_"              # spaces and separator runs in values become this
   lowercase: true
-  allowed_chars: "a-z0-9_.-"  # anything else is stripped from values
+  allowed_chars: "a-z0-9_.:-" # anything else is stripped (":" for nm:/sz: in utm_content)
   # The utm_source and utm_medium each platform's ads must use. The first value
   # is what a missing or wrong value is replaced with.
   sources:
@@ -154,14 +154,39 @@ utm_taxonomy:
   # Optional regex every utm_campaign must match, e.g. region_quarter_theme:
   #   ^(na|emea|apac)_(fy\d{2}q[1-4])_[a-z0-9-]+$
   campaign_pattern: ""
+  # Positional naming convention, the same one the UTM tracker template builds
+  # (see "How to use" in the template). Each position is one field; "a-b" is two
+  # fields joined by a hyphen. "x" is always allowed (not applicable). Fields
+  # listed under values must use one of those codes; the rest are free text.
+  # Leave fields empty to skip the check.
+  campaign_naming:
+    fields: [funding_source, business_unit, sku, region, country, language, funnel, channel-platform,
+             type, targeting, yyyy-mm, specifics, cost_center, initiative]
+    values:
+      business_unit: [dd, abm]
+      region: [amer, emea, apac, latam, dach, global]
+      language: [en, zh, fr, de, ja, ko, es, pt]
+      funnel: [aw, co, pu]
+      channel: [dsp, soc, ntv, sem, spv, vid]
+      platform: [gg, pmax, ds, yt, bn, li, fb, rd, dv, 6s, g2, tr, db, tw, sc, td]
+      targeting: [br-pr, br-rt, br-rlsa, l-rt, nb-pr, nb-rt, nb-rlsa, pr, pr-rt, rt, w-rt, tal, tal-11, tal-1f, tal-1m, ev-list, lg-pred, lg-rt, lg-acc]
+  content_naming:
+    fields: [content_type, creative_type, image_and_size, segment, copy_variation, device, region, funnel]
+    values:
+      creative_type: [s-sgl, s-car, s-img, d-img, html5, gif, vid-6, vid-10, vid-15, vid-30, yt-vid, doc-ad, cva, msg-ad, txt, d-txt, native-dsp]
+      device: [all, ctv, des, mob, tab]
+      region: [amer, emea, apac, latam, dach, global]
+      funnel: [aw, co, pu]
   fill_campaign_from_name: true  # a missing utm_campaign is suggested from the campaign name
   require_https: true
 
 # The team's approved UTMs, the sheet links are built from. Every live ad is
 # matched to it by campaign name (platform comes from utm_source); its values
 # win over guesses, campaigns missing from it need review, and approved
-# campaigns with no live ads are listed. Columns: campaign, utm_source,
-# utm_medium, utm_campaign, utm_content, landing_page
+# campaigns with no live ads are listed. Columns: utm_source, utm_medium,
+# utm_campaign, utm_content, landing_page, and optionally campaign (the ad
+# platform's campaign name; without it, utm_campaign is the campaign name, as in
+# the UTM tracker template), sfdc_campaign_id and sflsa
 # (see examples/utm_tracker_example.csv).
 # Either a CSV in this repo, or a Google Sheet: set UTM_TRACKER_SHEET_ID and
 # share the sheet with the service account.

@@ -1,13 +1,13 @@
 campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
-Search - Brand,google,cpc,search_brand,,yourco.com/
-Search - Non-Brand,google,cpc,search_non-brand,,
-PMax - Demo Requests,google,cpc,pmax_demo_requests,,yourco.com/demo
-ABM - Enterprise Tier 1,linkedin,paid_social,abm_enterprise_tier_1,,
-Lead Gen Forms - Ebook,linkedin,paid_social,lead_gen_forms_ebook,,yourco.com/ebook/paid-media-benchmarks
-ABM - Healthcare,linkedin,paid_social,abm_healthcare,,yourco.com/industries/healthcare
-Prospecting - Lookalike 1%,facebook,paid_social,prospecting_lookalike_1,,yourco.com/demo
-Retargeting - Site Visitors,facebook,paid_social,retargeting_site_visitors,,yourco.com/pricing
-Webinar Promo - Q4,facebook,paid_social,webinar_promo_q4,,yourco.com/webinars/q4-planning
-Programmatic - ABM Display,dv360,display,programmatic_abm_display,,yourco.com/platform
-CTV - Brand Awareness,dv360,video,ctv_brand_awareness,,
-Reddit - r/sysadmin Conversation,reddit,paid_social,reddit_sysadmin,,
+Search - Brand,google,cpc,mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_brand_x_x,,yourco.com/
+Search - Non-Brand,google,cpc,mkt_dd_all_amer_us_en_pu_sem-gg_acq_nb-pr_2026-12_reporting-software_x_x,,
+PMax - Demo Requests,google,cpc,mkt_dd_all_amer_us_en_pu_dsp-pmax_acq_pr-rt_2026-12_demo-requests_x_x,,yourco.com/demo
+ABM - Enterprise Tier 1,linkedin,paid_social,mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_enterprise-tier-1_x_x,,
+Lead Gen Forms - Ebook,linkedin,paid_social,mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ebook_x_x,,yourco.com/ebook/paid-media-benchmarks
+ABM - Healthcare,linkedin,paid_social,mkt_abm_all_amer_us_en_co_soc-li_acq_tal_2026-12_healthcare_x_x,,yourco.com/industries/healthcare
+Prospecting - Lookalike 1%,facebook,paid_social,mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_lookalike-1pct_x_x,,yourco.com/demo
+Retargeting - Site Visitors,facebook,paid_social,mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-12_site-visitors_x_x,,yourco.com/pricing
+Webinar Promo - Q4,facebook,paid_social,mkt_dd_all_amer_us_en_co_soc-fb_acq_pr_2026-12_webinar-q4_x_x,,yourco.com/webinars/q4-planning
+Programmatic - ABM Display,dv360,display,mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_abm-display_x_x,,yourco.com/platform
+CTV - Brand Awareness,dv360,video,mkt_dd_all_amer_us_en_aw_vid-dv_acq_pr_2026-12_ctv-brand_x_x,,
+Reddit - r/sysadmin Conversation,reddit,paid_social,mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_sysadmin_x_x,,

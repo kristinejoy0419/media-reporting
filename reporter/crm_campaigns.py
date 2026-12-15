@@ -84,9 +84,9 @@ def load(settings, mock: bool = False) -> CampaignIndex:
 
 def _mock() -> CampaignIndex:
     """Sample Campaign records: most utm_campaigns exist, one is inactive, a few are missing."""
-    active = {"search_brand", "search_non-brand", "pmax_demo_requests", "abm_enterprise_tier_1", "lead_gen_forms_ebook",
-              "retargeting_site_visitors", "webinar_promo_q4", "prospecting_lookalike_1", "programmatic_abm_display"}
-    return CampaignIndex(active=active, inactive={"thought_leadership": "FY26 Thought Leadership (ended)"},
+    active = {"mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_brand_x_x", "mkt_dd_all_amer_us_en_pu_sem-gg_acq_nb-pr_2026-12_reporting-software_x_x", "mkt_dd_all_amer_us_en_pu_dsp-pmax_acq_pr-rt_2026-12_demo-requests_x_x", "mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_enterprise-tier-1_x_x", "mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ebook_x_x",
+              "mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-12_site-visitors_x_x", "mkt_dd_all_amer_us_en_co_soc-fb_acq_pr_2026-12_webinar-q4_x_x", "mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_lookalike-1pct_x_x", "mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_abm-display_x_x"}
+    return CampaignIndex(active=active, inactive={"mkt_abm_all_amer_us_en_aw_soc-li_acq_rt_2026-12_thought-leadership_x_x": "FY26 Thought Leadership (ended)"},
                          unmatched_leads=pd.DataFrame([{"utm_campaign": "ebook_q4", "leads": 37},
-                                                       {"utm_campaign": "reddit_sysadmin", "leads": 12}]),
+                                                       {"utm_campaign": "mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_sysadmin_x_x", "leads": 12}]),
                          mode="mock")

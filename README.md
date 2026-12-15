@@ -258,15 +258,22 @@ python -m reporter utm-audit --daily   # new ads only, posted to Slack
    - **Reddit**: each ad's click URL.
 2. **Check the tags** against `utm_taxonomy` in `config/settings.yaml` (required
    parameters, the right source and medium per platform, case, spaces, typos,
-   repeats, https, a medium that counts as paid, `utm_id`, a naming pattern),
+   repeats, https, a medium that counts as paid, `utm_id`, and the naming
+   convention position by position: `campaign_naming` and `content_naming`
+   say which field sits in each position and which codes each may use),
    **and against the approved tracker**, the sheet links are built from
    (`utm_tracker`: a CSV or a Google Sheet tab). The tracker's values win,
    campaigns missing from it need review, ads pointing at a different page
    than approved are flagged, and approved campaigns with no live ads are listed.
-   A fill-in Google Sheet template has pulldowns for platform, source, medium,
-   fiscal year, quarter and region, builds `utm_campaign` as
-   `fy27q4_region_program_product` and the full tracking URL, and its
-   `UTM tracker` tab uses the column names the audit reads.
+   A fill-in Google Sheet template has pulldowns for every field (names on
+   the Lists tab, each with its code) and builds:
+   - `utm_campaign`: `funding_bu_sku_region_country_language_funnel_channel-platform_type_targeting_yyyy-mm_specifics_costcenter_initiative`
+     (14 positions, `x` for a blank), used as the campaign name in the ad platform
+   - `utm_content`: `contenttype_creativetype_nm:imagename-sz:size_segment_copy_device_region_funnel`
+   - the tracking URL, with `sfcid` (Salesforce Campaign ID) and `sflsa` when
+     filled and the `#` fragment last, plus a length check (100 characters).
+   Its `UTM tracker` tab uses the column names the audit reads; with no
+   `campaign` column, the built `utm_campaign` is the campaign name.
 3. **Check the landing page** in a headless browser (`page_checks`), opened
    once with test UTMs and a test `gclid`: the page loads, redirects keep the
    tags, the form's hidden UTM fields fill in (Marketo inline or Pardot in an

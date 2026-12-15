@@ -53,13 +53,15 @@ DEFAULT_TAXONOMY: dict[str, Any] = {
     "optional": ["utm_id", "utm_content", "utm_term"],
     "separator": "_",
     "lowercase": True,
-    "allowed_chars": "a-z0-9_.-",
+    "allowed_chars": "a-z0-9_.:-",
     "sources": {"google_ads": ["google"], "linkedin": ["linkedin"], "meta": ["meta", "facebook", "instagram"],
                 "dv360": ["dv360"], "reddit": ["reddit"]},
     "mediums": {"google_ads": ["cpc", "paid_search"], "linkedin": ["paid_social"], "meta": ["paid_social"],
                 "dv360": ["display", "video"], "reddit": ["paid_social"]},
     "synonyms": {},
     "campaign_pattern": "",
+    "campaign_naming": {},
+    "content_naming": {},
     "fill_campaign_from_name": True,
     "require_https": True,
 }
@@ -80,6 +82,8 @@ class Taxonomy:
     require_https: bool
     paid_field: str = ""
     paid_values: set[str] = field(default_factory=set)
+    campaign_naming: dict = field(default_factory=dict)
+    content_naming: dict = field(default_factory=dict)
 
     @classmethod
     def from_settings(cls, settings) -> "Taxonomy":
@@ -101,6 +105,8 @@ class Taxonomy:
             require_https=bool(raw["require_https"]),
             paid_field=str(paid.get("field") or "").strip().lower(),
             paid_values={str(v).strip().lower() for v in paid.get("values", []) or []},
+            campaign_naming=_naming(raw.get("campaign_naming")),
+            content_naming=_naming(raw.get("content_naming")),
         )
 
     @property
@@ -119,12 +125,56 @@ class Taxonomy:
         # character, becomes one separator ("Search - Non Brand" -> search_non_brand),
         # while a lone hyphen inside a word stays (non-brand).
         v = re.sub(r"[\s_\-]*\s[\s_\-]*|[_\-]{2,}", sep, v)
-        v = re.sub(r"[/\\|+&=?#,;:]+", sep, v)
+        v = re.sub(r"[/\\|+&=?#,;]+" if ":" in self.allowed_chars else r"[/\\|+&=?#,;:]+", sep, v)
         if self.allowed_chars:
             v = re.sub(f"[^{self.allowed_chars}]", "", v)
         if sep:
             v = re.sub(re.escape(sep) + "{2,}", sep, v).strip(sep + "-.")
         return self.synonyms.get(key, {}).get(v, v)
+
+
+def _naming(raw) -> dict:
+    """Positional naming spec: {"fields": [...], "values": {field: [codes]}}; empty when unset."""
+    raw = raw or {}
+    fields = [str(f).strip().lower() for f in raw.get("fields") or []]
+    if not fields:
+        return {}
+    values = {str(k).strip().lower(): {str(x).strip().lower() for x in (v if isinstance(v, list) else [v])}
+              for k, v in (raw.get("values") or {}).items()}
+    return {"fields": fields, "values": values, "separator": str(raw.get("separator") or "_")}
+
+
+def check_naming(value: str, spec: dict, label: str) -> list[str]:
+    """Check a utm_campaign or utm_content against a positional naming spec.
+
+    Each position is one field; a position named "a-b" holds two fields joined by
+    a hyphen (channel-platform, yyyy-mm). "x" always means not applicable.
+    Returns plain-language problems; empty when the name follows the spec.
+    """
+    if not spec or not value or is_macro(value):
+        return []
+    parts = value.split(spec["separator"])
+    fields = spec["fields"]
+    if len(parts) != len(fields):
+        return [f"{label} has {len(parts)} parts, the naming convention has {len(fields)} "
+                f"({spec['separator'].join(fields)})"]
+    problems = []
+    for pos, (name, part) in enumerate(zip(fields, parts), start=1):
+        names = name.split("-") if "-" in name else [name]
+        vals = part.split("-", len(names) - 1) if len(names) > 1 else [part]
+        if len(vals) != len(names):
+            problems.append(f"position {pos} ({name}) is '{part}', expected {'-'.join(names)}")
+            continue
+        for n, v in zip(names, vals):
+            if v == "x":
+                continue
+            if n == "yyyy" and not re.fullmatch(r"20\d{2}", v):
+                problems.append(f"position {pos} ({name}) year '{v}' isn't yyyy")
+            elif n == "mm" and not re.fullmatch(r"0[1-9]|1[0-2]", v):
+                problems.append(f"position {pos} ({name}) month '{v}' isn't mm")
+            elif n in spec["values"] and v not in spec["values"][n]:
+                problems.append(f"position {pos} ({n}) '{v}' isn't in your list")
+    return problems
 
 
 def is_macro(value: str) -> bool:
@@ -168,7 +218,7 @@ def apply_suffix(url: str, suffix: str) -> str:
 
 def _encode(value: str) -> str:
     # Keep placeholders readable: {campaignid} and {{campaign.name}} stay as typed.
-    return quote(value, safe="{}._-~")
+    return quote(value, safe="{}._-~:")
 
 
 def _rebuild(parts, params: list[tuple[str, str]]) -> str:
@@ -322,6 +372,11 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
         issues.append(Issue("macro_name", f"{camp} sends '{campaign_name}' as typed, which breaks the naming pattern",
                             False))
 
+    for msg in check_naming(camp, tax.campaign_naming, "utm_campaign"):
+        issues.append(Issue("campaign_naming", msg, False))
+    for msg in check_naming(values.get("utm_content", ""), tax.content_naming, "utm_content"):
+        issues.append(Issue("content_naming", msg, False))
+
     uid = values.get("utm_id", "")
     if uid and not is_macro(uid) and campaign_id and uid != str(campaign_id):
         issues.append(Issue("utm_id_mismatch", f"utm_id='{uid}' but the campaign ID is {campaign_id}", True))
@@ -335,9 +390,11 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
 
 # --- the approved tracker -----------------------------------------------------
 
-TRACKER_COLUMNS = ["platform", "campaign", "utm_source", "utm_medium", "utm_campaign", "utm_content", "landing_page"]
+TRACKER_COLUMNS = ["platform", "campaign", "utm_source", "utm_medium", "utm_campaign", "utm_content", "landing_page",
+                   "sfdc_campaign_id", "sflsa"]
 _ALIASES = {"campaign_name": "campaign", "url": "landing_page", "destination_url": "landing_page", "landing_page_url": "landing_page",
-            "source": "utm_source", "medium": "utm_medium", "content": "utm_content"}
+            "source": "utm_source", "medium": "utm_medium", "content": "utm_content", "site_url": "landing_page",
+            "sfcid": "sfdc_campaign_id", "salesforce_campaign_id": "sfdc_campaign_id", "sfdc_id": "sfdc_campaign_id"}
 _PLATFORM_NAMES = {"google": "google_ads", "google ads": "google_ads", "adwords": "google_ads", "linkedin": "linkedin",
                    "facebook": "meta", "instagram": "meta", "meta": "meta", "dv360": "dv360",
                    "display & video 360": "dv360", "display and video 360": "dv360", "reddit": "reddit"}
@@ -359,8 +416,11 @@ def tracker_from_frame(df: pd.DataFrame, tax: Taxonomy) -> pd.DataFrame:
     """Normalize a tracker sheet: header spellings, platform names, and clean UTM values."""
     df = df.copy()
     df.columns = [_ALIASES.get(c, c) for c in (str(c).strip().lower().replace(" ", "_") for c in df.columns)]
-    if "campaign" not in df or "utm_campaign" not in df:
-        raise ValueError("The UTM tracker needs at least 'campaign' and 'utm_campaign' columns")
+    if "utm_campaign" not in df:
+        raise ValueError("The UTM tracker needs a 'utm_campaign' column")
+    if "campaign" not in df:
+        # The template builds the campaign name and uses it in the ad platform as is.
+        df["campaign"] = df["utm_campaign"]
     df = df.reindex(columns=TRACKER_COLUMNS).fillna("").astype(str)
     # The tracker template has no platform column: utm_source says which platform a row belongs to.
     # A platform column, if a team keeps one, still wins.
@@ -565,6 +625,8 @@ ISSUE_LABELS = {
     "wrong_medium": "Wrong utm_medium for the platform",
     "not_paid": "Won't count as paid pipeline",
     "campaign_pattern": "utm_campaign breaks the naming pattern",
+    "campaign_naming": "utm_campaign doesn't follow the naming convention",
+    "content_naming": "utm_content doesn't follow the naming convention",
     "utm_id_mismatch": "utm_id isn't the campaign ID",
     "tracker_mismatch": "Differs from the tracker",
     "not_in_tracker": "Campaign not in the tracker",
