@@ -150,6 +150,7 @@ textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);backgroun
 .split div{height:100%}
 /* table */
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+@media (min-width:761px){.tscroll{overflow:auto;max-height:calc(100vh - 120px)}.tscroll thead th{position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px 0 var(--line)}}
 #view-repo .repo{margin-top:4px}.rfilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rfilters input{flex:1 1 260px;min-width:200px}.rfilters select{width:auto;flex:0 0 auto}.rfilters input,.rfilters select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px;background:var(--surface);color:var(--ink)}
 .rwrap{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:12px}.rwrap thead th{position:sticky;top:0;z-index:1;cursor:pointer}.rwrap th[data-k]:hover{color:var(--ink)}.rwrap td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
 .rst{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}.rst.Live{background:#e3f1e6;color:#2f6b3c}.rst.Paused{background:#f6ecd7;color:#8a6417}.rst.Ended{background:var(--sunk);color:var(--muted)}
@@ -177,7 +178,7 @@ td.bad{color:var(--over);font-weight:700}
 .conn .ca{font-size:12.5px}.conn .cs{font-size:11.5px;color:var(--muted)}
 .conn .btn{align-self:flex-start;margin-top:6px}
 .btn.sm{padding:5px 10px;font-size:11.5px;border-radius:10px}
-.grp{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px dashed var(--line)}
+.grp{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px dashed var(--line)}tr.grp{display:table-row}
 .f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .faint{color:var(--faint);font-weight:400}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -311,9 +312,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     </label>
     <label class="f" for="from">From<input type="date" id="from" value=""></label>
     <label class="f" for="to">To<input type="date" id="to" value=""></label>
-    <label class="f" for="cmp">Compare to
-      <select id="cmp"><option value="6-wk avg" selected>6-week average</option><option value="prior period">Previous period</option><option value="last year">Same period last year</option></select>
+    <label class="f" for="cmp">Compared to
+      <select id="cmp"><option value="6-wk avg" selected>6-week average</option><option value="prev. month">Previous month</option><option value="prev. quarter">Previous quarter</option><option value="custom range">Custom</option></select>
     </label>
+    <label class="f cmpc" for="cmp-from" hidden>Compare from<input type="date" id="cmp-from"></label>
+    <label class="f cmpc" for="cmp-to" hidden>Compare to<input type="date" id="cmp-to"></label>
   </div>
   </div>
   <div class="ctx note" id="range-note" hidden></div>
@@ -398,8 +401,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
             <select id="srange"><option selected>The last full week (Mon–Sun)</option><option>The last 2 full weeks</option><option>The last full month</option></select>
           </label>
           <label class="f" for="scmp">Compared to
-            <select id="scmp"><option selected>6-week average</option><option>Previous period</option><option>Same period last year</option></select>
+            <select id="scmp"><option value="avg" selected>6-week average</option><option value="month">Previous month</option><option value="quarter">Previous quarter</option><option value="custom">Custom</option></select>
           </label>
+          <div class="row2" id="scmp-c" hidden>
+            <label class="f" for="scmp-from">Compare from<input type="date" id="scmp-from"></label>
+            <label class="f" for="scmp-to">Compare to<input type="date" id="scmp-to"></label>
+          </div>
         </div>
         <div class="grp">
           <h3>Who gets it</h3>
@@ -569,7 +576,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         </div>
       </details>
       <details>
-        <summary>Rules <span class="hint">vs 6-week avg</span></summary>
+        <summary>Rules <span class="hint" id="rules-cmp">vs 6-week avg</span></summary>
         <div class="sec">
           <div class="src">
             <span>Overspend: above weekly budget by</span><span>10%+</span>
@@ -673,7 +680,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPL</h2></div></div>
         <div class="cols">
           <div class="bars" id="pacing"><h3>Weekly budget pacing</h3><div class="legend"><span><i style="background:var(--accent)"></i>On plan</span><span><i style="background:var(--over)"></i>Over 110%</span><span><i style="background:var(--ink);width:2px"></i>100% of budget</span></div></div>
-          <div class="bars" id="cpa"><h3>CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
+          <div class="bars" id="cpa"><h3 id="cpa-h">CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
         </div>
       </section>
 
@@ -696,7 +703,8 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Search',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',spend:1529.16,imp:32127,clk:497,conv:19,opps:0,pipe:0,bud:1615.8,cpa:80.48,cpab:58.94,cvr:0.0382,cvrb:0.0522},
+ {p:'Google Ads · Display & PMax',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',spend:1529.16,imp:32127,clk:497,conv:19,opps:0,pipe:0,bud:1615.8,cpa:80.48,cpab:58.94,cvr:0.0382,cvrb:0.0522},
+ {p:'Google Ads · Display & PMax',c:'Display - Site remarketing',sf:{sync:0.97,mql:0.2,sql:0.12,inf:1.8,infAbs:4000},seg:'ss',spend:912.40,imp:214800,clk:644,conv:9,opps:0,pipe:0,bud:955.0,cpa:101.38,cpab:97.12,cvr:0.0140,cvrb:0.0146},
  {p:'Google Search',c:'Search - Brand',sf:{sync:0.99,mql:0.325,sql:0.22,inf:1.5},seg:'ent',spend:778.72,imp:4624,clk:375,conv:37,opps:1,pipe:24439,bud:807.9,cpa:21.05,cpab:18.19,cvr:0.0987,cvrb:0.1147},
  {p:'Google Search',c:'Search - Non-Brand',sf:{sync:0.98,mql:0.275,sql:0.165,inf:1.9},seg:'ss',spend:2086.64,imp:6402,clk:222,conv:15,opps:1,pipe:20268,bud:2154.41,cpa:139.11,cpab:76.08,cvr:0.0676,cvrb:0.0810,f:['cpa']},
  {p:'LinkedIn',c:'ABM - Enterprise Tier 1',sf:{sync:0.99,mql:0.375,sql:0.275,inf:3.2},seg:'ent',spend:5223.12,imp:91913,clk:554,conv:6,opps:1,pipe:35433,bud:5236.88,cpa:870.52,cpab:228.46,cvr:0.0108,cvrb:0.0415},
@@ -721,20 +729,20 @@ const FLAGS=[
  {c:'Prospecting - Lookalike 1%',p:'Meta (Facebook + Instagram)',rule:'Overspend',big:'173%',d:'$2,497 spent vs a $1,443 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $206 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
-const PCHIP={'Google Search':'g','LinkedIn':'l','Meta (Facebook + Instagram)':'m','YouTube':'g','Connected TV & programmatic':'d','ABM programmatic':'d','Reddit':'r','X (Twitter)':'l','Trade & endemic press':'fl','Newsletters, podcasts & creators':'fl'};
-const PCOL={'Google Search':'var(--green)','LinkedIn':'var(--accent)','Meta (Facebook + Instagram)':'var(--rose)','YouTube':'#7aa37a','Connected TV & programmatic':'#2c4f7c','ABM programmatic':'#6d87ad','Reddit':'#b2461a','X (Twitter)':'#5a3d2b','Trade & endemic press':'#b08a3e','Newsletters, podcasts & creators':'#c9a96a'};
+const PCHIP={'Google Search':'g','Google Ads · Display & PMax':'g','LinkedIn':'l','Meta (Facebook + Instagram)':'m','YouTube':'g','Connected TV & programmatic':'d','ABM programmatic':'d','Reddit':'r','X (Twitter)':'l','Trade & endemic press':'fl','Newsletters, podcasts & creators':'fl'};
+const PCOL={'Google Search':'var(--green)','Google Ads · Display & PMax':'#4f8a5b','LinkedIn':'var(--accent)','Meta (Facebook + Instagram)':'var(--rose)','YouTube':'#7aa37a','Connected TV & programmatic':'#2c4f7c','ABM programmatic':'#6d87ad','Reddit':'#b2461a','X (Twitter)':'#5a3d2b','Trade & endemic press':'#b08a3e','Newsletters, podcasts & creators':'#c9a96a'};
 const $=s=>document.querySelector(s);
 const usd=(n,d=0)=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=n=>(n*100).toFixed(1)+'%';
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 
 // UTM pull: which sample campaigns match
-const UTM={ 'Google Search':{src:'google',med:'cpc'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta (Facebook + Instagram)':{src:'meta',med:'paid_social'}, 'YouTube':{src:'youtube',med:'video'}, 'Connected TV & programmatic':{src:'dv360',med:'display'}, 'ABM programmatic':{src:'6sense',med:'display'}, 'Reddit':{src:'reddit',med:'paid_social'}, 'X (Twitter)':{src:'x',med:'paid_social'}, 'Trade & endemic press':{src:'trade',med:'display'}, 'Newsletters, podcasts & creators':{src:'creators',med:'display'} };
-const PARTNER={'Google Search':'Google Ads','LinkedIn':'LinkedIn Campaign Manager','Meta (Facebook + Instagram)':'Meta Ads Manager','YouTube':'Google Ads (YouTube)','Connected TV & programmatic':'DSP: The Trade Desk or DV360','ABM programmatic':'ABM DSP: Demandbase or 6sense','Reddit':'Reddit Ads','X (Twitter)':'X Ads','Trade & endemic press':'CFO Dive, CFO Brew, Accounting Today, TechCrunch','Newsletters, podcasts & creators':'CFO and founder newsletters, podcasts and creators'};
+const UTM={ 'Google Search':{src:'google',med:'cpc'}, 'Google Ads · Display & PMax':{src:'google',med:'display'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta (Facebook + Instagram)':{src:'meta',med:'paid_social'}, 'YouTube':{src:'youtube',med:'video'}, 'Connected TV & programmatic':{src:'dv360',med:'display'}, 'ABM programmatic':{src:'6sense',med:'display'}, 'Reddit':{src:'reddit',med:'paid_social'}, 'X (Twitter)':{src:'x',med:'paid_social'}, 'Trade & endemic press':{src:'trade',med:'display'}, 'Newsletters, podcasts & creators':{src:'creators',med:'display'} };
+const PARTNER={'Google Search':'Google Ads','Google Ads · Display & PMax':'Google Ads','LinkedIn':'LinkedIn Campaign Manager','Meta (Facebook + Instagram)':'Meta Ads Manager','YouTube':'Google Ads (YouTube)','Connected TV & programmatic':'DSP: The Trade Desk or DV360','ABM programmatic':'ABM DSP: Demandbase or 6sense','Reddit':'Reddit Ads','X (Twitter)':'X Ads','Trade & endemic press':'CFO Dive, CFO Brew, Accounting Today, TechCrunch','Newsletters, podcasts & creators':'CFO and founder newsletters, podcasts and creators'};
 // Planning channel id -> Reporting channel (same names as the Planning rail). Rows follow the channels switched on in the Planning rail.
-const PLAN_MAP={google:'Google Search',linkedin:'LinkedIn',meta:'Meta (Facebook + Instagram)',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification'};
-const PLAN_NAME={google:'Google Search',linkedin:'LinkedIn',meta:'Meta',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification',wechat:'WeChat',baidu:'Baidu',naver:'Naver'};
-function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1')||'null');if(!P||!P.channels)return ['google','linkedin','meta','reddit'];return Object.entries(P.channels).filter(([k,v])=>v&&v.on).map(([k])=>k)}catch(e){return null}}
+const PLAN_MAP={google:'Google Search',gads:'Google Ads · Display & PMax',linkedin:'LinkedIn',meta:'Meta (Facebook + Instagram)',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification'};
+const PLAN_NAME={google:'Google Search',gads:'Google Ads Display & PMax',linkedin:'LinkedIn',meta:'Meta',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification',wechat:'WeChat',baidu:'Baidu',naver:'Naver'};
+function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1')||'null');if(!P||!P.channels)return ['google','linkedin','reddit','gads'];return Object.entries(P.channels).filter(([k,v])=>v&&v.on).map(([k])=>k)}catch(e){return null}}
 let PLAN_ON=planChannels(),PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null;
 function refreshPlan(){PLAN_ON=planChannels();PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null}
 // --- Reporting always belongs to the project open in Planning ---------------------------------
@@ -768,9 +776,9 @@ function applyProject(){
   syncFlags();
 }
 function syncFlags(){FLAGS.forEach(f=>{const r=C.find(x=>x.c===f.c);if(!r)return;
-  if(f.rule==='CPL spike'){f.big='+'+Math.round((r.cpa/r.cpab-1)*100)+'%';f.d=`${usd(r.cpa,2)} vs a 6-week average of ${usd(r.cpab,2)}`}
+  if(f.rule==='CPL spike'){f.big='+'+Math.round((r.cpa/r.cpab-1)*100)+'%';f.d=`${usd(r.cpa,2)} vs ${CMPL()} of ${usd(r.cpab,2)}`}
   else if(f.rule==='Overspend'){f.big=Math.round(r.spend/r.bud*100)+'%';f.d=`${usd(r.spend)} spent vs a ${usd(r.bud)} weekly budget`;f.act=`Open the change history, find the budget edit, and reset the cap to ${usd(r.bud/7)} a day.`}
-  else if(f.rule==='Conversion rate drop'){f.big='−'+Math.round((1-r.cvr/r.cvrb)*100)+'%';f.d=`${pct(r.cvr)} vs a 6-week average of ${pct(r.cvrb)}`}})}
+  else if(f.rule==='Conversion rate drop'){f.big='−'+Math.round((1-r.cvr/r.cvrb)*100)+'%';f.d=`${pct(r.cvr)} vs ${CMPL()} of ${pct(r.cvrb)}`}})}
 function projLib(){try{return JSON.parse(localStorage.getItem(PJLIB)||'{}')||{}}catch(e){return {}}}
 function renderProjBar(){
   const L=projLib(),ids=Object.keys(L).sort((a,b)=>(L[b].saved||0)-(L[a].saved||0)),cur=PROJ&&PROJ.id;
@@ -821,7 +829,14 @@ $('#flags').addEventListener('input',e=>{const t=e.target.closest('[data-act]');
 $('#flags').addEventListener('keydown',e=>{const t=e.target.closest('[data-act]');if(t&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.blur()}});
 $('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;f.reply='';render();const who=f.own;setTimeout(()=>{if(f.sent===who){f.reply=REPLIES[who]||'Got it, taking a look.';render()}},2500);
   const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps and a link to the Report flags sheet (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
-let CMP='6-wk avg';
+var CMP='6-wk avg',CMPR=null;
+function CMPL(){return CMP==='6-wk avg'?'a 6-week average':CMP==='prev. month'?'the previous month':CMP==='prev. quarter'?'the previous quarter':'the comparison range'}
+// Previous month = last full month before From; previous quarter = last full fiscal quarter (FY starts January).
+function cmpRange(a){const A=new Date(a+'T12:00');
+  if(CMP==='prev. month')return[new Date(A.getFullYear(),A.getMonth()-1,1,12),new Date(A.getFullYear(),A.getMonth(),0,12)];
+  if(CMP==='prev. quarter'){const q=Math.floor(A.getMonth()/3)*3;return[new Date(A.getFullYear(),q-3,1,12),new Date(A.getFullYear(),q,0,12)]}
+  if(CMP==='custom range'){const f=$('#cmp-from'),t=$('#cmp-to');if(!f.value||!t.value){f.value=ISO(ADD(A,-28));t.value=ISO(ADD(A,-1))}return[new Date(f.value+'T12:00'),new Date(t.value+'T12:00')]}
+  return[ADD(A,-42),ADD(A,-1)]}
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(a,b){const A=new Date(a+'T12:00'),B=new Date(b+'T12:00');if(isNaN(A)||isNaN(B))return '';
   const sameM=A.getMonth()===B.getMonth()&&A.getFullYear()===B.getFullYear();
@@ -830,10 +845,16 @@ function applyRange(){
   const a=$('#from').value,b=$('#to').value;if(!a||!b)return;
   if(a>b){$('#range-note').hidden=false;$('#range-note').textContent='The start date is after the end date. Pick an earlier From date.';return}
   const r=fmtRange(a,b),def=(a===ISO(WK_A)&&b===ISO(WK_B));CMP=$('#cmp').value;
+  document.querySelectorAll('.cmpc').forEach(x=>x.hidden=CMP!=='custom range');
+  const [ca,cb]=cmpRange(a);CMPR=fmtRange(ISO(ca),ISO(cb));
+  $('#rules-cmp').textContent='vs '+(CMP==='6-wk avg'?'6-week avg':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
+  $('#cpa-h').textContent='CPL vs '+(CMP==='6-wk avg'?'6-week average':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
+  if(CMP==='custom range'&&ISO(cb)>=a){$('#range-note').hidden=false;$('#range-note').textContent='The comparison range has to end before the report starts. Pick an earlier Compare to date.';return}
+  if(ca>cb){$('#range-note').hidden=false;$('#range-note').textContent='The comparison start is after its end. Pick an earlier Compare from date.';return}
   $('#range-chip').textContent=r;$('#setup-range').textContent=r;$('#view-range').textContent=r.replace(/, \d{4}$/,'');
   $('#draft-range').textContent=def?`Week of ${SHORT(WK_A)}, ${WK_A.getFullYear()}`:r;
   $('#range-note').hidden=def&&CMP==='6-wk avg';
-  $('#range-note').textContent=`Showing ${r} compared to ${CMP==='6-wk avg'?'the 6-week average':'the '+CMP}. This mockup only has the sample week loaded, so the numbers stay the same. The live tool pulls this range from each platform and Salesforce.`;
+  $('#range-note').textContent=`Showing ${r} compared to ${CMP==='6-wk avg'?'the 6-week average ('+CMPR+')':CMP==='custom range'?CMPR:CMPL()+' ('+CMPR+')'}. This mockup only has the sample week loaded, so the numbers stay the same. The live tool pulls this range from each platform and Salesforce.`;
   render();
 }
 $('#preset').onchange=()=>{const v=$('#preset').value;if(v!=='custom'){const[a,b]=v.split('|');$('#from').value=a;$('#to').value=b}applyRange()};
@@ -841,7 +862,8 @@ $('#preset').insertAdjacentHTML('afterbegin',[['Last week',WK_A,WK_B],['Last 2 w
   .map(([n,a,b],i)=>`<option value="${ISO(a)}|${ISO(b)}"${i?'':' selected'}>${n}</option>`).join(''));
 $('#preset').value=`${ISO(WK_A)}|${ISO(WK_B)}`;$('#from').value=ISO(WK_A);$('#to').value=ISO(WK_B);
 ['#from','#to'].forEach(id=>$(id).onchange=()=>{$('#preset').value='custom';applyRange()});
-$('#cmp').onchange=applyRange;applyRange();
+$('#cmp').onchange=applyRange;['#cmp-from','#cmp-to'].forEach(id=>$(id).onchange=applyRange);applyRange();
+$('#scmp').onchange=()=>{const c=$('#scmp').value==='custom';$('#scmp-c').hidden=!c;if(c&&!$('#scmp-from').value){$('#scmp-from').value=ISO(ADD(WK_A,-28));$('#scmp-to').value=ISO(ADD(WK_A,-1))}};
 // schedule (mock)
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
 const NEXT=Object.fromEntries(['Monday','Tuesday','Wednesday','Thursday','Friday'].map((n,i)=>{const d=nextDow(i+1);return [n,`${_DW[d.getDay()]} ${SHORT(d)}`]}));
@@ -878,7 +900,7 @@ function render(){
    $('#draft-lead').innerHTML=B.length?`Spend was <b>${usd(Math.round(bs))}</b> across ${nch} channel${nch>1?'s':''}, ${Math.abs(pc)<=5?'on plan':pc>0?'over plan':'under plan'} for an average week (${pc>=0?'+':''}${pc}%)${ts?`, including ${usd(Math.round(ts))} of test reserve spend (<code>_test-t01</code>)`:''}, with <b>${bl.toLocaleString()} leads</b> (−13%) and <b>${usd(bp)}</b> in new sourced pipeline (+22%), about ${bs?(bp/bs).toFixed(1):'0'}× spend.${bf.length?` ${['No','One','Two','Three','Four','Five'][bf.length]||bf.length} issue${bf.length>1?'s were':' was'} flagged for review${top?`, and the biggest is ${top.p}'s ${top.c.toLowerCase().replace(/ - /g,' ')}, where CPL ${(()=>{const r=B.find(x=>x.c===top.c);return r&&r.cpa/r.cpab>=2?'more than doubled':'jumped'})()}`:''}.`:''}`:'No campaigns from this project ran this week.';
    const by={};bf.forEach(f=>{(by[f.c]=by[f.c]||[]).push(f)});
    $('#draft-changed').innerHTML=Object.entries(by).map(([c,fs])=>{const r=B.find(x=>x.c===c),p=r.p.replace(/ \(Facebook \+ Instagram\)/,'');
-     const parts=fs.map(f=>f.rule==='CPL spike'?`CPL rose ${f.big.replace('+','')} to ${usd(r.cpa,2)} against ${fs.length>1?'a 6-week average of ':''}${usd(r.cpab,2)}`:f.rule==='Overspend'?`spent ${f.big} of its weekly budget, ${usd(r.spend)} against ${usd(r.bud)}`:`conversion rate fell ${f.big.replace('−','')} to ${pct(r.cvr).replace('.0%','%')}`);
+     const parts=fs.map(f=>f.rule==='CPL spike'?`CPL rose ${f.big.replace('+','')} to ${usd(r.cpa,2)} against ${fs.length>1?CMPL()+' of ':''}${usd(r.cpab,2)}`:f.rule==='Overspend'?`spent ${f.big} of its weekly budget, ${usd(r.spend)} against ${usd(r.bud)}`:`conversion rate fell ${f.big.replace('−','')} to ${pct(r.cvr).replace('.0%','%')}`);
      return `<li><b>${esc(c)}</b> (${esc(p)}): ${parts.join(', and ')}.</li>`}).join('')||'<li>Nothing moved past the alert thresholds this week.</li>'}
 
   // scorecard
@@ -978,7 +1000,7 @@ const CONNS=[
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
-  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|6sense|Marketo|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|Marketo|Salesforce/.test(k.n)&&!/^X Ads$/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
    $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;

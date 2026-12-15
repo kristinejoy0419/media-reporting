@@ -6,7 +6,7 @@ const BG_TABS=[['incr','Channel Incrementality'],['journey','Attribution & Journ
 // Planning inputs (editable on the tabs). These are placeholders to replace with your own data, not company figures.
 // incr: share of platform-reported conversions that are incremental (MMM-style read) by channel, with a few placement overrides.
 const BG_DEF={appr:0.70,actv:0.75,arpa:2400,ssLife:3,tol:10,scaleAt:1.5,trimAt:1.0,ltvTarget:3,
- incr:{google:0.60,linkedin:0.55,meta:0.50,x:0.40,reddit:0.45,youtube:0.70,ctv:0.70,trade:0.55,creators:0.60,abm:0.50,events:0.60,wechat:0.50,baidu:0.50,naver:0.50},
+ incr:{google:0.60,gads:0.45,linkedin:0.55,meta:0.50,x:0.40,reddit:0.45,youtube:0.70,ctv:0.70,trade:0.55,creators:0.60,abm:0.50,events:0.60,wechat:0.50,baidu:0.50,naver:0.50},
  incrPl:{gs_brand:0.25,li_rt:0.35,abm_rt:0.35}};
 const bgOf=()=>{const b=S.bg||{};return {...BG_DEF,...b,incr:{...BG_DEF.incr,...(b.incr||{})},incrPl:{...BG_DEF.incrPl,...(b.incrPl||{})},lift:{...(b.lift||{})}}};
 const bgSet=(k,v)=>{S.bg=S.bg||{};S.bg[k]=v;changed()};
@@ -186,7 +186,7 @@ function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res,rel,rele
 /* ---------- Measurement ---------- */
 function renderMeas(R){const B=bgOf(),ch=bgChannels(R).filter(o=>o.spend>0),media=sum(ch.map(o=>o.spend))||1;
  // Every row here is triggered by something in the plan: the channels you switched on, their spend, the regions and the plan length.
- const PL={google:'Google Ads Conversion Lift',meta:'Meta Conversion Lift',linkedin:'LinkedIn Conversion Lift',reddit:'Reddit Conversion Lift'};
+ const PL={google:'Google Ads Conversion Lift',gads:'Google Ads Conversion Lift (Display & PMax)',meta:'Meta Conversion Lift',linkedin:'LinkedIn Conversion Lift',reddit:'Reddit Conversion Lift'};
  const BL={youtube:'YouTube Brand Lift',linkedin:'LinkedIn Brand Lift',meta:'Meta Brand Lift',reddit:'Reddit Brand Lift'};
  const UPPER=['youtube','ctv'];
  const names=a=>a.map(o=>esc(o.c.name)).join(', '),sh=a=>Math.round(sum(a.map(o=>o.spend))/media*100)+'% of media';
@@ -204,6 +204,7 @@ function renderMeas(R){const B=bgOf(),ch=bgChannels(R).filter(o=>o.spend>0),medi
  // Published minimums for each platform study (US figures; checked Dec 2026). win = days of spend that count toward the minimum.
  const MIN=[
   {id:'google',k:'cl',study:'Google Ads Conversion Lift',win:28,spend:5000,conv:1000,req:'$5,000 campaign budget and 1,000+ observed conversions on the account; set up with your Google rep'},
+  {id:'gads',k:'cl',study:'Google Ads Conversion Lift (Display & PMax)',win:28,spend:5000,conv:1000,req:'Same Google minimums ($5,000 budget, 1,000+ observed conversions on the account); ask your Google rep whether your Performance Max campaigns qualify'},
   {id:'meta',k:'cl',study:'Meta Conversion Lift',win:28,spend:5000,conv:500,req:'$5,000+ over at least 28 days and 500+ conversions in a campaign from the past year; Conversions API recommended'},
   {id:'linkedin',k:'cl',study:'LinkedIn Conversion Lift',win:90,spend:80000,req:'About $80,000 recommended over 30–90 days; Conversions API recommended'},
   {id:'reddit',k:'cl',study:'Reddit Conversion Lift',win:null,req:'Managed (rep-led) accounts in the US, UK, Canada, Germany or Australia; Reddit Pixel or Conversions API; no published spend minimum'},
@@ -251,7 +252,7 @@ function renderRhythm(R){const months=R.months,ch=bgChannels(R).filter(o=>o.spen
   rel.filter(x=>x.mo===mo).forEach(x=>ev.push(`Test readout: _test-${x.code} ${x.name}`));
   S.moments.filter(m=>m.month===mo&&m.name).forEach(m=>ev.push(`${m.type==='event'?'Event':'Launch'}: ${m.name}`));return `<tr><td>${monthLabel(mo)}</td><td>${ev.map(esc).join(' · ')}</td></tr>`});
  // Team: one manager per group of channels that is actually in the plan
- const G=[['Paid Search Manager',['google'],'search budgets, keywords, self-serve sign-ups'],['Paid Social Manager',['linkedin','meta','reddit','x'],'audiences, lead forms, social pipeline'],['Video & Programmatic Manager',['youtube','ctv','abm'],'DSP and video buys, brand lift and geo holdouts'],['Partnerships Manager',['trade','creators','events'],'sponsorships, newsletters, creators, event packages']];
+ const G=[['Paid Search Manager',['google','gads'],'search, Performance Max and display budgets, keywords, self-serve sign-ups'],['Paid Social Manager',['linkedin','meta','reddit','x'],'audiences, lead forms, social pipeline'],['Video & Programmatic Manager',['youtube','ctv','abm'],'DSP and video buys, brand lift and geo holdouts'],['Partnerships Manager',['trade','creators','events'],'sponsorships, newsletters, creators, event packages']];
  const ROLES=[['Director of Paid Media','Strategy, budget and pacing with Finance, self-serve vs enterprise split, test reserve, team'],...G.filter(g=>has(g[1]).length).map(g=>[g[0],nm(g[1])+': '+g[2]]),
   ['Marketing Ops','Salesforce campaigns and attribution, UTM standard and audit, lead routing'],['Marketing Analyst','Weekly report, pacing, test design and readouts']];
  const AI=[['Brief to plan','Fill from text drafts budgets, channels and dates from a GTM brief','Director of Paid Media reviews'],['Ad copy','Draft copy with Claude writes headlines and body copy to each platform’s limits','Brand reviews voice and claims'],['UTMs','UTM builder appends tags to your base for every line; the UTM audit checks what’s live','Ad managers fix anything flagged'],['Weekly report','Summarizes the week and drafts the email, with flags for anything off plan','Director of Paid Media edits before sending']];
