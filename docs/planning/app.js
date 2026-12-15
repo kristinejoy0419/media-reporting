@@ -161,7 +161,9 @@ Personas & where they learn:
 Markets: US first, with the UK, Canada and Mexico growing.
 
 Launch calendar: Q1-Mar Spend Platform 2027 brand campaign; Q2-Apr AP automation + bill pay launch; Q2-May spring finance leaders conference; Q2-Jun self-serve onboarding v2; Q3-Jul 2027 State of Business Spend report; Q3-Sep startup and VC conference; Q4-Oct travel and expense launch; Q4-Nov CFO summit; Q4-Dec year-end close campaign. Ongoing: customer video stories, CFO newsletter, ERP partner co-marketing, close and budgeting webinars.`;
-function exampleState(){return{
+// New plans start with four channels checked: Google Search, LinkedIn, Meta and Reddit
+const EX_CH=['google','linkedin','meta','reddit'];
+function exampleState(){return{exCh4:true,exOne:true,
  name:EX_NAME,product:'Spend Platform (corporate cards, expense management, bill pay and business accounts)',brief:EXAMPLE_BRIEF,
  budgets:{lean:1500000,standard:2500000,full:4000000},start:'2026-12-01',end:'2027-12-31',
  markets:[
@@ -174,20 +176,10 @@ function exampleState(){return{
   {id:'SEA',name:'Southeast Asia',lang:'EN',on:false,weight:0}],
  personas:{dm:{label:'Decision-maker (CFO, VP Finance, Founder)',on:true},tech:{label:'Technical influencer (Controller, FP&A, Finance Ops)',on:true},user:{label:'Day-to-day user (Accountant, AP Specialist, Office Manager)',on:true}},
  initiatives:[
-  {name:'Finance Brand Awareness',stage:'Awareness',pillar:'The finance platform growing companies trust to spend smarter'},
-  {name:'Self-Serve Signups & Activation',stage:'Conversion',pillar:'Apply in minutes; cards, expenses and bill pay in one account'},
   {name:'Mid-Market Pipeline & Proof',stage:'Consideration',pillar:'Real-time spend controls and a faster month-end close'}],
  moments:[
-  {name:'Spend Platform 2027 brand campaign',month:'2027-03',type:'launch',ini:0},
-  {name:'AP automation + bill pay launch',month:'2027-04',type:'launch',ini:1},
-  {name:'Spring finance leaders conference',month:'2027-05',type:'event',ini:2},
-  {name:'Self-serve onboarding v2',month:'2027-06',type:'launch',ini:1},
-  {name:'2027 State of Business Spend report',month:'2027-07',type:'content',ini:2},
-  {name:'Startup & VC conference',month:'2027-09',type:'event',ini:0},
-  {name:'Travel & expense launch',month:'2027-10',type:'launch',ini:1},
-  {name:'CFO Summit',month:'2027-11',type:'event',ini:2},
-  {name:'Year-end close campaign',month:'2027-12',type:'launch',ini:2}],
- channels:Object.fromEntries(CH.map(c=>[c.id,{on:!['wechat','baidu','naver'].includes(c.id),weight:c.weight}])),
+  {name:'AP automation + bill pay launch',month:'2027-04',type:'launch',ini:0}],
+ channels:Object.fromEntries(CH.map(c=>[c.id,{on:EX_CH.includes(c.id),weight:c.weight}])),
  concepts:{lean:2,standard:3,full:4},refresh:{lean:12,standard:8,full:6},rates:{},
  formats:defaultFormats(),landing:'https://example.com/',copy:exampleCopy()
 };}
@@ -208,7 +200,7 @@ function blankState(){const yr=new Date().getFullYear()+1;return{
  name:'',product:'',brief:'',budgets:{lean:250000,standard:500000,full:1000000},start:yr+'-01-01',end:yr+'-12-31',
  markets:MKT_RULES.map(r=>({id:r[0],name:r[2],lang:r[3],on:r[0]==='NA',weight:r[0]==='NA'?100:0})),
  personas:blankPersonas(),initiatives:[],moments:[],
- channels:Object.fromEntries(CH.map(c=>[c.id,{on:!['wechat','baidu','naver'].includes(c.id),weight:c.weight}])),
+ channels:Object.fromEntries(CH.map(c=>[c.id,{on:EX_CH.includes(c.id),weight:c.weight}])),
  concepts:{lean:2,standard:3,full:4},refresh:{lean:12,standard:8,full:6},rates:{},formats:defaultFormats(),landing:'',copy:{src:'',voice:'',ctas:'',proof:'',ini:[]},copyEdits:{}}}
 function defaultFormats(){return Object.fromEntries(FORMATS.map(f=>[f.id,{on:true}]).concat([['_video',{lengths:'15s, 30s'}]]))}
 
@@ -218,6 +210,8 @@ if(!S||!S.markets||isOldEx(S))S=exampleState();
 if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===900000&&+S.budgets.full===1600000)S.budgets={lean:1500000,standard:2500000,full:4000000};
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
 if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
+let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh4&&S.channels){Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=true;EX_MIGRATED=true}
+if(S.name===EX_NAME&&!S.exOne){const X=exampleState();S.initiatives=X.initiatives;S.moments=X.moments;S.exOne=true;EX_MIGRATED=true}
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
 // Projects: every plan lives in a library in this browser; the open one autosaves. Backups are one JSON file with every project.
@@ -226,7 +220,18 @@ const pjAll=()=>{try{return JSON.parse(localStorage.getItem(PJKEY)||'{}')||{}}ca
 const pjPut=P=>{try{localStorage.setItem(PJKEY,JSON.stringify(P));return true}catch(e){return false}};
 const pjId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let PJ_ERR=false;
+// The open project, summarized for Reporting: weekly budget, partners and utm_campaign codes per channel.
+// Reporting always follows whichever project is open here.
+const ACTKEY='paid-media-hub-active';
+function writeActive(){try{const R=compute(UI.tier===3?1:UI.tier),wk=flightWeeks(),ch={};
+ R.lines.forEach(l=>{const o=ch[l.c.id]=ch[l.c.id]||{name:l.channel,budget:0,partners:[],camps:[]};o.budget+=l.budget;
+  if(l.publisher&&!o.partners.includes(l.publisher))o.partners.push(l.publisher);const u=utmCampFor(l);if(u&&!o.camps.includes(u))o.camps.push(u)});
+ Object.values(ch).forEach(o=>{o.weekly=o.budget/wk});const P=pjAll();
+ localStorage.setItem(ACTKEY,JSON.stringify({id:UI.pj,name:(P[UI.pj]&&P[UI.pj].name)||S.name||'Untitled plan',start:S.start,end:S.end,weeks:wk,total:R.total,tier:UI.tier,
+  media:R.lines.reduce((a,l)=>a+l.budget,0),channels:ch,saved:Date.now()}));
+ try{parent!==window&&parent.postMessage({type:'pmh-project'},'*')}catch(e){}}catch(e){}}
 function save(){try{localStorage.setItem(LSKEY,JSON.stringify(S));localStorage.setItem(LSKEY+'-ui',JSON.stringify(UI))}catch(e){}
+ setTimeout(writeActive,0);
  if(UI.pj){const P=pjAll();if(P[UI.pj]){P[UI.pj].S=S;P[UI.pj].saved=Date.now();PJ_ERR=!pjPut(P);const h=document.getElementById('pj-hint');if(h)h.textContent=PJ_ERR?'browser storage full: download a backup':'saved '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}}}
 (function pjEnsure(){const P=pjAll();let ch=false;Object.keys(P).forEach(id=>{if(isOldEx(P[id].S)||EX_OLD.includes(P[id].name)||/\bunity\b/i.test(P[id].name||'')){P[id].name=EX_NAME;P[id].S=id===UI.pj?S:exampleState();ch=true}});if(ch)pjPut(P);if(!UI.pj||!P[UI.pj]){const id=pjId();P[id]={name:S.name||'My first plan',S,saved:Date.now()};UI.pj=id;pjPut(P);try{localStorage.setItem(LSKEY+'-ui',JSON.stringify(UI))}catch(e){}}})();
 function pjOpen(id){const P=pjAll();if(!P[id])return;try{localStorage.setItem(LSKEY,JSON.stringify(P[id].S));UI.pj=id;localStorage.setItem(LSKEY+'-ui',JSON.stringify(UI))}catch(e){}location.reload()}
@@ -235,7 +240,7 @@ function renderProjects(){const P=pjAll(),ids=Object.keys(P).sort((a,b)=>(P[b].s
  $('#pj-name').value=P[UI.pj]?.name||'';$('#pj-del').disabled=ids.length<2}
 function wireProjects(){
  $('#pj-sel').onchange=e=>{save();pjOpen(e.target.value)};
- $('#pj-name').oninput=e=>{const P=pjAll();if(P[UI.pj]){P[UI.pj].name=e.target.value.trim()||'Untitled plan';pjPut(P);const o=$('#pj-sel').querySelector(`option[value="${UI.pj}"]`);if(o)o.textContent=P[UI.pj].name}};
+ $('#pj-name').oninput=e=>{const P=pjAll();if(P[UI.pj]){P[UI.pj].name=e.target.value.trim()||'Untitled plan';pjPut(P);writeActive();const o=$('#pj-sel').querySelector(`option[value="${UI.pj}"]`);if(o)o.textContent=P[UI.pj].name}};
  $('#pj-new').onclick=()=>{save();const P=pjAll(),id=pjId();P[id]={name:'New plan '+new Date().toLocaleDateString(),S:blankState(),saved:Date.now()};if(!pjPut(P))return setStatus('#pj-status','Browser storage is full. Download a backup, then delete an old project.',true);pjOpen(id)};
  $('#pj-copy').onclick=()=>{save();const P=pjAll(),id=pjId();P[id]={name:(P[UI.pj]?.name||'Plan')+' (copy)',S:JSON.parse(JSON.stringify(S)),saved:Date.now()};if(!pjPut(P))return setStatus('#pj-status','Browser storage is full. Download a backup, then delete an old project.',true);UI.pj=id;save();renderProjects();setStatus('#pj-status','Copy saved. You are now working in the copy; rename it above.')};
  $('#pj-del').onclick=()=>{const P=pjAll(),n=P[UI.pj]?.name||'this project';if(Object.keys(P).length<2||!confirm('Delete “'+n+'”? Download a backup first if you might want it back.'))return;delete P[UI.pj];pjPut(P);const next=Object.keys(P).sort((a,b)=>(P[b].saved||0)-(P[a].saved||0))[0];UI.pj=null;pjOpen(next)};
@@ -2145,3 +2150,5 @@ renderInputs();renderOut();renderAgent();renderProjects();wireProjects();
  if(window.claude&&claude.use){claude.use('downloads').then(d=>{DL=d}).catch(()=>{});claude.use('sample').then(s=>{SAMPLE=s;renderAgent();newCheer(true)}).catch(()=>{});return}
  if(n<20)setTimeout(()=>hook(n+1),250);
 })(0);
+// Publish the open project for Reporting on load too, so it's set even before the first edit
+setTimeout(()=>{if(EX_MIGRATED)save();else writeActive()},0);
