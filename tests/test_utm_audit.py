@@ -44,7 +44,7 @@ def test_missing_parameters_are_filled_from_platform_and_campaign(tax):
 def test_wrong_platform_source_and_typo_key(tax):
     c = check_url("https://yourco.com/w?utm_source=google&utm_medium=cpc&utm_campain=webinar", "meta", "Webinar", "9", tax)
     assert {"wrong_source", "wrong_medium", "misspelled_key"} <= set(codes(c))
-    assert "utm_source=facebook&utm_medium=paid_social&utm_campaign=webinar" in c.clean_url
+    assert "utm_source=meta&utm_medium=paid_social&utm_campaign=webinar" in c.clean_url
 
 
 def test_organic_medium_on_a_paid_ad_is_called_out(tax):

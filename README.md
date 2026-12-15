@@ -263,6 +263,10 @@ python -m reporter utm-audit --daily   # new ads only, posted to Slack
    (`utm_tracker`: a CSV or a Google Sheet tab). The tracker's values win,
    campaigns missing from it need review, ads pointing at a different page
    than approved are flagged, and approved campaigns with no live ads are listed.
+   A fill-in Google Sheet template has pulldowns for platform, source, medium,
+   fiscal year, quarter and region, builds `utm_campaign` as
+   `fy27q4_region_program_product` and the full tracking URL, and its
+   `UTM tracker` tab uses the column names the audit reads.
 3. **Check the landing page** in a headless browser (`page_checks`), opened
    once with test UTMs and a test `gclid`: the page loads, redirects keep the
    tags, the form's hidden UTM fields fill in (Marketo inline or Pardot in an

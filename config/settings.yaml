@@ -122,11 +122,11 @@ utm_taxonomy:
   sources:
     google_ads: [google]
     linkedin: [linkedin]
-    meta: [facebook, instagram]
+    meta: [meta, facebook, instagram]
     dv360: [dv360]
     reddit: [reddit]
   mediums:
-    google_ads: [cpc]
+    google_ads: [cpc, paid_search]
     linkedin: [paid_social]
     meta: [paid_social]
     dv360: [display, video]
@@ -137,7 +137,7 @@ utm_taxonomy:
                  googleads: google, li: linkedin, lnkd.in: linkedin, linkedin.com: linkedin,
                  dbm: dv360, display_video_360: dv360, reddit.com: reddit}
     utm_medium: {paidsocial: paid_social, paid-social: paid_social, social_paid: paid_social, social-paid: paid_social,
-                 ppc: cpc, paid_search: cpc, paidsearch: cpc, programmatic: display, banner: display, olv: video}
+                 ppc: cpc, paidsearch: paid_search, paid-search: paid_search, programmatic: display, banner: display, olv: video}
   # Optional regex every utm_campaign must match, e.g. region_quarter_theme:
   #   ^(na|emea|apac)_(fy\d{2}q[1-4])_[a-z0-9-]+$
   campaign_pattern: ""
