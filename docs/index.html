@@ -867,13 +867,13 @@ const INC=[
  {src:'Claude',step:'Summary',what:'First draft used a figure not in the data ($15.2k).',auto:'Asked Claude to rewrite it; the rewrite checked out.',st:'fx'},
  {src:'LinkedIn Ads',step:'Pre-flight',what:'Refresh token expires in 21 days.',auto:'Report ran normally.',fix:'Re-authorize the LinkedIn app and update LINKEDIN_REFRESH_TOKEN in GitHub secrets.',st:'na'}
 ];
-const HLAB={fx:['Fixed itself','g'],na:['Needs attention','fl'],done:['Resolved','g']};
+const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){
   $('#incidents').innerHTML=INC.map((x,i)=>`<div class="inc ${x.st}"><div class="hstate"><span><b style="font-size:13px;font-family:var(--f-body)">${x.src}</b> <span class="note">· ${x.step}</span></span><span class="chip ${HLAB[x.st][1]}">${HLAB[x.st][0]}</span></div><div>${x.what}</div><div class="note">${x.auto}</div>${x.st==='na'?`<div class="fix"><span class="eyebrow">To fix</span><br>${x.fix}</div><div class="btns"><button class="btn sm dark" data-res="${i}">Mark resolved</button></div>`:''}</div>`).join('');
   const open=INC.filter(x=>x.st==='na').length, fixed=INC.filter(x=>x.st==='fx').length;
-  $('#hstate').textContent=open?'Needs attention':fixed?'Fixed itself':'Healthy';
+  $('#hstate').textContent=open?'Needs attention':fixed?'Recovered in run':'Healthy';
   $('#hchip').textContent=open?open+' open':'All clear';$('#hchip').className='chip '+(open?'fl':'g');
-  $('#health-chip').textContent='Last run: '+(open?'needs attention':'fixed itself');
+  $('#health-chip').textContent='Last run: '+(open?'needs attention':'recovered');
   const last=document.querySelector('.hruns i:last-child');last.className=open?'na':'fx';
 }
 $('#incidents').addEventListener('click',e=>{const b=e.target.closest('button[data-res]');if(!b)return;INC[+b.dataset.res].st='done';renderHealth();toast('Marked resolved; the GitHub issue closes after the next clean run (mockup)')});
