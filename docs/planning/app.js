@@ -510,7 +510,7 @@ function utmTable(R){
   let ad=JSON.parse(JSON.stringify(pa));ad=applyEdits(ad,editKey(R.tier,l));
   const files=[...l.bom].map(k=>{const m=idByKey[k];return m?m.id+' '+m.name:''}).filter(Boolean).join('; ')+' → '+l.units.flatMap(u=>variantsOf(u).map(v=>UNITS[u].name+' '+v)).join(', ')+` (${l.concepts} concepts × ${l.rounds} rounds)`;
   return {id:l.id,channel:l.channel,placement:l.placement,market:l.market,lang:l.lang,bom:l.bomIds.join(', '),files,copy:ad.text,_ad:ad,onimg:oi?oi.id+': '+oi.ad.text:'—',_oi:oi,pixel:(TAGS[l.c.id]||{}).tag||'',_test:tt,test:tt?tt.id+' · '+tt.cells.map(c=>tt.id+'-'+c[0]+' '+c.slice(2)).join(' / ')+` (one ad per cell: add _${tt.id}-A, _${tt.id}-B… to the ad name and utm_content; readout ${tt.readoutISO})`:'',flight:l.flight,due:l.due,adname:[code(S.name),TIERS[R.tier].toUpperCase().slice(0,3),code(l.m.id),code(l.c.id),l.p.id.toUpperCase(),l.stage.slice(0,3).toUpperCase(),l.lang,l.id].join('_'),
-   src,med,camp,cont,term,url:base+(base.includes('?')?'&':'?')+q,...trafficRow(R,l,TR,days,yymm,cu,ad)}});
+   src,med,camp,cont,term,url:((S.urlEdit||{})[l.id])||(base+(base.includes('?')?'&':'?')+q),autoUrl:base+(base.includes('?')?'&':'?')+q,...trafficRow(R,l,TR,days,yymm,cu,ad)}});
  return {name:'Agency trafficking sheet',cols,rows};
 }
 const audCode=a=>String(a||'all').split(/[,&+/;]| and /).map(x=>x.trim()).filter(Boolean).slice(0,4).map(x=>x.split(/[\s-]+/).map(w=>w[0]||'').join('').toLowerCase()).join('-')||'all';
@@ -1387,11 +1387,10 @@ function renderTagging(R){
  const inp=(k,lab,ph)=>`<label class="f">${lab}<input type="text" class="tr-in" data-k="${k}" value="${esc(T[k])}" placeholder="${esc(ph||'')}"></label>`;
  const sel=(k,lab,opts)=>`<label class="f">${lab}<select class="tr-in" data-k="${k}">${opts.map(([v,n])=>`<option value="${v}" ${T[k]===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
  return `<div class="panel" style="display:flex;flex-direction:column;gap:14px"><div class="toolbar" style="margin:0"><div><div class="eyebrow">Spec sheet &amp; tagging for agency</div><h2 style="font-size:18px">Agency trafficking sheet: every line</h2><div class="note">One row per media line, laid out the way the agency builds it: <strong>campaign → ad set → ads</strong>. It names each campaign and ad with a standard taxonomy, gives the objective, budget (total and daily), audience and exclusions, conversion event, lead form, CTA, files, copy and tracked URL. The grey columns at the end are for the agency to fill in (campaign ID, ad IDs, audience size) and for your QA.</div></div>
-   <label class="f" style="min-width:260px">Landing page URL<input type="text" id="in-landing" value="${esc(S.landing)}"></label></div>
+   <div class="note" style="max-width:260px">Landing page and locked UTMs come from the <strong>UTM builder</strong> in the left rail. Click any tracked URL below to open it, or edit it if one line needs a different link.</div></div>
   <div class="tr-set"><div class="eyebrow" style="grid-column:1/-1">Trafficking settings (fill once, used in every name)</div>
    ${inp('bu','Business unit code','e.g. grow')}${inp('region','Region code','e.g. amer, emea, global')}${inp('cc','Cost center','e.g. 4410')}${inp('crm','CRM campaign ID','e.g. 701Ux000…')}${inp('crmName','CRM campaign name','')}
    ${sel('content','Content access',[['ug','Ungated'],['g','Gated (form)']])}${inp('ctype','Content type code','rpt, wbn, demo, ebook')}
-   ${sel('med','utm_medium style',[['channel','By channel (paid_social, cpc, display…)'],['cpc','Always cpc']])}
    ${sel('build','Who builds audiences & conversions',[['Agency builds','Agency builds audiences, exclusions & conversion events'],['Client provides','Client provides lists & events; agency applies'],['Already exist','Already exist in the ad accounts']])}
    ${inp('assets','Asset folder link','Drive / Box link to final files')}${inp('doc','Brief / copy doc link','')}</div>
   <div class="tscroll"><table class="tr-tbl"><thead><tr class="tr-grp"><th colspan="2"></th><th colspan="4">Campaign</th><th colspan="3">Ad set</th><th colspan="5">Ads</th><th colspan="2">Tracking</th><th colspan="4" class="ag">Agency fills · client QA</th></tr>
@@ -1410,7 +1409,9 @@ function renderTagging(R){
    <td class="m sub2" style="min-width:260px;word-break:break-all">${r.adnames.split('\n').map(esc).join('<br>')}<div style="margin-top:4px">short: ${esc(r.adname)}</div></td>
    <td style="min-width:180px">${r._test?`<span class="chip cv">${r._test.id}</span> ${esc(r._test.type)}<div class="m sub2" style="word-break:break-all;margin-top:4px">${r._test.cells.map(c=>esc(r.adname+'_'+r._test.id+'-'+c[0])).join('<br>')}</div><div class="sub2">utm_content + _${r._test.id.toLowerCase()}-a, -b…</div>`:'<span class="sub2">—</span>'}</td>
    <td class="m" style="min-width:200px">source=${esc(r.src)}<br>medium=${esc(r.med)}<br>campaign=${esc(r.camp)}<br>content=${esc(r.cont)}<br>term=${esc(r.term)}</td>
-   <td class="m" style="min-width:260px;word-break:break-all">${esc(r.url)}</td>
+   <td class="m" style="min-width:280px;word-break:break-all"><a href="${esc(r.url)}" target="_blank" rel="noopener" title="Open in a new tab">${esc(r.url)} ↗</a>
+    <div style="display:flex;gap:6px;margin-top:6px"><input type="text" class="url-edit" data-id="${esc(r.id)}" value="${esc(r.url)}" aria-label="Edit tracked URL for line ${esc(r.id)}" style="flex:1;min-width:0;font-size:11px">${(S.urlEdit||{})[r.id]?`<button type="button" class="btn sm ghost url-reset" data-id="${esc(r.id)}" title="Back to the UTM builder's URL">Reset</button>`:''}</div>
+    ${(S.urlEdit||{})[r.id]?'<div class="sub2">Edited by hand</div>':''}</td>
    <td class="ag"></td><td class="ag"></td><td class="ag"></td><td class="ag"></td></tr>`).join('')}
   </tbody></table></div>
   <div class="tr-two"><div><h2 style="font-size:18px">Budget by market</h2><div class="note">Totals the sheet above so finance and the agency can check it against the PO. Cost center: ${esc(T.cc||'not set yet')}.</div>
@@ -1726,6 +1727,8 @@ function _renderOut(){
  const gt=$('#g-goaltype');if(gt)gt.onchange=()=>{S.growth=S.growth||{};S.growth.goalType=gt.value;if(gt.value==='pipe'&&gr().goal<10000)S.growth.goal=3000000;if(gt.value!=='pipe'&&gr().goal>=10000)S.growth.goal=gt.value==='sql'?300:40;changed()};
  v.querySelectorAll('.pipe-in').forEach(el=>el.onchange=()=>{S.pipe=S.pipe||{};S.pipe[el.dataset.k]=Math.min(100,Math.max(0,+el.value||0))/100;changed()});
  const ld=$('#in-landing');if(ld)ld.onchange=()=>{S.landing=ld.value;const N=NM();if(N.base){const i=N.base.indexOf('?');N.base=ld.value.trim()+(i>=0?N.base.slice(i):'');const bi=$('#nm-base');if(bi)bi.value=N.base}save();renderOut()};
+ v.querySelectorAll('.url-edit').forEach(el=>el.onchange=()=>{S.urlEdit=S.urlEdit||{};const v2=el.value.trim();if(!v2)delete S.urlEdit[el.dataset.id];else S.urlEdit[el.dataset.id]=v2;changed()});
+ v.querySelectorAll('.url-reset').forEach(b=>b.onclick=()=>{if(S.urlEdit)delete S.urlEdit[b.dataset.id];changed()});
  v.querySelectorAll('.tr-in').forEach(el=>el.onchange=()=>{S.traffic=S.traffic||{};S.traffic[el.dataset.k]=el.value.trim();save();setTimeout(renderOut,0)});
  v.querySelectorAll('.cp-edit').forEach(el=>{const lim=+el.dataset.lim||0;const mark=()=>{const n=el.value.length,c=el.parentElement.querySelector('.cp-count');c.textContent=lim?n+'/'+lim:n+' chars';const o=lim&&n>lim;c.classList.toggle('over',!!o);el.classList.toggle('over',!!o)};mark();
   el.oninput=()=>{S.copyEdits=S.copyEdits||{};(S.copyEdits[el.dataset.lk]=S.copyEdits[el.dataset.lk]||{})[el.dataset.key]=el.value;mark();save()}});
