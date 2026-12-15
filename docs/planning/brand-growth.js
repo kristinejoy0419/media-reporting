@@ -140,17 +140,22 @@ function govPacing(R){const months=R.months,by={ss:months.map(()=>0),ent:months.
  R.lines.forEach(l=>{const m=S.markets.find(x=>x.id===l.m?.id)||l.m,ss=ssOf(m),c=(ch[l.c.id]=ch[l.c.id]||{ss:0,ent:0,t:0});c.ss+=l.budget*ss;c.ent+=l.budget*(1-ss);c.t+=l.budget;
   const r=(reg[m?.name||'—']=reg[m?.name||'—']||{ss:0,ent:0,pct:ss});r.ss+=l.budget*ss;r.ent+=l.budget*(1-ss)});
  R.flightRows.forEach(fr=>{const c=ch[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>['ss','ent'].forEach(k=>by[k][i]+=v*c[k]/c.t))});
- // the test & learn reserve is its own line, phased like the media so tests run alongside it
- const mt=months.map((_,i)=>by.ss[i]+by.ent[i]),ms=mt.reduce((a,b)=>a+b,0)||1,res=R.split.reserve||0;mt.forEach((v,i)=>by.res[i]=res*v/ms);
- return {months,by,reg,res}}
-function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res}=govPacing(R),SIDES=GSIDES,SIDENAME=GSIDENAME,A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
+ // the test & learn reserve is its own line: money leaves it only when a test is approved at readout
+ const res=R.split.reserve||0,rel=relOf(R),idx=Object.fromEntries(months.map((m,i)=>[m,i]));let released=0;
+ rel.forEach(x=>{if(x.status==='Proposed')return;const i=idx[x.mo];if(i==null)return;const a=Math.max(0,+x.amt||0);by.res[i]+=a;released+=a});
+ return {months,by,reg,res,rel,released,held:Math.max(0,res-released)}}
+const REL_ST=['Proposed','Approved','Graduated','Stopped'];
+function relOf(R){S.bg=S.bg||{};const T=TIERS[R.tier],L=(S.bg.rel=S.bg.rel||{});if(!L[T]){
+  L[T]=[]}
+ return L[T]}
+function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res,rel,released,held}=govPacing(R),SIDES=GSIDES,SIDENAME=GSIDENAME,A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
  const act=(mo,k)=>{const v=A[mo]?.[k];return v==null||v===''?null:+v};
  const rows=[],tot={plan:0,act:0,land:0};
  months.forEach((mo,i)=>{const plan=sum(SIDES.map(k=>by[k][i]));const cells=SIDES.map(k=>{const a=act(mo,k);return `<td class="n"><span class="sub2">${money(by[k][i])}</span><input class="rate bg-act" type="number" min="0" step="1000" data-mo="${mo}" data-k="${k}" value="${a==null?'':a}" placeholder="actual" aria-label="${SIDENAME[k]} actual ${monthLabel(mo)}"></td>`});
   const as=SIDES.map(k=>act(mo,k)),has=as.some(x=>x!=null),aSum=sum(as.map((x,j)=>x==null?by[SIDES[j]][i]:x)),v=has&&plan?(aSum-plan)/plan:null;
   tot.plan+=plan;tot.land+=has?aSum:plan;if(has)tot.act+=aSum;
   rows.push(`<tr><td>${monthLabel(mo)}</td>${cells.join('')}<td class="n">${money(plan)}</td><td class="n">${v==null?'<span class="sub2">—</span>':`<span class="chip ${Math.abs(v)*100>B.tol?'over':'aw'}">${v>=0?'+':'−'}${Math.abs(Math.round(v*100))}%</span>`}</td></tr>`)});
- const media=R.split.media+(R.split.reserve||0),landVar=media?(tot.land-media)/media:0;
+ tot.land+=held;const media=R.split.media+(R.split.reserve||0),landVar=media?(tot.land-media)/media:0;
  const gi=(k,l,u,step)=>`<label class="bg-f">${l}<span><input class="rate bg-in" type="number" min="0" step="${step}" data-k="${k}" data-scale="1" value="${B[k]}">${u}</span></label>`;
  const RIGHTS=[['Move money between placements in a channel','Channel owner','Weekly','Inside the channel budget'],['Move money between channels on the same side','Head of Growth Marketing','Monthly','Up to 15% of the side'],['Release the test & learn reserve','Head of Growth Marketing with the test owner','Per test readout','A winning test cell scales into its channel'],['Change the self-serve vs enterprise split','Head of Paid Media with Sales and Finance','Quarterly','After an MMM refresh or brand lift readout'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside tolerance']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
@@ -160,8 +165,13 @@ function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res}=govPaci
   <div class="tile"><span class="v">${money(tot.act)}</span><span class="k">Spent so far (months with actuals)</span></div>
   <div class="tile ${Math.abs(landVar)*100>B.tol?'warn':''}"><span class="v">${money(tot.land)}</span><span class="k">Forecast to land · ${Math.round(landVar*100)===0?'on plan':(landVar>0?'+':'−')+Math.abs(Math.round(landVar*100))+'% vs plan'}</span></div>
  </div>
- ${tbl([['Region'],['Self-serve %',1],['Self-serve',1],['Enterprise',1]],Object.entries(reg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${Math.round(r.pct*100)}%</td><td class="n">${money(r.ss)}</td><td class="n">${money(r.ent)}</td></tr>`).concat([`<tr><td>Test reserve (all regions)</td><td class="n">—</td><td class="n" colspan="2">${money(res)}</td></tr>`,`<tr class="tot"><td><strong>Total = 100%</strong></td><td></td><td class="n" colspan="2"><strong>${money(R.split.media+res)}</strong></td></tr>`]))}
- ${tbl([['Month'],['Self-serve',1],['Enterprise',1],['Test reserve',1],['Plan',1],['Variance',1]],rows,`<tr><td><strong>Total</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k]))}</td>`).join('')}<td class="n">${money(tot.plan)}</td><td></td></tr>`)}
+ ${tbl([['Region'],['Region budget',1],['Self-serve',1],['Enterprise',1]],Object.entries(reg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${money(r.ss+r.ent)}</td><td class="n">${money(r.ss)}</td><td class="n">${money(r.ent)}</td></tr>`).concat([`<tr><td>Test reserve (all regions)</td><td class="n">${money(res)}</td><td class="n">—</td><td class="n">—</td></tr>`,`<tr class="tot"><td><strong>Total = 100%</strong></td><td class="n"><strong>${money(R.split.media+res)}</strong></td><td class="n"><strong>${money(Object.values(reg).reduce((a,r)=>a+r.ss,0))}</strong></td><td class="n"><strong>${money(Object.values(reg).reduce((a,r)=>a+r.ent,0))}</strong></td></tr>`]))}
+ ${tbl([['Month'],['Self-serve',1],['Enterprise',1],['Test reserve released',1],['Plan',1],['Variance',1]],rows,`<tr><td>Reserve not yet released</td><td></td><td></td><td class="n">${money(held)}</td><td class="n">${money(held)}</td><td></td></tr><tr><td><strong>Total = 100%</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k])+(k==='res'?held:0))}</td>`).join('')}<td class="n">${money(tot.plan+held)}</td><td></td></tr>`)}
+ <div><h3 style="font-size:15px;margin-bottom:6px">Test reserve releases</h3>
+  <p class="note">Money leaves the ${money(res)} reserve only when a test is approved at its readout. Proposed tests don't count yet; a Graduated winner moves into its channel's regular budget. Tag each test's campaigns with its code (for example <code>_test-t01</code>) so Reporting and the UTM repository can split test spend out.</p>
+  ${tbl([['Code'],['Test'],['Amount',1],['Released in'],['Status'],['']],rel.map((x,i)=>`<tr><td><code>_test-${esc(x.code)}</code></td><td><input class="rel-in" data-i="${i}" data-k="name" value="${esc(x.name)}" style="width:100%"></td><td class="n"><input class="rate rel-in" type="number" min="0" step="1000" data-i="${i}" data-k="amt" value="${x.amt}"></td><td><select class="rel-in" data-i="${i}" data-k="mo">${months.map(m=>`<option value="${m}" ${m===x.mo?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></td><td><select class="rel-in" data-i="${i}" data-k="status">${REL_ST.map(o=>`<option ${o===x.status?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="x rel-x" data-i="${i}" aria-label="Remove test">×</button></td></tr>`),`<tr><td></td><td><strong>Released ${money(released)} · held ${money(held)}</strong></td><td class="n"><strong>${money(res)}</strong></td><td></td><td></td><td></td></tr>`)}
+  <div class="btns"><button class="btn sm" type="button" id="rel-add">Add test</button></div>
+  ${released>res?`<p class="note" style="color:var(--over,#b5525c)">Releases are ${money(released-res)} over the reserve. Trim a test or raise the reserve.</p>`:''}</div>
  <div class="btns"><button class="btn sm ghost" type="button" id="bg-act-clear">Clear actuals for this version</button></div>
  <div><h3 style="font-size:15px;margin-bottom:6px">Guardrails</h3><div class="bg-fields">${gi('tol','Pacing tolerance ±','%',1)}${gi('scaleAt','Scale when next $ returns ≥','×',0.1)}${gi('trimAt','Trim when next $ returns <','×',0.1)}${gi('ltvTarget','3-year contribution per $ target','×',0.5)}</div>
  <p class="note">Common practice: review pacing weekly, act when self-serve or enterprise is more than ±10% off plan two weeks running, and keep 10–15% of the budget for tests.</p></div>
@@ -259,7 +269,11 @@ const BG_WIRE={
   v.querySelectorAll('.bg-lift').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};S.bg.lift={...(S.bg.lift||{})};if(el.value==='')delete S.bg.lift[el.dataset.id];else S.bg.lift[el.dataset.id]=Math.min(100,Math.max(0,+el.value));changed()})},
  gov(){bgWireCommon();const v=$('#view'),T=TIERS[UI.tier];
   v.querySelectorAll('.bg-act').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};const A=((S.bg.act=S.bg.act||{})[T]=S.bg.act[T]||{}),m=(A[el.dataset.mo]=A[el.dataset.mo]||{});if(el.value==='')delete m[el.dataset.k];else m[el.dataset.k]=Math.max(0,+el.value);changed()});
-  const c=$('#bg-act-clear');if(c)c.onclick=()=>{if(S.bg?.act)delete S.bg.act[T];changed()}},
+  const c=$('#bg-act-clear');if(c)c.onclick=()=>{if(S.bg?.act)delete S.bg.act[T];changed()};
+  const L=()=>((S.bg=S.bg||{}).rel=S.bg.rel||{})[T]||[];
+  v.querySelectorAll('.rel-in').forEach(el=>el.onchange=()=>{const x=L()[+el.dataset.i];if(!x)return;x[el.dataset.k]=el.dataset.k==='amt'?Math.max(0,+el.value||0):el.value;changed()});
+  v.querySelectorAll('.rel-x').forEach(el=>el.onclick=()=>{L().splice(+el.dataset.i,1);changed()});
+  const ad=$('#rel-add');if(ad)ad.onclick=()=>{const l=L(),n=l.reduce((m,x)=>Math.max(m,+String(x.code).replace(/\D/g,'')||0),0)+1;l.push({code:'t'+String(n).padStart(2,'0'),name:'New test',amt:0,mo:compute(UI.tier).months[0],status:'Proposed'});changed()}},
  journey:bgWireCommon,meas:bgWireCommon,rhythm:bgWireCommon,checks:bgWireCommon};
 
 /* ---------- Section 2 card ---------- */

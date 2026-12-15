@@ -409,11 +409,10 @@ function compute(tier){
      due:isoD(new Date(parseD(S.start)-lead*864e5)),under:p.buy==='Flat'&&qty<1});
    });});
  }
- // Brand vs Growth split: every line is rescaled so each side lands on its share of the budget; the test & learn reserve stays unplaced.
- // A side with no lines passes its share to the others, so the lines always add up to the media budget.
- {const tg=splitTargets(total),have={};lines.forEach(l=>{l.side=sideOf(l.p);have[l.side]=(have[l.side]||0)+l.budget});
-  const live=SIDES.filter(k=>have[k]>0),ts=sum(live.map(k=>tg[k]));
-  live.forEach(k=>{const f=ts?tg[k]*tg.media/ts/have[k]:0;lines.forEach(l=>{if(l.side===k){l.budget*=f;requantify(l)}})});
+ // Lines keep the channel and market weights from the left rail and are scaled to the media budget
+ // (version budget minus the test & learn reserve, both set in section 2). No hidden brand/growth targets.
+ {const tg=splitTargets(total),have=sum(lines.map(l=>l.budget));lines.forEach(l=>{l.side=sideOf(l.p)});
+  const f=have?tg.media/have:0;lines.forEach(l=>{l.budget*=f;requantify(l)});
   for(let i=lines.length-1;i>=0;i--)if(!(lines[i].budget>0))lines.splice(i,1)}
  lines.forEach((l,i)=>l.id='L'+String(i+1).padStart(3,'0'));
  // diminishing returns: each line's results scale with its channel's total spend
@@ -1070,6 +1069,7 @@ function renderCopyInputs(){
  banks.forEach((x,i)=>{$('#cp-h-'+i).oninput=e=>{C.ini[i].h=e.target.value;changed()};$('#cp-b-'+i).oninput=e=>{C.ini[i].b=e.target.value;changed()}});
 }
 function renderInputs(){
+ {const el=$('#in-tl');if(el){if(document.activeElement!==el)el.value=Math.round((+splitOf().tl||0)*100);el.onchange=()=>{S.split={...splitOf(),tl:Math.min(50,Math.max(0,+el.value||0))/100};renderInputs();changed()}}}
  {S.excl=S.excl||{};const sw=(k,arr,st)=>{if(S.excl[k]&&S[arr].length){S[st]=S[arr];S[arr]=[]}};sw('ini','initiatives','iniStash');sw('mom','moments','momStash');
   [['ini','initiatives','iniStash','Initiatives & pillars are excluded. Placements run without initiative names, and utm_campaign falls back to the plan name.'],['mom','moments','momStash','Launch moments are excluded. Spend follows the channel flighting with no launch bursts.']].forEach(([k,arr,st,msg])=>{const c=$('#ex-'+k);if(!c)return;c.checked=!!S.excl[k];
    c.onchange=()=>{S.excl[k]=c.checked;if(c.checked){S[st]=S[arr];S[arr]=[]}else{if(!S[arr].length&&S[st])S[arr]=S[st];S[st]=null}renderInputs();changed()};
