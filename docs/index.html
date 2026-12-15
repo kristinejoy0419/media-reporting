@@ -336,12 +336,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <select id="crm"><option value="Salesforce" selected>Salesforce</option><option value="HubSpot">HubSpot</option><option value="csv">CSV upload</option></select>
         </label>
         <div class="row2" id="sf-fields">
-          <label class="f" for="sf-src">UTM source field<input type="text" id="sf-src" value="UTM_Source__c"></label>
-          <label class="f" for="sf-camp">UTM campaign field<input type="text" id="sf-camp" value="UTM_Campaign__c"></label>
-          <label class="f" for="sf-amt">Pipeline amount<input type="text" id="sf-amt" value="Amount"></label>
-          <label class="f" for="sf-date">Created date<input type="text" id="sf-date" value="CreatedDate"></label>
+          <label class="f" for="sf-src">Salesforce field for utm_source<input type="text" id="sf-src" value="UTM_Source__c"></label>
+          <label class="f" for="sf-camp">Salesforce field for utm_campaign<input type="text" id="sf-camp" value="UTM_Campaign__c"></label>
+          <label class="f" for="sf-amt">Salesforce field for pipeline amount<input type="text" id="sf-amt" value="Amount"></label>
+          <label class="f" for="sf-date">Salesforce field for created date<input type="text" id="sf-date" value="CreatedDate"></label>
         </div>
-        <span class="note" id="sf-note">Reads Salesforce Opportunities. Point these at the fields your team uses.</span>
+        <span class="note" id="sf-note">These are Salesforce field names, not values: tell it which Opportunity fields hold each one. It pulls every paid campaign; filter which UTMs to pull below.</span>
         <label class="drop" id="drop" for="file" hidden>
           <input type="file" id="file" accept=".csv,text/csv">
           <b>Drop a CRM export here</b><span class="note" id="file-note">CSV with date, utm_source, utm_campaign, amount</span>
