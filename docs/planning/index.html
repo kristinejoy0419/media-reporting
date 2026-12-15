@@ -208,10 +208,12 @@
         <div class="seg" role="group" aria-label="Version" id="ver-seg"></div>
         <div class="btns">
           <button class="btn" id="x-refresh" title="Re-run every calculation and redraw the dashboard">↻ Refresh</button>
-          <button class="btn" id="x-xlsx">Download .xlsx</button>
-          <button class="btn" id="x-all">All versions .xlsx</button>
-          <button class="btn" id="x-csv">CSV of this tab</button>
-          <button class="btn ghost" id="x-copy">Copy table</button>
+          <button class="btn" id="x-gs" title="Copies this tab and opens a new Google Sheet to paste it into">Open in Google Sheets</button>
+          <button class="btn" id="x-gs-all" title="Every version and tab as one workbook, ready for File › Import in Google Sheets">All versions → Google Sheets</button>
+          <button class="btn" id="x-xlsx" hidden>Download .xlsx</button>
+          <button class="btn" id="x-all" hidden>All versions .xlsx</button>
+          <button class="btn" id="x-csv" hidden>CSV of this tab</button>
+          <button class="btn ghost" id="x-copy" hidden>Copy table</button>
         </div>
       </div>
       <div class="te-bar"><span class="sub2">Tip: double-click any text to edit it. Press Enter to save, Esc to cancel.</span><button class="btn sm ghost" id="te-reset" hidden>Undo my text edits on this tab</button></div>

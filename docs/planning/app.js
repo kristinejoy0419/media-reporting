@@ -163,7 +163,7 @@ Markets: US first, with the UK, Canada and Mexico growing.
 Launch calendar: Q1-Mar Spend Platform 2027 brand campaign; Q2-Apr AP automation + bill pay launch; Q2-May spring finance leaders conference; Q2-Jun self-serve onboarding v2; Q3-Jul 2027 State of Business Spend report; Q3-Sep startup and VC conference; Q4-Oct travel and expense launch; Q4-Nov CFO summit; Q4-Dec year-end close campaign. Ongoing: customer video stories, CFO newsletter, ERP partner co-marketing, close and budgeting webinars.`;
 function exampleState(){return{
  name:EX_NAME,product:'Spend Platform (corporate cards, expense management, bill pay and business accounts)',brief:EXAMPLE_BRIEF,
- budgets:{lean:1500000,standard:2500000,full:4000000},start:'2027-03-01',end:'2027-12-31',
+ budgets:{lean:1500000,standard:2500000,full:4000000},start:'2026-12-01',end:'2027-12-31',
  markets:[
   {id:'NA',name:'North America',lang:'EN',on:true,weight:75},
   {id:'EMEA',name:'EMEA',lang:'EN',on:true,weight:15},
@@ -217,7 +217,7 @@ let S;try{S=JSON.parse(localStorage.getItem(LSKEY)||'null')}catch(e){S=null}
 if(!S||!S.markets||isOldEx(S))S=exampleState();
 if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===900000&&+S.budgets.full===1600000)S.budgets={lean:1500000,standard:2500000,full:4000000};
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
-if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
+if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
 // Projects: every plan lives in a library in this browser; the open one autosaves. Backups are one JSON file with every project.
@@ -848,7 +848,7 @@ function renderMix(R0){const Z=mixModel(R0),{M,X,A,T}=Z,G=gr(),P=pipe(),b0=plBud
  <div><h2 style="font-size:18px">Same ${money(T)}, two mixes</h2><div class="note">Brand earns its place only if the mix beats putting those dollars into the demand placements. The 100% demand column reruns the plan with every Brand placement at $0 and the Demand placements scaled up, so diminishing returns come from the channel saturation curves.</div></div>
  ${cmp}
  <div><h2 style="font-size:18px">Buy Details by role</h2><div class="note">Role, saved budget and what each placement returns at the scenario spend. Rates, audience, targeting, markets and KPIs stay in Buy Details. Brand placement leads are their own direct-response leads; brand's wider effect shows up in the demand rows and the brand-driven row.</div>
-  <div class="btns" style="margin:8px 0 10px"><button class="btn sm" id="mx-open-bd">Open full Buy Details</button><button class="btn sm" data-mx-x="x-xlsx">Download .xlsx</button><button class="btn sm" data-mx-x="x-csv">CSV</button><button class="btn sm" data-mx-x="x-copy">Copy for Sheets</button></div>${bd}</div>
+  <div class="btns" style="margin:8px 0 10px"><button class="btn sm" id="mx-open-bd">Open full Buy Details</button><button class="btn sm" data-mx-x="x-gs">Open in Google Sheets</button></div>${bd}</div>
  <div class="mx-two"><div><h2 style="font-size:18px">Upper funnel delivery</h2><div class="note">Brand placements at the scenario spend. Reach uses the planned frequency in card 1 until platform reach reporting is in.</div>${dlv}</div>
   <div><h2 style="font-size:18px">Exposed vs unexposed</h2><div class="note">Unexposed is the plan's projected rates. Exposed applies the uplifts in card 4.</div>${exp}</div></div>
  <div><h2 style="font-size:18px">Lift study plan</h2><div class="note">Each study replaces one assumption in the chain. When a readout lands, type it into its card.</div>
@@ -1782,6 +1782,13 @@ $('#x-xlsx').onclick=()=>{if(!window.XLSX)return setStatus('#x-status','The spre
 $('#x-all').onclick=()=>{if(!window.XLSX)return setStatus('#x-status','The spreadsheet library did not load. Reload the page and try again.',true);
  saveFile(`${slug()}-all-versions-paid-media-bom.xlsx`,XLSX.write(workbookFor([0,1,2]),{type:'array',bookType:'xlsx'}))};
 $('#x-csv').onclick=()=>saveFile(`${slug()}-${TIERS[UI.tier]}-${UI.tab}.csv`,toDelim(currentTable(),','));
+const openSheet=()=>{const w=window.open('https://sheets.new','_blank','noopener');return !!w};
+$('#x-gs').onclick=()=>{if(UI.tier===3)return setStatus('#x-status','Pick one version (Lean, Standard or Full) to open it in Google Sheets, or use All versions.',true);
+ const txt=toDelim(currentTable(),'\t'),done=()=>{openSheet();setStatus('#x-status','Copied this tab. A new Google Sheet is opening: click cell A1 and paste (Ctrl+V or ⌘V).')};
+ (navigator.clipboard?.writeText(txt)||Promise.reject()).then(done,()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){setStatus('#x-status','Copy was blocked here. Select the table and copy it by hand.',true)}ta.remove()})};
+$('#x-gs-all').onclick=async()=>{if(!window.XLSX)return setStatus('#x-status','The spreadsheet library did not load. Reload the page and try again.',true);
+ const f=`${slug()}-all-versions-paid-media-bom.xlsx`;await saveFile(f,XLSX.write(workbookFor([0,1,2]),{type:'array',bookType:'xlsx'}));openSheet();
+ setStatus('#x-status',`Saved ${f}. In the new Google Sheet, choose File › Import › Upload and pick it: every version and tab comes in as its own sheet.`)};
 $('#x-refresh').onclick=()=>{save();renderInputs();renderOut();setStatus('#x-status','Refreshed. Every number was recalculated from your inputs at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.')};
 $('#te-reset').onclick=()=>{if(S.textEdits)delete S.textEdits[UI.tier===3?'_compare':UI.tab];save();renderOut();setStatus('#x-status','Text edits on this tab were undone.')};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.activeElement?.isContentEditable)renderOut()});
