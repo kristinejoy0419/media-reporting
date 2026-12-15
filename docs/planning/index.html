@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <link rel="stylesheet" href="styles.css">
 <script>try{if(window.self!==window.top)document.documentElement.classList.add("embed")}catch(e){document.documentElement.classList.add("embed")}</script>
-<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}.nm-up{display:flex;gap:8px;align-items:center;margin:6px 0}.nm-prev{margin-top:8px;border-top:1px solid var(--line,#e6dccf);padding-top:8px}.nm-prev h5{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a7f72)}.nm-prev .u{font-size:11.5px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}.nm-prev .u b{display:block;font-size:11px}.nm-prev .u .add{color:var(--rose,#b5525c)}.nm-prev .acts{display:flex;gap:6px;align-items:center}</style>
+<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}.nm-up{display:flex;gap:8px;align-items:center;margin:6px 0}.nm-prev{margin-top:8px;border-top:1px solid var(--line,#e6dccf);padding-top:8px}.nm-prev h5{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a7f72)}.nm-prev .u{font-size:11.5px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}.nm-prev .u b{display:block;font-size:11px}.nm-prev .u .add{color:var(--rose,#b5525c)}.nm-prev .acts{display:flex;gap:6px;align-items:center}.li.sse{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;font-size:12.5px}.li.sse .n{text-align:right;font-variant-numeric:tabular-nums}.li.sse input{width:100%}</style>
 <style>.embed header.top{display:none}.embed .wrap{padding-top:0}.embed body{background:transparent}</style>
 </head>
 <body>
@@ -110,6 +110,15 @@
           <div class="bud-tot" id="mkt-tot"></div>
           <div class="btns"><button class="btn sm" id="add-mkt">Add market</button></div>
           <div class="note">Budget follows the version selected on the right. Type a % or a $ amount and the other fills in; the remaining markets rebalance to keep the total.</div>
+        </div>
+      </details>
+
+      <details open id="d-sse">
+        <summary>Self-serve vs enterprise <span class="hint">by region</span></summary>
+        <div class="sec">
+          <div class="list" id="sse-list"></div>
+          <div class="bud-tot" id="sse-tot"></div>
+          <div class="note">Fills in from the regions above. Set how much of each region's budget goes to self-serve; the rest is enterprise. Budget Governance paces against this split.</div>
         </div>
       </details>
 

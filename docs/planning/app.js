@@ -1157,6 +1157,15 @@ function renderInputs(){
   [0,1,2].forEach(t=>{$(`#ch-b-${c.id}-${t}`).onchange=e=>{setChannelBudget(c.id,e.target.value===''?null:+e.target.value,t);changed()}})});
  syncBudgetFields();
 }
+// Self-serve vs enterprise share of each region's budget (default 40% self-serve)
+const ssOf=m=>m&&m.ss!=null&&m.ss!==''?Math.min(100,Math.max(0,+m.ss))/100:0.4;
+function renderSse(){const box=$('#sse-list');if(!box)return;const t=bTier(),total=+S.budgets[TIERS[t]]||0,on=S.markets.filter(m=>m.on&&+m.weight>0),ws=sum(on.map(m=>+m.weight))||1;
+ if(!on.length){box.innerHTML='<div class="note">Add regions under Markets first.</div>';$('#sse-tot').innerHTML='';return}
+ let tS=0,tE=0;
+ box.innerHTML=`<div class="li sse note"><span>Region</span><span class="n">Self-serve %</span><span class="n">Self-serve $</span><span class="n">Enterprise $</span></div>`+on.map(m=>{const b=total*(+m.weight)/ws,ss=ssOf(m);tS+=b*ss;tE+=b*(1-ss);const i=S.markets.indexOf(m);
+  return `<div class="li sse"><span title="${esc(m.name)}: ${money(b)}">${esc(m.name)}</span><input type="number" min="0" max="100" step="5" id="ss-${i}" value="${Math.round(ss*100)}" aria-label="${esc(m.name)} self-serve %"><span class="n">${money(b*ss)}</span><span class="n">${money(b*(1-ss))}</span></div>`}).join('');
+ $('#sse-tot').innerHTML=`<span>Self-serve ${money(tS)} (${total?Math.round(tS/total*100):0}%)</span><span>Enterprise ${money(tE)} (${total?100-Math.round(tS/total*100):0}%)</span>`;
+ on.forEach(m=>{const el=$('#ss-'+S.markets.indexOf(m));if(el)el.onchange=()=>{m.ss=Math.min(100,Math.max(0,+el.value||0));renderSse();changed()}})}
 /* budget fields: show $ for the version picked on the right; typing $ rewrites the weights */
 const bTier=()=>UI.tier===3?1:UI.tier;
 function syncBudgetFields(R){
@@ -1165,7 +1174,7 @@ function syncBudgetFields(R){
  const on=S.markets.filter(m=>m.on&&+m.weight>0),ws=sum(on.map(m=>+m.weight));
  S.markets.forEach((m,i)=>{const el=$('#mk-b-'+i);if(!el||el===document.activeElement)return;el.value=m.on&&ws?Math.round(total*(+m.weight||0)/ws):'';
   const w=$('#mk-w-'+i);if(w&&w!==document.activeElement)w.value=+(+m.weight).toFixed(1)});
- const mt=$('#mkt-tot');if(mt){mt.innerHTML=`<span>${on.length} markets on${Math.abs(ws-100)>0.5?' · weights don\'t add to 100%, so they\'re treated as shares':''}</span><span>Should match ${money(total)}</span>`}
+ renderSse();const mt=$('#mkt-tot');if(mt){mt.innerHTML=`<span>${on.length} markets on${Math.abs(ws-100)>0.5?' · weights don\'t add to 100%, so they\'re treated as shares':''}</span><span>Should match ${money(total)}</span>`}
  const mb=sum(S.markets.map(m=>m.on&&ws?Math.round(total*(+m.weight||0)/ws):0)),mw=$('#mk-tot-w'),mbe=$('#mk-tot-b');
  if(mw){mw.textContent=(+ws.toFixed(1))+'%';mw.className='n'+(Math.abs(ws-100)>0.5?' bad':'');mw.title=Math.abs(ws-100)>0.5?'Weights don\'t add to 100%, so they are treated as shares':''}
  if(mbe){mbe.textContent=money(mb);mbe.className='n'+(Math.abs(mb-total)>on.length?' bad':'');mbe.title='Should equal the '+TIERNAME[t]+' budget: '+money(total)}
