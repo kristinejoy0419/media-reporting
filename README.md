@@ -270,7 +270,7 @@ python -m reporter utm-audit --daily   # new ads only, posted to Slack
    - `utm_campaign`: `funding_bu_sku_region_country_language_funnel_channel-platform_type_targeting_yyyy-mm_specifics_costcenter_initiative`
      (14 positions, `x` for a blank), used as the campaign name in the ad platform
    - `utm_content`: `contenttype_creativetype_nm:imagename-sz:size_segment_copy_device_region_funnel`
-   - the tracking URL, with `sfcid` (Salesforce Campaign ID) and `sflsa` when
+   - the tracking URL, with `sfcid` (Salesforce Campaign ID) and `sflsa` (Salesforce Campaign Name) when
      filled and the `#` fragment last, plus a length check (100 characters).
    Its `UTM tracker` tab uses the column names the audit reads; with no
    `campaign` column, the built `utm_campaign` is the campaign name.

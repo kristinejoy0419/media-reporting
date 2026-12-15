@@ -391,10 +391,11 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
 # --- the approved tracker -----------------------------------------------------
 
 TRACKER_COLUMNS = ["platform", "campaign", "utm_source", "utm_medium", "utm_campaign", "utm_content", "landing_page",
-                   "sfdc_campaign_id", "sflsa"]
+                   "sfdc_campaign_id", "salesforce_campaign_name"]
 _ALIASES = {"campaign_name": "campaign", "url": "landing_page", "destination_url": "landing_page", "landing_page_url": "landing_page",
             "source": "utm_source", "medium": "utm_medium", "content": "utm_content", "site_url": "landing_page",
-            "sfcid": "sfdc_campaign_id", "salesforce_campaign_id": "sfdc_campaign_id", "sfdc_id": "sfdc_campaign_id"}
+            "sfcid": "sfdc_campaign_id", "salesforce_campaign_id": "sfdc_campaign_id", "sfdc_id": "sfdc_campaign_id",
+            "sflsa": "salesforce_campaign_name", "sfdc_campaign_name": "salesforce_campaign_name"}
 _PLATFORM_NAMES = {"google": "google_ads", "google ads": "google_ads", "adwords": "google_ads", "linkedin": "linkedin",
                    "facebook": "meta", "instagram": "meta", "meta": "meta", "dv360": "dv360",
                    "display & video 360": "dv360", "display and video 360": "dv360", "reddit": "reddit"}
