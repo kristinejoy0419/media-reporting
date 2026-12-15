@@ -191,7 +191,7 @@ td.m{font-size:11.5px;color:var(--muted)}
 .fh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .flag .act{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:2px;margin-top:4px}
 .flag .frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.flag .frow select{width:auto;flex:1;min-width:120px;padding:5px 8px;font-size:12px}
+.flag .frow select,.flag .frow input{width:auto;flex:1;min-width:120px;padding:5px 8px;font-size:12px}.act-t{outline:none;border-radius:4px;padding:1px 2px;margin:-1px -2px;cursor:text}.act-t:hover{background:rgba(255,255,255,.6)}.act-t:focus{background:#fff;box-shadow:0 0 0 2px var(--accent)}.edit-hint{text-transform:none;letter-spacing:0;font-weight:500;opacity:.7}.flag .reply{font-size:12px;background:#eef6f1;border-radius:8px;padding:6px 10px}
 .flag .sent{padding:5px 10px;font-size:11px}
 .flag .btn:disabled{opacity:.55;cursor:not-allowed}
 .flag a.btn{text-decoration:none;display:inline-block}
@@ -519,6 +519,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     </main>
   </section>
 
+  <datalist id="slack-people"><option value="Me"><option value="@paid-search"><option value="@paid-social"><option value="@marketing-ops"><option value="@web-team"><option value="#paid-media"></datalist>
   <div class="layout" id="view-report">
     <aside class="rail">
       <details open id="health">
@@ -667,10 +668,10 @@ const C=[
  {p:'Meta',c:'Webinar Promo - Q4',spend:487.62,imp:23288,clk:344,conv:23,opps:4,pipe:71443,bud:560,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'Marketing ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
- {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'Paid search',url:'https://ads.google.com/',where:'Google Ads'},
- {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$3,028 spent vs a $1,750 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $250 a day.',own:'Paid social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'Marketing ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
+ {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
+ {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$3,028 spent vs a $1,750 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $250 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
 const PCHIP={'Google Ads':'g','LinkedIn':'l','Meta':'m'};
 const PCOL={'Google Ads':'var(--green)','LinkedIn':'var(--accent)','Meta':'var(--rose)'};
@@ -683,31 +684,35 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const UTM={ 'Google Ads':{src:'google',med:'cpc'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta':{src:'facebook',med:'paid_social'} };
 let ROWS=C.slice(), FILTERED=false;
 function sum(rows,k){return rows.reduce((a,r)=>a+r[k],0)}
-const OWNERS=['Unassigned','Me','Paid search','Paid social','Marketing ops'];
+const OWNERS=['Unassigned','Me','@paid-search','@paid-social','@marketing-ops','@web-team','#paid-media'];
+const REPLIES={'@paid-search':'On it. Adding negatives and pulling the search terms report this morning.','@paid-social':'Seen. That cap was raised by mistake, resetting it now.','@marketing-ops':'Looking now. Will submit a test lead and report back.','@web-team':'Checking the form deploy from last week.','#paid-media':'Thanks, one of us will pick this up today.'};
 FLAGS.forEach(f=>{f.st='open'});
 const ST={open:['Open','over'],fixed:['Fixed','g'],snoozed:['Snoozed to '+SHORT(ADD(TODAY,7)),'fl'],expected:['Expected','l']};
 function ownerBtn(f,i){
   if(f.own==='Unassigned')return `<button class="btn sm" disabled>Pick an owner first</button>`;
   if(f.own==='Me')return `<a class="btn sm dark" href="${f.url}" target="_blank" rel="noopener">Fix it in ${f.where} ↗</a>`;
-  if(f.sent===f.own)return `<span class="chip g sent">Sent to ${f.own} ✓</span>`;
-  return `<button class="btn sm dark" data-send="${i}">Send to ${f.own}</button>`;
+  if(f.sent===f.own)return `<span class="chip g sent">Posted in Slack ✓</span>`;
+  return `<button class="btn sm dark" data-send="${i}">Send in Slack to ${esc(f.own)}</button>`;
 }
 function renderFlags(fl){
   $('#flags').innerHTML=fl.length?fl.map(f=>{const i=FLAGS.indexOf(f),done=f.st!=='open';return `<div class="flag${f.rule==='Overspend'?' warn':''}${done?' done':''}" data-i="${i}">
    <div class="top"><span class="nm">${esc(f.c)}</span><span class="big">${f.big}</span></div>
    <div><span class="chip ${PCHIP[f.p]}">${f.p}</span> <span class="chip over">${f.rule}</span> <span class="chip ${ST[f.st][1]}">${ST[f.st][0]}</span></div>
    <div class="d">${f.d}</div>
-   <div class="act"><span class="eyebrow">Do this</span>${f.act}</div>
-   <div class="frow"><label class="note" for="own${i}">Owner</label><select id="own${i}" data-own="${i}">${OWNERS.map(o=>`<option${o===f.own?' selected':''}>${o}</option>`).join('')}</select>${ownerBtn(f,i)}</div>
+   <div class="act"><span class="eyebrow">Do this <span class="edit-hint">· click to edit</span></span><span class="act-t" contenteditable="plaintext-only" spellcheck="true" data-act="${i}" role="textbox" aria-label="Do this, editable">${esc(f.act)}</span></div>
+   <div class="frow"><label class="note" for="own${i}">Owner in Slack</label><input id="own${i}" data-own="${i}" list="slack-people" value="${esc(f.own)}" placeholder="@name or #channel" autocomplete="off">${ownerBtn(f,i)}</div>
+   ${f.sent&&f.sent===f.own?`<div class="reply">${f.reply?`<b>${esc(f.own)}</b> replied in Slack: “${esc(f.reply)}”`:`Waiting for ${esc(f.own)} to reply in Slack…`}</div>`:''}
    <div class="btns">${done?`<button class="btn sm" data-st="open">Reopen</button>`:`<button class="btn sm dark" data-st="fixed">Mark fixed</button><button class="btn sm" data-st="snoozed">Snooze a week</button><button class="btn sm" data-st="expected">Expected, ignore</button>`}</div>
   </div>`}).join(''):'<div class="note">No flags in this UTM pull.</div>';
   const open=fl.filter(f=>f.st==='open').length;
   $('#flag-hint').textContent=open?open+' open':'All handled';$('#flag-hint').className='chip '+(open?'over':'g');
 }
 $('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-st]');if(!b)return;FLAGS[+b.closest('.flag').dataset.i].st=b.dataset.st;render()});
-$('#flags').addEventListener('change',e=>{const s=e.target.closest('select[data-own]');if(!s)return;FLAGS[+s.dataset.own].own=s.value;render();const n=document.getElementById(s.id);if(n)n.focus()});
-$('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;render();
-  const t=document.createElement('div');t.className='toast';t.textContent=`Sent to ${f.own} in Slack with the fix steps (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
+$('#flags').addEventListener('change',e=>{const s=e.target.closest('input[data-own]');if(!s)return;let v=s.value.trim();if(!v)v='Unassigned';else if(!['Me','Unassigned'].includes(v)&&!/^[@#]/.test(v))v='@'+v.replace(/\s+/g,'.').toLowerCase();FLAGS[+s.dataset.own].own=v;render();const n=document.getElementById(s.id);if(n)n.focus()});
+$('#flags').addEventListener('input',e=>{const t=e.target.closest('[data-act]');if(t)FLAGS[+t.dataset.act].act=t.textContent});
+$('#flags').addEventListener('keydown',e=>{const t=e.target.closest('[data-act]');if(t&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.blur()}});
+$('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;f.reply='';render();const who=f.own;setTimeout(()=>{if(f.sent===who){f.reply=REPLIES[who]||'Got it, taking a look.';render()}},2500);
+  const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
 let CMP='6-wk avg';
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(a,b){const A=new Date(a+'T12:00'),B=new Date(b+'T12:00');if(isNaN(A)||isNaN(B))return '';
@@ -865,9 +870,7 @@ $('#send').onclick=()=>{
 const INC=[
  {src:'Reddit Ads',step:'Validate',what:`Reported $0 spend for ${SHORT(ADD(WK_B,-2))} and ${ADD(WK_B,-1).getDate()} while both campaigns show as active.`,auto:'Report ran; Reddit is marked as incomplete for those days.',fix:'Check billing in Reddit Ads. A declined card pauses delivery without pausing the campaigns.',st:'na'},
  {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'},
- {src:'Meta Ads',step:'Pre-flight',what:'Access token expires in 9 days.',auto:'Report ran normally.',fix:'Generate a new system user token in Business Manager and update META_ACCESS_TOKEN in GitHub secrets.',st:'na'},
- {src:'DV360',step:'Pull',what:'Bid Manager report was still processing after 2 minutes.',auto:'Kept checking; the report finished on the 6th check.',st:'fx'},
- {src:'Claude',step:'Summary',what:'First draft used a figure not in the data ($15.2k).',auto:'Asked Claude to rewrite it; the rewrite checked out.',st:'fx'}
+ {src:'Meta Ads',step:'Pre-flight',what:'Access token expires in 9 days.',auto:'Report ran normally.',fix:'Generate a new system user token in Business Manager and update META_ACCESS_TOKEN in GitHub secrets.',st:'na'}
 ];
 const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){
