@@ -907,11 +907,7 @@ const TAX={
 const KNOWN=[...new Set([...TAX.required,...TAX.optional])];
 const PL={google_ads:'Google Ads',linkedin:'LinkedIn',meta:'Meta',dv360:'DV360',reddit:'Reddit'}, PC={google_ads:'g',linkedin:'l',meta:'m',dv360:'d',reddit:'r'};
 const OWN={google_ads:'Paid search',linkedin:'ABM & LinkedIn',meta:'Paid social',dv360:'Programmatic',reddit:'Paid social'};
-const WHERE={google_ads:'Fix in Google Ads: set the final URL suffix at the campaign level, and clear ad-level suffixes that override it.',
-  linkedin:'Fix in Campaign Manager: a live Sponsored Content post’s link can’t be edited, so duplicate the ad with the clean URL and pause the old one.',
-  meta:'Fix in Ads Manager: put the tags in the ad’s URL parameters field, and keep the website URL itself clean.',
-  dv360:'Fix in DV360: edit the creative’s landing page URL (exit event); line items pick it up without re-review.',
-  reddit:'Fix in Reddit Ads Manager: edit the ad’s click URL; Reddit re-reviews the ad before it serves again.'};
+
 const LABEL={no_url:'No landing page URL',bad_url:'Not a full URL',http:'http instead of https',key_format:'Uppercase parameter name',misspelled_key:'Misspelled parameter',unknown_key:'Parameter not in taxonomy',duplicate_key:'Parameter repeated',value_format:'Value needs cleaning',empty_value:'Empty value',missing:'Missing required parameter',wrong_source:'Wrong utm_source for the platform',wrong_medium:'Wrong utm_medium for the platform',not_paid:'Would count as organic',campaign_pattern:'Breaks the naming pattern',utm_id_mismatch:'utm_id isn’t the campaign ID',tracker_mismatch:'Differs from the tracker',not_in_tracker:'Campaign not in the tracker',wrong_page:'Different page than approved',macro_name:'Macro sends the raw campaign name',page_404:'Landing page is broken',redirect_drops:'Redirect drops the UTMs'};
 const REVIEW_CODES=['unknown_key','campaign_pattern','no_url','bad_url','not_in_tracker','wrong_page','page_404','redirect_drops'];
 const isMacro=v=>/\{\{?[^{}]+\}?\}/.test(v||'');
@@ -1139,7 +1135,7 @@ function render(){
       ${GROUP==='campaign'&&TRACKER.length?(h.trk?'<span class="chip trk">In tracker</span>':'<span class="chip rv">Not in tracker</span>'):''}
       ${v.length>1?`<span class="chip rv" title="${esc(v.join(', '))}">${v.length} utm_campaign values</span>`:''}
       <span class="gc">${sp?`<span class="chip">${usd(sp)}/wk</span>`:''}${gchips(g.rows)}</span>
-      ${GROUP==='campaign'&&bad.length?`<span class="where">${WHERE[h.p]}</span>`:''}</div>
+      </div>
       ${g.rows.map(urow).join('')}</div>`}).join(''):'<div class="note">No URLs match these filters.</div>';
   $('#not-live').innerHTML=notLive.length&&GROUP!=='issue'?`<div class="ugh"><span class="gt">Approved in the tracker, not running</span><span class="gc"><span class="chip">${notLive.length}</span></span><span class="where">Planned campaigns with no live ad yet, or launched under a different name. Check before the flight date.</span></div>`+
     notLive.map(t=>`<div class="urow"><div class="ut"><span class="chip ${PC[t.platform]||''}">${PL[t.platform]||esc(t.platform||'Any')}</span><span class="lp">${esc(t.campaign)}</span><span class="ads">${esc(t.landing_page)}</span></div><div class="prm"><span class="pc">utm_source=${esc(t.utm_source)}</span><span class="pc">utm_medium=${esc(t.utm_medium)}</span><span class="pc">utm_campaign=${esc(t.utm_campaign)}</span></div></div>`).join(''):'';
