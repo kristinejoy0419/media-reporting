@@ -431,7 +431,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="note">Upload the sheet your team builds links from. Every live URL is matched to it by platform and campaign, and the tracker's values win over guesses.</div>
           <div class="tmpl"><div><b>1. Fill in the UTM template</b><span class="note">Google Sheet with pulldowns for platform, source, medium, fiscal year, quarter and region. It builds utm_campaign and the tracking URL for you.</span></div><a class="btn sm dark" href="https://docs.google.com/spreadsheets/d/1sMrQ85_oa0Eun2Swjn7gl6NgKkU0iMigCXuqIIIQw4o/copy" target="_blank" rel="noopener">Make a copy ↗</a></div>
           <div class="note step2"><b>2. Download it as CSV</b> (File → Download → CSV from the UTM tracker tab) and drop it below.</div>
-          <label class="drop" for="trk-file"><input type="file" id="trk-file" accept=".csv,.tsv,.txt,text/csv"><b>Drop your UTM tracker (CSV)</b><span class="note" id="trk-note">Columns: platform, campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page</span></label>
+          <label class="drop" for="trk-file"><input type="file" id="trk-file" accept=".csv,.tsv,.txt,text/csv"><b>Drop your UTM tracker (CSV)</b><span class="note" id="trk-note">Columns: campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page</span></label>
           <details class="paste"><summary class="note">…or paste rows from Google Sheets</summary>
             <textarea id="trk-paste" rows="4" spellcheck="false" placeholder="platform	campaign	utm_source	utm_medium	utm_campaign	utm_content	landing_page"></textarea>
             <div class="btns"><button class="btn sm dark" id="trk-apply">Use pasted rows</button><button class="btn sm" id="trk-template">Copy template</button><button class="btn sm" id="trk-reset">Back to sample</button></div>
@@ -1084,24 +1084,24 @@ const SAMPLE=[
  ...[1,2,3].map(i=>AD('reddit','8601','Reddit - r/sysadmin Box AI','r1'+i,'Promoted post: AI agents for IT '+i,'ACTIVE',B+`/ai?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_sysadmin-box-ai&utm_content=post-${i}`,500)),
  AD('reddit','8602','Reddit - r/ITManagers Shield','r21','Promoted post: ransomware playbook','ACTIVE',B+'/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_itmanagers-shield',1100,'','',true)
 ];
-const TRK_SAMPLE=`platform,campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
-google_ads,Brand - Box,google,cpc,fy27q4_na_brand,,box.com/home
-google_ads,NB - Content Cloud,google,cpc,fy27q4_na_nb-content-cloud,,box.com/platform
-google_ads,NB - Competitor SharePoint,google,cpc,fy27q4_na_nb-competitor_sharepoint,,box.com/compare/box-vs-sharepoint
-google_ads,PMax - Box AI Trial,google,cpc,fy27q4_na_pmax_box-ai-trial,,box.com/ai
-linkedin,ABM - F500 Financial Services,linkedin,paid_social,fy27q4_na_abm_f500-finserv,,box.com/industries/financial-services
-linkedin,Conversation Ads _test-t01,linkedin,paid_social,fy27q4_na_abm_f500-finserv_test-t01,,box.com/industries/financial-services
-linkedin,ABM - Healthcare Payers,linkedin,paid_social,fy27q4_na_abm_healthcare-payers,,box.com/industries/healthcare
-linkedin,Box AI - Thought Leadership,linkedin,paid_social,fy27q4_global_box-ai_thought-leadership,,blog.box.com/box-ai-agents-enterprise
-linkedin,Lead Gen - AI Readiness Ebook,linkedin,paid_social,fy27q4_na_lead-gen_ai-readiness-ebook,,box.com/resources/ai-readiness-guide
-linkedin,Webinar - AI Agents Live,linkedin,paid_social,fy27q4_na_webinar_ai-agents-live,,box.com/events/ai-agents-live
-meta,Retargeting - Pricing Visitors,meta,paid_social,fy27q4_na_retargeting_pricing,,box.com/pricing
-meta,Prospecting - Box Sign,meta,paid_social,fy27q4_na_prospecting_box-sign,,box.com/esignature
-meta,Box AI - Lookalike,meta,paid_social,fy27q4_na_box-ai_lookalike,,box.com/ai
-dv360,Programmatic - F500 ABM Display,dv360,display,fy27q4_na_programmatic_f500-abm,,box.com/enterprise
-dv360,CTV - Box AI Brand,dv360,video,fy27q4_na_ctv_box-ai-brand,,box.com/ai
-reddit,Reddit - r/sysadmin Box AI,reddit,paid_social,fy27q4_na_reddit_sysadmin-box-ai,,box.com/ai
-reddit,Reddit - r/ITManagers Shield,reddit,paid_social,fy27q4_na_reddit_itmanagers-shield,,box.com/shield`;
+const TRK_SAMPLE=`campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
+Brand - Box,google,cpc,fy27q4_na_brand,,box.com/home
+NB - Content Cloud,google,cpc,fy27q4_na_nb-content-cloud,,box.com/platform
+NB - Competitor SharePoint,google,cpc,fy27q4_na_nb-competitor_sharepoint,,box.com/compare/box-vs-sharepoint
+PMax - Box AI Trial,google,cpc,fy27q4_na_pmax_box-ai-trial,,box.com/ai
+ABM - F500 Financial Services,linkedin,paid_social,fy27q4_na_abm_f500-finserv,,box.com/industries/financial-services
+Conversation Ads _test-t01,linkedin,paid_social,fy27q4_na_abm_f500-finserv_test-t01,,box.com/industries/financial-services
+ABM - Healthcare Payers,linkedin,paid_social,fy27q4_na_abm_healthcare-payers,,box.com/industries/healthcare
+Box AI - Thought Leadership,linkedin,paid_social,fy27q4_global_box-ai_thought-leadership,,blog.box.com/box-ai-agents-enterprise
+Lead Gen - AI Readiness Ebook,linkedin,paid_social,fy27q4_na_lead-gen_ai-readiness-ebook,,box.com/resources/ai-readiness-guide
+Webinar - AI Agents Live,linkedin,paid_social,fy27q4_na_webinar_ai-agents-live,,box.com/events/ai-agents-live
+Retargeting - Pricing Visitors,meta,paid_social,fy27q4_na_retargeting_pricing,,box.com/pricing
+Prospecting - Box Sign,meta,paid_social,fy27q4_na_prospecting_box-sign,,box.com/esignature
+Box AI - Lookalike,meta,paid_social,fy27q4_na_box-ai_lookalike,,box.com/ai
+Programmatic - F500 ABM Display,dv360,display,fy27q4_na_programmatic_f500-abm,,box.com/enterprise
+CTV - Box AI Brand,dv360,video,fy27q4_na_ctv_box-ai-brand,,box.com/ai
+Reddit - r/sysadmin Box AI,reddit,paid_social,fy27q4_na_reddit_sysadmin-box-ai,,box.com/ai
+Reddit - r/ITManagers Shield,reddit,paid_social,fy27q4_na_reddit_itmanagers-shield,,box.com/shield`;
 const HISTORY=[81,83,82,85,86]; // compliance % for the 5 earlier weekly scans (sample)
 
 // ---- tracker parsing ----
@@ -1114,6 +1114,8 @@ function parseCsv(text){
   return rows.filter(r=>r.some(x=>x.trim()));
 }
 const normPlat=s=>{s=String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');return s.startsWith('google')||s==='adwords'?'google_ads':s.startsWith('linked')?'linkedin':['meta','facebook','fb','instagram'].includes(s)?'meta':s.startsWith('dv')||s.startsWith('displayvideo')?'dv360':s.startsWith('reddit')?'reddit':s};
+// No platform column: the platform comes from utm_source (taxonomy first, then common names)
+const srcPlat=v=>{v=String(v||'').trim().toLowerCase();if(!v)return '';for(const k in TAX.sources)if(TAX.sources[k].includes(v))return k;return v==='youtube'?'google_ads':normPlat(v)};
 let TRACKER=[], TRK_NAME='Sample tracker (Box, FY27 Q4)';
 function loadTracker(text,name){
   const rows=parseCsv(text);if(rows.length<2)throw new Error('empty');
@@ -1126,7 +1128,7 @@ function loadTracker(text,name){
   const col=k=>{const e=h.indexOf(k);return e>=0?e:h.findIndex(x=>(k.startsWith('utm_')&&x===k.replace('utm_','')&&!h.includes('campaign'))||(k==='campaign'&&x==='campaign_name')||(k==='landing_page'&&(x==='url'||x==='destination_url')))};
   const idx=Object.fromEntries(['platform','campaign','utm_source','utm_medium','utm_campaign','utm_content','landing_page'].map(k=>[k,col(k)]));
   if(idx.campaign<0||idx.utm_campaign<0)throw new Error('needs campaign and utm_campaign columns');
-  TRACKER=rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=idx[k]<0?'':(r[idx[k]]||'').trim();o.platform=normPlat(o.platform);
+  TRACKER=rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=idx[k]<0?'':(r[idx[k]]||'').trim();o.platform=o.platform?normPlat(o.platform):srcPlat(o.utm_source);
     for(const k of ['utm_source','utm_medium','utm_campaign','utm_content'])o[k]=o[k]?sanitize(k,o[k]):'';return o}).filter(o=>o.campaign);
   TRK_NAME=name;return 'tracker';
 }
@@ -1258,7 +1260,7 @@ function useTracker(text,name){try{const kind=loadTracker(text,name);rebuild();$
 $('#trk-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>useTracker(String(rd.result),f.name);rd.readAsText(f)};
 $('#trk-apply').onclick=()=>{const t=$('#trk-paste').value.trim();if(t)useTracker(t,'Pasted rows')};
 $('#trk-template').onclick=()=>copy(TRK_SAMPLE.split('\n').slice(0,3).join('\n'),'Template copied: paste it into a new sheet');
-$('#trk-reset').onclick=()=>{TAX.pattern=PATTERN0;loadTracker(TRK_SAMPLE,'Sample tracker (Box, FY27 Q4)');renderRules();rebuild();$('#trk-note').textContent='Columns: platform, campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page'};
+$('#trk-reset').onclick=()=>{TAX.pattern=PATTERN0;loadTracker(TRK_SAMPLE,'Sample tracker (Box, FY27 Q4)');renderRules();rebuild();$('#trk-note').textContent='Columns: campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page'};
 $('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{try{const isJson=/^\s*[\[{]/.test(rd.result);const j=isJson?JSON.parse(rd.result):{};const ads=isJson?fromFile(j):fromCsvAudit(rd.result);if(!ads.length)throw new Error('no urls');SOURCE=ads;FROM_FILE=true;rebuild();
     $('#utm-file-note').textContent=`${f.name}: ${ads.length} URLs from ${j.generated_at||'a run'}`;toast('Audit loaded')}
