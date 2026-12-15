@@ -31,21 +31,6 @@
   <div class="layout">
     <!-- ============ INPUTS ============ -->
     <aside class="rail" aria-label="Inputs">
-      <details open id="d-nm">
-        <summary>UTM builder <span class="hint">start from your base</span></summary>
-        <div class="sec">
-          <label class="f">Your UTM base<input type="text" id="nm-base" placeholder="https://www.box.com/ai?utm_id=fy27q1-ai"></label>
-          <div class="nm-up"><label class="btn ghost sm" for="nm-file">Upload base (.csv or .txt)</label><input type="file" id="nm-file" accept=".csv,.txt,text/csv,text/plain" hidden><span class="note" id="nm-file-note"></span></div>
-          <div class="note">Paste the landing page, with any UTMs you've already locked in (utm_campaign, utm_id…). Those stay as you wrote them; the builder appends the rest for every line in the plan.</div>
-          <label class="nm-chk"><input type="checkbox" id="nm-on"> Name campaigns with the UTM naming convention</label>
-          <div class="row2" id="nm-opts">
-            <label class="f">Region<select id="nm-region"><option>na</option><option>emea</option><option>apac</option><option>latam</option><option>global</option></select></label>
-            <label class="f">Fiscal year starts<select id="nm-fy"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
-          </div>
-          <div class="note" id="nm-rule">utm_campaign follows <code>fy27q4_region_program_product</code> from the UTM tracker. Turn it off for free-form names.</div>
-          <div id="nm-prev"></div>
-        </div>
-      </details>
       <details open id="d-proj">
         <summary>Projects <span class="hint" id="pj-hint">saved in this browser</span></summary>
         <div class="sec">
@@ -200,6 +185,21 @@
           <div class="btns"><button class="btn sm primary" id="btn-copy">Draft copy with Claude</button></div>
           <div class="status" id="copy-status" role="status"></div>
           <div class="note">One line per option. Each BOM master uses the copy for the initiative that carries most of its budget, and picks lines that fit its character limits. Write a mix of short and long lines so search and display have options.</div>
+        </div>
+      </details>
+      <details open id="d-nm">
+        <summary>UTM builder <span class="hint">start from your base</span></summary>
+        <div class="sec">
+          <label class="f">Your UTM base<input type="text" id="nm-base" placeholder="https://www.box.com/ai?utm_id=fy27q1-ai"></label>
+          <div class="nm-up"><label class="btn ghost sm" for="nm-file">Upload base (.csv or .txt)</label><input type="file" id="nm-file" accept=".csv,.txt,text/csv,text/plain" hidden><span class="note" id="nm-file-note"></span></div>
+          <div class="note">Paste the landing page, with any UTMs you've already locked in (utm_campaign, utm_id…). Those stay as you wrote them; the builder appends the rest for every line in the plan.</div>
+          <label class="nm-chk"><input type="checkbox" id="nm-on"> Name campaigns with the UTM naming convention</label>
+          <div class="row2" id="nm-opts">
+            <label class="f">Region<select id="nm-region"><option>na</option><option>emea</option><option>apac</option><option>latam</option><option>global</option></select></label>
+            <label class="f">Fiscal year starts<select id="nm-fy"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
+          </div>
+          <div class="note" id="nm-rule">utm_campaign follows <code>fy27q4_region_program_product</code> from the UTM tracker. Turn it off for free-form names.</div>
+          <div id="nm-prev"></div>
         </div>
       </details>
     </aside>
