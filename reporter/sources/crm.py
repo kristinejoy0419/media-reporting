@@ -142,6 +142,46 @@ def aggregate_records(
     return normalize_crm(out)
 
 
+SF_ATTRIBUTION = ("primary_campaign", "campaign_influence", "opportunity_fields")
+
+
+def salesforce_fields(cfg: dict[str, str]) -> dict[str, str]:
+    """Turn the Salesforce `attribution` choice into the SOQL fields to read.
+
+    primary_campaign   - sourced: each opportunity's Primary Campaign Source (Opportunity.CampaignId),
+                         with the UTMs read off that Campaign record.
+    campaign_influence - influenced: Customizable Campaign Influence records in the default model,
+                         one row per campaign touch, amount = the revenue share credited to it.
+    opportunity_fields - fallback for orgs that copy UTMs onto the Opportunity itself: the
+                         utm_* fields below are Opportunity fields.
+    Explicit created/amount/utm_* settings still win for the field names they set.
+    """
+    mode = (cfg.get("attribution") or "opportunity_fields").strip()
+    if mode not in SF_ATTRIBUTION:
+        raise ValueError(f"crm_fields.salesforce.attribution must be one of {', '.join(SF_ATTRIBUTION)}, not {mode!r}")
+    if mode == "opportunity_fields":
+        return dict(cfg)
+    camp = {
+        "utm_campaign": cfg.get("campaign_utm_campaign") or "Name",
+        "utm_source": cfg.get("campaign_utm_source") or "",
+        "utm_medium": cfg.get("campaign_utm_medium") or "",
+    }
+    if mode == "primary_campaign":
+        out = {"object": "Opportunity", "created": "CreatedDate", "amount": "Amount",
+               **{k: f"Campaign.{v}" for k, v in camp.items() if v}}
+        where = "CampaignId != null"
+    else:
+        out = {"object": "CampaignInfluence", "created": "Opportunity.CreatedDate", "amount": "RevenueShare",
+               **{k: f"Campaign.{v}" for k, v in camp.items() if v}}
+        where = "Model.IsDefaultModel = true"
+    extra = cfg.get("where") or ""
+    out["where"] = f"{where} AND ({extra})" if extra else where
+    for k in ("created", "amount"):
+        if cfg.get(f"{mode}_{k}"):
+            out[k] = cfg[f"{mode}_{k}"]
+    return out
+
+
 def _logical_fields(fields: dict[str, str]) -> dict[str, str]:
     """The configured CRM fields that are set: logical name -> CRM field."""
     keys = ("created", "amount", "attributed_date", *UTM_KEYS)
@@ -246,7 +286,7 @@ class SalesforceSource(CrmSource):
 
     def __init__(self, fields: dict[str, str], attribution: Attribution | dict[str, str],
                  session: requests.Session | None = None):
-        self.fields = fields
+        self.fields = salesforce_fields(fields)
         self.attribution = attribution
         self.stats: dict = {}
         self.base = env("SALESFORCE_INSTANCE_URL").rstrip("/")

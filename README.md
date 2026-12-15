@@ -96,7 +96,7 @@ specific answer here.
 | **Pipeline lags clicks by weeks.** A single week of pipeline vs a single week of spend is mostly noise. | Pipeline is judged on a **trailing 4-week window** vs the three windows before it. It can be dated by the lead's first-touch date (`attributed_date`) instead of opportunity creation. |
 | **Organic traffic counted as paid.** An organic LinkedIn post tagged `utm_source=linkedin` looks like a paid lead. | A configurable **paid identifier** (by default `utm_medium` in `paid_social, cpc, ...`) must be present. Set it to whatever UTM your team uses to mark paid vs organic. |
 | **Campaign renames break the join.** | Records match on **campaign ID** (`utm_id`) first, then on name. The share of paid pipeline that matched no campaign is reported. |
-| **UTMs live on the Lead/Contact, not the Opportunity.** | Salesforce can read them through the primary `OpportunityContactRole` (example in `settings.yaml`). |
+| **UTMs live on the Lead/Contact, not the Opportunity.** | The default `attribution: primary_campaign` credits pipeline through the Opportunity's Primary Campaign Source, with utm_campaign read off the Campaign. `campaign_influence` uses Customizable Campaign Influence (revenue share). `opportunity_fields` (or the `OpportunityContactRole` example in `settings.yaml`) is the fallback for orgs that copy UTMs onto the Opportunity. |
 | **Time zones and currencies.** Google and Meta use the account's zone; LinkedIn uses UTC; accounts can bill in different currencies. | CRM timestamps are converted to the **reporting time zone**; each source's zone is listed and mismatches are flagged. Spend is converted to the **reporting currency** with configured rates; a missing rate stops the run. |
 | **Bad pulls.** A platform returns nothing, rows double up, or totals don't match the UI. | **Data checks** run before anything is summarized: campaign spend must reconcile with the platform's own account total within 2%, and empty pulls, duplicates and negative values stop the run with an alert. |
 | **Expiring credentials.** | Salesforce and LinkedIn use **refresh tokens**, so a fresh access token is fetched every run; Meta uses a system user token and warns before any expiry; Google's client refreshes itself. |
@@ -313,7 +313,7 @@ organic, and `utm_id` / `utm_campaign` pick the campaign.
 | CRM | How it connects | Default fields (change under `crm_fields`) |
 |---|---|---|
 | HubSpot | Deals search API with a private app token | `createdate`, `amount`, deal properties `utm_source` / `utm_medium` / `utm_campaign` |
-| Salesforce | REST API, SOQL over `Opportunity` (or `OpportunityContactRole` to read UTMs from the contact) | `CreatedDate`, `Amount`, `UTM_Source__c` / `UTM_Medium__c` / `UTM_Campaign__c` (dotted paths like `Contact.UTM_Source__c` work too) |
+| Salesforce | REST API, SOQL over `Opportunity` by Primary Campaign Source (default), `CampaignInfluence`, or Opportunity UTM fields | `CreatedDate`, `Amount`, `Campaign.Name` as utm_campaign (or `RevenueShare` for influence; dotted paths like `Contact.UTM_Source__c` work too) |
 | CSV export | Any CRM's export, one row per opportunity | columns `date`, `amount`, `utm_source`, `utm_medium`, `utm_campaign`, optional `utm_id` (see [`examples/crm_export_template.csv`](examples/crm_export_template.csv)) |
 
 If the CRM you pick has no credentials yet, a local run uses sample pipeline

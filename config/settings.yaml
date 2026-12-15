@@ -242,7 +242,21 @@ crm_fields:
     utm_id: ""
     attributed_date: ""
   salesforce:
-    # SOQL over Opportunity. Fields can follow relationships with a dot,
+    # How paid gets credit for pipeline. Most orgs keep UTMs on the Lead or
+    # Contact, not the Opportunity, so pick the Campaign route:
+    #   primary_campaign   - sourced: the Opportunity's Primary Campaign Source.
+    #                        Each Salesforce Campaign carries its utm_campaign
+    #                        (campaign_utm_campaign below, default its Name).
+    #   campaign_influence - influenced: Customizable Campaign Influence
+    #                        (default model); amount = each campaign's revenue share.
+    #   opportunity_fields - fallback when your org copies UTMs onto the
+    #                        Opportunity: uses object/created/amount/utm_* below.
+    attribution: primary_campaign
+    campaign_utm_campaign: Name           # Campaign field that holds utm_campaign
+    campaign_utm_source: UTM_Source__c    # Campaign fields for source/medium; "" to skip
+    campaign_utm_medium: UTM_Medium__c
+    #
+    # opportunity_fields: SOQL over Opportunity. Fields can follow relationships with a dot,
     # e.g. utm_campaign: Campaign.Name to use the standard Campaign lookup.
     #
     # If your UTMs live on the Lead/Contact rather than the Opportunity (the
