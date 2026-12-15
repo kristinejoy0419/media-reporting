@@ -585,7 +585,7 @@ function totals(R){const t={imp:0,clk:0,views:0,leads:0};R.lines.forEach(l=>{if(
 // Full-funnel estimate across every buy: each line's bought unit plus benchmark ratios for the rest (flat-fee buys not estimated)
 const FUN={ctr:0.005,ctrCpc:0.05,viewRate:0.3,leadForm:0.10,openRate:0.4,sendCtr:0.03,lpv:0.8,eng:0.006,cvr:0.02};
 // Channel benchmarks (B2B, 2025 industry data): override FUN per channel. Sources are listed on the Flighting tab.
-const CHFUN={linkedin:{ctr:0.005,leadForm:0.10,cvr:0.025,lpv:0.75},google:{ctrCpc:0.06,cvr:0.03,lpv:0.85},meta:{ctr:0.008,leadForm:0.12,cvr:0.015},x:{ctr:0.004,cvr:0.01},reddit:{ctr:0.005,cvr:0.01},youtube:{ctr:0.004,viewRate:0.3,cvr:0.01},ctv:{ctr:0.001,cvr:0.01},
+const CHFUN={linkedin:{ctr:0.005,leadForm:0.10,cvr:0.025,lpv:0.75},google:{ctrCpc:0.06,cvr:0.03,lpv:0.85},meta:{ctr:0.008,leadForm:0.12,cvr:0.015},x:{ctr:0.004,cvr:0.01},reddit:{ctr:0.005,cvr:0.01},youtube:{ctr:0.004,viewRate:0.3,cvr:0.01},ctv:{ctr:0.001,vtv:0.003,cvr:0.01},
  trade:{ctr:0.001,cvr:0.015},abm:{ctr:0.002,cvr:0.015},events:{ctr:0.005,cvr:0.02},wechat:{ctr:0.008,cvr:0.01},baidu:{ctrCpc:0.04,cvr:0.02},naver:{ctrCpc:0.04,ctr:0.003,cvr:0.02}};
 const funOf=id=>({...FUN,...(CHFUN[id]||{})});
 const BENCH_SRC=[['LinkedIn','CPM $30–90 · CTR 0.44–0.65% · CPC $6–10 ($10+ for software) · lead form completion 6–18% · CPL $75–250','https://www.clickminded.com/linkedin-ads-benchmarks/'],
@@ -594,7 +594,7 @@ const BENCH_SRC=[['LinkedIn','CPM $30–90 · CTR 0.44–0.65% · CPC $6–10 ($
  ['Meta','B2B link CTR ~0.8% · lead ads CPL up ~21% in 2025 · B2B SaaS CPL ~$60','https://wordstream.com/blog/facebook-ads-benchmarks-2025'],
  ['Reddit','CPM $3–12 · promoted post CTR 0.3–1.0% · B2B CPC $0.50–4','https://benly.ai/learn/reddit-ads/reddit-ads-cost-benchmarks'],
  ['YouTube','CPM ~$9 (standard video) · in-stream CPV ~$0.05','https://storegrowers.com/youtube-ads-benchmarks'],
- ['Connected TV','Average CTV CPM ~$26; B2B planning $30–85 depending on targeting (FAST $15–25, addressable first-party $45–85)','https://directiveconsulting.com/blog/ctv-advertising-cost-b2b-budget-guide/'],
+ ['Connected TV','Average CTV CPM ~$26; B2B planning $30–85 depending on targeting (FAST $15–25, addressable first-party $45–85). Results are view-through site visits (household match, planned at 0.3% of impressions), not clicks','https://directiveconsulting.com/blog/ctv-advertising-cost-b2b-budget-guide/'],
  ['Brand lift (YouTube)','Average +17% relative lift in awareness and +13% in brand search interest across YouTube Brand Lift studies; in points that is about +3 on an 18% awareness base','https://www.thinkwithgoogle.com/_qs/documents/2695/95bc1_youtube-insights-stats-data-trends-EN.pdf'],
  ['Brand vs activation (B2B)','Binet & Field for the LinkedIn B2B Institute: B2B grows best at about 46% brand, 54% activation','https://business.linkedin.com/en-uk/marketing-solutions/blog/posts/B2B-Marketing/2019/How-B2B-marketing-really-drives-growth'],
  ['Pipeline','Lead→MQL 31–41% · MQL→SQL 13% median (Salesforce) to 26% for paid search · SQL→opp 30–50% × opp→won 20–35% ≈ 10–15% SQL→customer','https://thedigitalbloom.com/learn/pipeline-performance-benchmarks-2025/'],
@@ -612,7 +612,9 @@ function lineFun(l){const q=l.qty||0,FUN=funOf(l.c.id);let imp=0,clk=0,views=0,s
  switch(l.p.buy){case'CPM':imp=q;clk=q*FUN.ctr;break;case'CPC':clk=q;imp=q/FUN.ctrCpc;break;
   case'CPV':views=q;imp=q/FUN.viewRate;clk=imp*FUN.ctr;break;case'CPL':leads=q;clk=q/FUN.leadForm;imp=clk/FUN.ctr;break;
   case'CPS':sends=q;imp=q*FUN.openRate;clk=q*FUN.sendCtr;break;default:return null}
- const lpv=clk*FUN.lpv;if(l.p.buy!=='CPL')leads=lpv*FUN.cvr;leads*=l.sat||1;return {imp,clk,lpv,eng:clk+imp*FUN.eng,views,sends,leads,opens:l.p.buy==='CPL'?clk:0}}
+ // CTV spots can't be clicked: count view-through site visits (household match) instead of clicks
+ const vt=FUN.vtv&&(l.units||[]).includes('ctv_spot');if(vt)clk=0;
+ const lpv=vt?imp*FUN.vtv:clk*FUN.lpv;if(l.p.buy!=='CPL')leads=lpv*FUN.cvr;leads*=l.sat||1;return {imp,clk,lpv,eng:clk+imp*FUN.eng,views,sends,leads,opens:l.p.buy==='CPL'?clk:0}}
 function funnel(R){const o={imp:0,reach:0,clk:0,lpv:0,eng:0,views:0,sends:0,leads:0,spend:0};
  R.lines.forEach(l=>{const f=lineFun(l);if(!f)return;for(const k in o)if(k in f)o[k]+=f[k];o.spend+=l.budget});
  const P=pipe();o.mql=o.leads*P.mql;o.sql=o.mql*P.sql;o.cust=o.sql*P.win;
