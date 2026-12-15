@@ -312,9 +312,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     </label>
     <label class="f" for="from">From<input type="date" id="from" value=""></label>
     <label class="f" for="to">To<input type="date" id="to" value=""></label>
-    <label class="f" for="cmp">Compare to
-      <select id="cmp"><option value="6-wk avg" selected>6-week average</option><option value="prior period">Previous period</option><option value="last year">Same period last year</option></select>
+    <label class="f" for="cmp">Compared to
+      <select id="cmp"><option value="6-wk avg" selected>6-week average</option><option value="prev. month">Previous month</option><option value="prev. quarter">Previous quarter</option><option value="custom range">Custom</option></select>
     </label>
+    <label class="f cmpc" for="cmp-from" hidden>Compare from<input type="date" id="cmp-from"></label>
+    <label class="f cmpc" for="cmp-to" hidden>Compare to<input type="date" id="cmp-to"></label>
   </div>
   </div>
   <div class="ctx note" id="range-note" hidden></div>
@@ -399,8 +401,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
             <select id="srange"><option selected>The last full week (Mon–Sun)</option><option>The last 2 full weeks</option><option>The last full month</option></select>
           </label>
           <label class="f" for="scmp">Compared to
-            <select id="scmp"><option selected>6-week average</option><option>Previous period</option><option>Same period last year</option></select>
+            <select id="scmp"><option value="avg" selected>6-week average</option><option value="month">Previous month</option><option value="quarter">Previous quarter</option><option value="custom">Custom</option></select>
           </label>
+          <div class="row2" id="scmp-c" hidden>
+            <label class="f" for="scmp-from">Compare from<input type="date" id="scmp-from"></label>
+            <label class="f" for="scmp-to">Compare to<input type="date" id="scmp-to"></label>
+          </div>
         </div>
         <div class="grp">
           <h3>Who gets it</h3>
@@ -570,7 +576,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         </div>
       </details>
       <details>
-        <summary>Rules <span class="hint">vs 6-week avg</span></summary>
+        <summary>Rules <span class="hint" id="rules-cmp">vs 6-week avg</span></summary>
         <div class="sec">
           <div class="src">
             <span>Overspend: above weekly budget by</span><span>10%+</span>
@@ -674,7 +680,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPL</h2></div></div>
         <div class="cols">
           <div class="bars" id="pacing"><h3>Weekly budget pacing</h3><div class="legend"><span><i style="background:var(--accent)"></i>On plan</span><span><i style="background:var(--over)"></i>Over 110%</span><span><i style="background:var(--ink);width:2px"></i>100% of budget</span></div></div>
-          <div class="bars" id="cpa"><h3>CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
+          <div class="bars" id="cpa"><h3 id="cpa-h">CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
         </div>
       </section>
 
@@ -770,9 +776,9 @@ function applyProject(){
   syncFlags();
 }
 function syncFlags(){FLAGS.forEach(f=>{const r=C.find(x=>x.c===f.c);if(!r)return;
-  if(f.rule==='CPL spike'){f.big='+'+Math.round((r.cpa/r.cpab-1)*100)+'%';f.d=`${usd(r.cpa,2)} vs a 6-week average of ${usd(r.cpab,2)}`}
+  if(f.rule==='CPL spike'){f.big='+'+Math.round((r.cpa/r.cpab-1)*100)+'%';f.d=`${usd(r.cpa,2)} vs ${CMPL()} of ${usd(r.cpab,2)}`}
   else if(f.rule==='Overspend'){f.big=Math.round(r.spend/r.bud*100)+'%';f.d=`${usd(r.spend)} spent vs a ${usd(r.bud)} weekly budget`;f.act=`Open the change history, find the budget edit, and reset the cap to ${usd(r.bud/7)} a day.`}
-  else if(f.rule==='Conversion rate drop'){f.big='−'+Math.round((1-r.cvr/r.cvrb)*100)+'%';f.d=`${pct(r.cvr)} vs a 6-week average of ${pct(r.cvrb)}`}})}
+  else if(f.rule==='Conversion rate drop'){f.big='−'+Math.round((1-r.cvr/r.cvrb)*100)+'%';f.d=`${pct(r.cvr)} vs ${CMPL()} of ${pct(r.cvrb)}`}})}
 function projLib(){try{return JSON.parse(localStorage.getItem(PJLIB)||'{}')||{}}catch(e){return {}}}
 function renderProjBar(){
   const L=projLib(),ids=Object.keys(L).sort((a,b)=>(L[b].saved||0)-(L[a].saved||0)),cur=PROJ&&PROJ.id;
@@ -823,7 +829,14 @@ $('#flags').addEventListener('input',e=>{const t=e.target.closest('[data-act]');
 $('#flags').addEventListener('keydown',e=>{const t=e.target.closest('[data-act]');if(t&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.blur()}});
 $('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;f.reply='';render();const who=f.own;setTimeout(()=>{if(f.sent===who){f.reply=REPLIES[who]||'Got it, taking a look.';render()}},2500);
   const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps and a link to the Report flags sheet (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
-let CMP='6-wk avg';
+var CMP='6-wk avg',CMPR=null;
+function CMPL(){return CMP==='6-wk avg'?'a 6-week average':CMP==='prev. month'?'the previous month':CMP==='prev. quarter'?'the previous quarter':'the comparison range'}
+// Previous month = last full month before From; previous quarter = last full fiscal quarter (FY starts January).
+function cmpRange(a){const A=new Date(a+'T12:00');
+  if(CMP==='prev. month')return[new Date(A.getFullYear(),A.getMonth()-1,1,12),new Date(A.getFullYear(),A.getMonth(),0,12)];
+  if(CMP==='prev. quarter'){const q=Math.floor(A.getMonth()/3)*3;return[new Date(A.getFullYear(),q-3,1,12),new Date(A.getFullYear(),q,0,12)]}
+  if(CMP==='custom range'){const f=$('#cmp-from'),t=$('#cmp-to');if(!f.value||!t.value){f.value=ISO(ADD(A,-28));t.value=ISO(ADD(A,-1))}return[new Date(f.value+'T12:00'),new Date(t.value+'T12:00')]}
+  return[ADD(A,-42),ADD(A,-1)]}
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(a,b){const A=new Date(a+'T12:00'),B=new Date(b+'T12:00');if(isNaN(A)||isNaN(B))return '';
   const sameM=A.getMonth()===B.getMonth()&&A.getFullYear()===B.getFullYear();
@@ -832,10 +845,16 @@ function applyRange(){
   const a=$('#from').value,b=$('#to').value;if(!a||!b)return;
   if(a>b){$('#range-note').hidden=false;$('#range-note').textContent='The start date is after the end date. Pick an earlier From date.';return}
   const r=fmtRange(a,b),def=(a===ISO(WK_A)&&b===ISO(WK_B));CMP=$('#cmp').value;
+  document.querySelectorAll('.cmpc').forEach(x=>x.hidden=CMP!=='custom range');
+  const [ca,cb]=cmpRange(a);CMPR=fmtRange(ISO(ca),ISO(cb));
+  $('#rules-cmp').textContent='vs '+(CMP==='6-wk avg'?'6-week avg':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
+  $('#cpa-h').textContent='CPL vs '+(CMP==='6-wk avg'?'6-week average':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
+  if(CMP==='custom range'&&ISO(cb)>=a){$('#range-note').hidden=false;$('#range-note').textContent='The comparison range has to end before the report starts. Pick an earlier Compare to date.';return}
+  if(ca>cb){$('#range-note').hidden=false;$('#range-note').textContent='The comparison start is after its end. Pick an earlier Compare from date.';return}
   $('#range-chip').textContent=r;$('#setup-range').textContent=r;$('#view-range').textContent=r.replace(/, \d{4}$/,'');
   $('#draft-range').textContent=def?`Week of ${SHORT(WK_A)}, ${WK_A.getFullYear()}`:r;
   $('#range-note').hidden=def&&CMP==='6-wk avg';
-  $('#range-note').textContent=`Showing ${r} compared to ${CMP==='6-wk avg'?'the 6-week average':'the '+CMP}. This mockup only has the sample week loaded, so the numbers stay the same. The live tool pulls this range from each platform and Salesforce.`;
+  $('#range-note').textContent=`Showing ${r} compared to ${CMP==='6-wk avg'?'the 6-week average ('+CMPR+')':CMP==='custom range'?CMPR:CMPL()+' ('+CMPR+')'}. This mockup only has the sample week loaded, so the numbers stay the same. The live tool pulls this range from each platform and Salesforce.`;
   render();
 }
 $('#preset').onchange=()=>{const v=$('#preset').value;if(v!=='custom'){const[a,b]=v.split('|');$('#from').value=a;$('#to').value=b}applyRange()};
@@ -843,7 +862,8 @@ $('#preset').insertAdjacentHTML('afterbegin',[['Last week',WK_A,WK_B],['Last 2 w
   .map(([n,a,b],i)=>`<option value="${ISO(a)}|${ISO(b)}"${i?'':' selected'}>${n}</option>`).join(''));
 $('#preset').value=`${ISO(WK_A)}|${ISO(WK_B)}`;$('#from').value=ISO(WK_A);$('#to').value=ISO(WK_B);
 ['#from','#to'].forEach(id=>$(id).onchange=()=>{$('#preset').value='custom';applyRange()});
-$('#cmp').onchange=applyRange;applyRange();
+$('#cmp').onchange=applyRange;['#cmp-from','#cmp-to'].forEach(id=>$(id).onchange=applyRange);applyRange();
+$('#scmp').onchange=()=>{const c=$('#scmp').value==='custom';$('#scmp-c').hidden=!c;if(c&&!$('#scmp-from').value){$('#scmp-from').value=ISO(ADD(WK_A,-28));$('#scmp-to').value=ISO(ADD(WK_A,-1))}};
 // schedule (mock)
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
 const NEXT=Object.fromEntries(['Monday','Tuesday','Wednesday','Thursday','Friday'].map((n,i)=>{const d=nextDow(i+1);return [n,`${_DW[d.getDay()]} ${SHORT(d)}`]}));
@@ -880,7 +900,7 @@ function render(){
    $('#draft-lead').innerHTML=B.length?`Spend was <b>${usd(Math.round(bs))}</b> across ${nch} channel${nch>1?'s':''}, ${Math.abs(pc)<=5?'on plan':pc>0?'over plan':'under plan'} for an average week (${pc>=0?'+':''}${pc}%)${ts?`, including ${usd(Math.round(ts))} of test reserve spend (<code>_test-t01</code>)`:''}, with <b>${bl.toLocaleString()} leads</b> (−13%) and <b>${usd(bp)}</b> in new sourced pipeline (+22%), about ${bs?(bp/bs).toFixed(1):'0'}× spend.${bf.length?` ${['No','One','Two','Three','Four','Five'][bf.length]||bf.length} issue${bf.length>1?'s were':' was'} flagged for review${top?`, and the biggest is ${top.p}'s ${top.c.toLowerCase().replace(/ - /g,' ')}, where CPL ${(()=>{const r=B.find(x=>x.c===top.c);return r&&r.cpa/r.cpab>=2?'more than doubled':'jumped'})()}`:''}.`:''}`:'No campaigns from this project ran this week.';
    const by={};bf.forEach(f=>{(by[f.c]=by[f.c]||[]).push(f)});
    $('#draft-changed').innerHTML=Object.entries(by).map(([c,fs])=>{const r=B.find(x=>x.c===c),p=r.p.replace(/ \(Facebook \+ Instagram\)/,'');
-     const parts=fs.map(f=>f.rule==='CPL spike'?`CPL rose ${f.big.replace('+','')} to ${usd(r.cpa,2)} against ${fs.length>1?'a 6-week average of ':''}${usd(r.cpab,2)}`:f.rule==='Overspend'?`spent ${f.big} of its weekly budget, ${usd(r.spend)} against ${usd(r.bud)}`:`conversion rate fell ${f.big.replace('−','')} to ${pct(r.cvr).replace('.0%','%')}`);
+     const parts=fs.map(f=>f.rule==='CPL spike'?`CPL rose ${f.big.replace('+','')} to ${usd(r.cpa,2)} against ${fs.length>1?CMPL()+' of ':''}${usd(r.cpab,2)}`:f.rule==='Overspend'?`spent ${f.big} of its weekly budget, ${usd(r.spend)} against ${usd(r.bud)}`:`conversion rate fell ${f.big.replace('−','')} to ${pct(r.cvr).replace('.0%','%')}`);
      return `<li><b>${esc(c)}</b> (${esc(p)}): ${parts.join(', and ')}.</li>`}).join('')||'<li>Nothing moved past the alert thresholds this week.</li>'}
 
   // scorecard
