@@ -160,7 +160,7 @@ function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res,rel,rele
   rows.push(`<tr><td>${qLabel(q)}</td>${cells.join('')}<td class="n">${money(plan)}</td><td class="n">${v==null?'<span class="sub2">—</span>':`<span class="chip ${Math.abs(v)*100>B.tol?'over':'aw'}">${v>=0?'+':'−'}${Math.abs(Math.round(v*100))}%</span>`}</td></tr>`)});
  tot.land+=held;const media=R.split.media+(R.split.reserve||0),landVar=media?(tot.land-media)/media:0;
  const gi=(k,l,u,step)=>`<label class="bg-f">${l}<span><input class="rate bg-in" type="number" min="0" step="${step}" data-k="${k}" data-scale="1" value="${B[k]}">${u}</span></label>`;
- const RIGHTS=[['Move money between placements in a channel','Channel owner','Weekly','Inside the channel budget'],['Move money between channels on the same side','Head of Growth Marketing','Monthly','Up to 15% of the side'],['Release the test & learn reserve','Head of Growth Marketing with the test owner','Per test readout','A winning test cell scales into its channel'],['Change the self-serve vs enterprise split','Head of Paid Media with Sales and Finance','Quarterly','After an MMM refresh or brand lift readout'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside tolerance']];
+ const RIGHTS=[['Move money between campaigns inside a channel','Channel manager','Weekly','Inside that channel’s budget'],['Move money between channels within self-serve or enterprise','Director of Paid Media','Monthly','Up to 15% of that side’s budget'],['Release the test & learn reserve','Director of Paid Media with the test owner','At each test readout','Only approved tests; logged in Test reserve releases'],['Change the self-serve vs enterprise split by region','Director of Paid Media with Sales and Finance','Quarterly','At the business review, on pipeline and New ARR vs plan'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside the pacing tolerance']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
  ${head(vname(R),'Budget Governance',`Quarterly pacing for self-serve and enterprise against the plan (split per region in the left rail), a forecast to land, the guardrails that trigger a change, and who can move money. Type each quarter's actuals as they land (from Finance or the platforms); quarters without actuals forecast at plan.`)}
  <div class="tiles">
@@ -217,29 +217,31 @@ function renderMeas(R){const B=bgOf(),ch=bgChannels(R).filter(o=>o.spend>0),medi
  </div>`}
 
 /* ---------- Operating Rhythm ---------- */
-function renderRhythm(R){const months=R.months;
- const FORUMS=[['Daily','Platform check','Channel owners (in-house and agency)','Pacing, delivery, disapprovals, anomalies','Bid and budget moves inside a campaign'],
-  ['Weekly','Growth performance review','Head of Growth Marketing, channel owners, Marketing Ops','Spend vs pace, cost per incremental signup and SQL, test status','Moves between placements; test launches and stops'],
-  ['Weekly','Creative review','Paid media, Brand, Creative','Creative performance by concept, hook and format; fatigue signals','Refresh, retire or scale concepts; briefs for the next round'],
-  ['Monthly','Budget and pacing review','Head of Paid Media, Finance, Marketing Ops','Actuals vs plan by side, forecast to land, scale / hold / trim calls','Moves between channels; release of the test reserve'],
-  ['Monthly','Insights readout','Paid media, Data, Brand, Growth','Attribution and journey data, test results, funnel stalls','What to restructure and what to scale'],
-  ['Quarterly','Business review','CMO, Finance, Brand, Sales, Head of Paid Media','MMM refresh, lift results, LTV cohorts, pipeline and revenue','Next quarter’s Brand vs Growth Split, total budget and test roadmap']];
- const q=mo=>['01','04','07','10'].includes(mo.slice(5));
- const cal=months.map(mo=>{const ev=[];ev.push('Pacing review with Finance');if(q(mo))ev.push('Quarterly business review · MMM refresh');ev.push('Insights readout');
+function renderRhythm(R){const months=R.months,ch=bgChannels(R).filter(o=>o.spend>0),ids=new Set(ch.map(o=>o.c.id)),res=R.split.reserve||0,rel=relOf(R).filter(x=>x.status!=='Stopped');
+ const has=a=>a.filter(i=>ids.has(i)),nm=a=>ch.filter(o=>a.includes(o.c.id)).map(o=>o.c.name).join(', ');
+ // Forums: who meets, on what, to decide what. Rows tie to the plan (test readouts only when a reserve is set, creative review only when there are channels to brief).
+ const FORUMS=[['Daily','Platform check','Channel managers','Delivery, pacing, disapprovals, broken links (the daily UTM watch alert)','Bid, budget and creative moves inside a campaign'],
+  ['Weekly','Performance review','Director of Paid Media, channel managers','The weekly report: spend vs plan, cost per lead and SQL, pipeline created in Salesforce, self-serve sign-ups, flags','Moves between campaigns inside a channel; what to fix this week'],
+  ['Weekly','Creative review','Paid media, Brand','Results by concept, hook and format; fatigue (rising frequency, falling CTR)','Refresh, retire or scale concepts; briefs for the next round'],
+  ['Monthly','Budget and pacing review','Director of Paid Media, Finance','Spend vs plan for self-serve and enterprise by region, forecast to land, scale / hold / trim calls','Moves between channels within self-serve or enterprise'],
+  ['Monthly','Pipeline readout','Paid media, Marketing Ops, Sales / Revenue Ops','Salesforce pipeline and opportunities by campaign, lead → SQL → opportunity conversion, routing and campaign-tagging issues','What to restructure; handoff and data fixes'],
+  ...(res>0?[['Per test','Test readout','Director of Paid Media, test owner','Result vs control or holdout, sample size, cost','Graduate, stop or extend; release money from the test reserve']]:[]),
+  ['Quarterly','Business review','CMO, Finance, Sales leadership, Director of Paid Media','Pipeline and New ARR vs plan, CAC and payback, lift test reads','Next quarter’s budget, self-serve vs enterprise split by region, test roadmap']];
+ const qStart=mo=>{const s=+(NM().fyStart||1),m=+mo.slice(5,7);return ((m-s+12)%12)%3===0};
+ const cal=months.map(mo=>{const ev=['Budget and pacing review','Pipeline readout'];if(qStart(mo))ev.unshift('Quarterly business review ('+(fyq(mo)||'')+')');
+  rel.filter(x=>x.mo===mo).forEach(x=>ev.push(`Test readout: _test-${x.code} ${x.name}`));
   S.moments.filter(m=>m.month===mo&&m.name).forEach(m=>ev.push(`${m.type==='event'?'Event':'Launch'}: ${m.name}`));return `<tr><td>${monthLabel(mo)}</td><td>${ev.map(esc).join(' · ')}</td></tr>`});
- const INHOUSE=[['Phase 1 · first 90 days','Audit agency buys, fees and data access; own the ad accounts, pixels and naming standard','Agency still buys; in-house team shadows'],
-  ['Phase 2 · months 4–6','Bring paid search and paid social (LinkedIn, Meta) in-house','Agency keeps programmatic and CTV'],
-  ['Phase 3 · months 7–9','Buy programmatic and CTV through a DSP with a managed-service partner','Agency moves to strategy and production support'],
-  ['Phase 4 · months 10–12','In-house center of excellence runs Brand and Growth buying; agency on project retainers only','Review fees saved against team cost']];
- const AI=[['Brief to plan','The hub reads the GTM brief and drafts budgets, channels and copy','Paid media lead reviews and edits'],['Ad copy and variants','AI drafts headlines and body copy to each platform’s limits','Brand reviews voice and claims'],['Pacing alerts','Rules flag sides off pace and channels to scale or trim','Owner decides the move'],['Test readouts','AI summarizes results and significance','Analyst checks the design'],['Trafficking','Tagging sheet with names, UTMs and pixels generated per line','Ad ops QA before launch']];
- const ROLES=[['Head of Paid Media','Strategy, Brand vs Growth Split, budget with Finance, team'],['Growth Marketing Manager · Search','Google and Microsoft search, self-serve signups'],['Growth Marketing Manager · Social','LinkedIn and Meta, pipeline and signups'],['Brand Media Manager','YouTube, CTV, programmatic, brand lift'],['Marketing Analyst','Pacing, MMM inputs, test design and readouts'],['Ad Ops (shared with Marketing Ops)','Trafficking, tagging, QA']];
+ // Team: one manager per group of channels that is actually in the plan
+ const G=[['Paid Search Manager',['google'],'search budgets, keywords, self-serve sign-ups'],['Paid Social Manager',['linkedin','meta','reddit','x'],'audiences, lead forms, social pipeline'],['Video & Programmatic Manager',['youtube','ctv','abm'],'DSP and video buys, brand lift and geo holdouts'],['Partnerships Manager',['trade','creators','events'],'sponsorships, newsletters, creators, event packages']];
+ const ROLES=[['Director of Paid Media','Strategy, budget and pacing with Finance, self-serve vs enterprise split, test reserve, team'],...G.filter(g=>has(g[1]).length).map(g=>[g[0],nm(g[1])+': '+g[2]]),
+  ['Marketing Ops','Salesforce campaigns and attribution, UTM standard and audit, lead routing'],['Marketing Analyst','Weekly report, pacing, test design and readouts']];
+ const AI=[['Brief to plan','Fill from text drafts budgets, channels and dates from a GTM brief','Director of Paid Media reviews'],['Ad copy','Draft copy with Claude writes headlines and body copy to each platform’s limits','Brand reviews voice and claims'],['UTMs','UTM builder appends tags to your base for every line; the UTM audit checks what’s live','Ad managers fix anything flagged'],['Weekly report','Summarizes the week and drafts the email, with flags for anything off plan','Director of Paid Media edits before sending']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
- ${head(vname(R),'Operating Rhythm','The forums that run this plan, a calendar for the flight, the move from agency to an in-house center of excellence, the team and the steps where AI does the first draft.')}
+ ${head(vname(R),'Operating Rhythm','The meetings that run this plan, a calendar for the flight, the team for the channels you picked and the steps where the hub does the first draft.')}
  ${tbl([['Cadence'],['Forum'],['Who'],['Inputs'],['Decides']],FORUMS.map(r=>`<tr>${r.map((x,i)=>`<td>${i===1?'<strong>'+esc(x)+'</strong>':esc(x)}</td>`).join('')}</tr>`))}
  <div><h3 style="font-size:15px;margin-bottom:6px">Flight calendar</h3>${tbl([['Month'],['Reviews, readouts and moments']],cal)}</div>
- <div class="cols"><div><h3 style="font-size:15px;margin-bottom:6px">Agency to in-house</h3>${tbl([['Phase'],['What moves'],['Agency role']],INHOUSE.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
- <div><h3 style="font-size:15px;margin-bottom:6px">Team and owners</h3>${tbl([['Role'],['Owns']],ROLES.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div></div>
- <div><h3 style="font-size:15px;margin-bottom:6px">AI-assisted workflows</h3>${tbl([['Step'],['What AI does'],['Human check']],AI.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Team and owners</h3>${tbl([['Role'],['Owns']],ROLES.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Where the hub drafts first</h3>${tbl([['Step'],['What it does'],['Human check']],AI.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
  </div>`}
 
 /* ---------- Plan Checks ---------- */
