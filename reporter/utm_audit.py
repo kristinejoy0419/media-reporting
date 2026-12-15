@@ -812,7 +812,7 @@ SAMPLE_NEW_ADS = {"g124", "m331", "r811", "d712"}   # sample ads shown as "new t
 # ---- UTM repository: every tagged URL the audit has seen, kept after the ads stop ----
 REPO_COLUMNS = ["Status", "Platform", "Campaign", "utm_campaign", "utm_source", "utm_medium", "utm_content",
                 "utm_term", "Landing page", "URL", "First seen", "Last seen", "Ads", "Weekly spend (last seen)",
-                "Audit result"]
+                "Audit result", "Test"]
 _REPO_KEY = ["Platform", "Campaign", "URL"]
 
 
@@ -823,8 +823,14 @@ def _utm_params(url: str) -> dict[str, str]:
             if k.lower().startswith("utm_")}
 
 
+def is_test(campaign: str, utm_campaign: str, marker: str = "_test") -> bool:
+    """A test-and-learn line carries the marker (default ``_test``) in its utm_campaign or campaign name."""
+    m = (marker or "_test").lower()
+    return m in str(utm_campaign or "").lower() or m in str(campaign or "").lower()
+
+
 def update_repository(existing: pd.DataFrame | None, result: AuditResult, today: date,
-                      covered: set[str] | None = None) -> pd.DataFrame:
+                      covered: set[str] | None = None, test_marker: str = "_test") -> pd.DataFrame:
     """Merge this scan into the repository: new URLs are added, seen ones get today's date.
 
     URLs from earlier scans that weren't seen now are marked Ended, but only on platforms this
@@ -842,6 +848,8 @@ def update_repository(existing: pd.DataFrame | None, result: AuditResult, today:
             "Weekly spend (last seen)": u["est_weekly_spend"].round(0),
             "Audit result": u["status"].map({"pass": "Pass", "fix": "Fix ready", "review": "Needs review"}).fillna(u["status"]),
         })
+        now["Test"] = ["Yes" if is_test(c, d.get("utm_campaign", ""), test_marker) else ""
+                       for c, d in zip(u["campaign_name"], p)]
     if existing is None or existing.empty:
         return now.reset_index(drop=True)
     old = existing.reindex(columns=REPO_COLUMNS).astype(object).fillna("")
@@ -891,7 +899,8 @@ def save_repository(settings, result: AuditResult, covered: set[str], use_sheet:
         except Exception:  # noqa: BLE001 - fall back to the local file
             log.exception("Couldn't read the UTM repository tab; using the local copy")
             ws = None
-    repo = update_repository(existing, result, date.today(), covered)
+    marker = (settings.raw.get("utm_repository") or {}).get("test_marker") or "_test"
+    repo = update_repository(existing, result, date.today(), covered, marker)
     path.parent.mkdir(parents=True, exist_ok=True)
     repo.to_csv(path, index=False)
     if ws is not None:

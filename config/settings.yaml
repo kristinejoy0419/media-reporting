@@ -192,6 +192,9 @@ utm_fixes:
 utm_repository:
   tab: UTM repository
   file: state/utm_repository.csv
+  # Test-and-learn lines carry this in utm_campaign or the campaign name (e.g.
+  # fy27q4_na_abm_test-t01); the repository flags them in its "Test" column.
+  test_marker: _test
 
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs

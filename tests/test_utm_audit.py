@@ -362,3 +362,19 @@ def test_repository_adds_updates_and_ends():
     # A Google-only scan doesn't end LinkedIn URLs.
     third = update_repository(first.astype(str), res([a]), date(2026, 12, 8), {"google_ads"})
     assert third.loc[third["Campaign"] == "ABM", "Status"].item() == "Live"
+
+
+def test_repository_flags_test_lines():
+    from datetime import date
+
+    import pandas as pd
+
+    from reporter.utm_audit import AuditResult, update_repository
+
+    r = AuditResult.__new__(AuditResult)
+    r.urls = pd.DataFrame([
+        ["LinkedIn", "Conversation Ads _test-t01", "https://x.com/?utm_campaign=fy27q4_na_abm_test-t01", "x.com/", 1, 1, 10.0, "pass"],
+        ["LinkedIn", "ABM", "https://x.com/?utm_campaign=fy27q4_na_abm", "x.com/", 1, 1, 10.0, "pass"],
+    ], columns=["platform_label", "campaign_name", "final_url", "landing_page", "active_ads", "ads", "est_weekly_spend", "status"])
+    out = update_repository(None, r, date(2026, 12, 1))
+    assert dict(zip(out["Campaign"], out["Test"])) == {"Conversation Ads _test-t01": "Yes", "ABM": ""}
