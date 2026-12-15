@@ -55,13 +55,13 @@ def test_template_tracker_without_campaign_column(named_tax):
     from reporter.utm_audit import tracker_from_frame
     df = pd.DataFrame([{"landing_page": "https://www.yourco.com/demo", "utm_source": "google", "utm_medium": "cpc",
                         "region": "americas", "utm_campaign": GOOD_CAMPAIGN, "utm_content": GOOD_CONTENT,
-                        "sfdc_campaign_id": "7015G000001abcDQAA", "salesforce_campaign_name": "Demo Request 2027",
+                        "sfdc_campaign_id": "7015G000001abcDQAA", "sf_lead_source_asset": "Demo Request 2027",
                         "tracking_url": "x", "check": "OK"},
                        {"utm_source": "", "utm_campaign": ""}])
     t = tracker_from_frame(df, named_tax)
     assert len(t) == 1 and t.loc[0, "campaign"] == GOOD_CAMPAIGN and t.loc[0, "platform"] == "google_ads"
     assert t.loc[0, "utm_content"] == GOOD_CONTENT and t.loc[0, "sfdc_campaign_id"] == "7015G000001abcDQAA"
-    assert t.loc[0, "salesforce_campaign_name"] == "Demo Request 2027"
+    assert t.loc[0, "sf_lead_source_asset"] == "Demo Request 2027"
 
 
 def codes(check):

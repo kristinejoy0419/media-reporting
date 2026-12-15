@@ -186,7 +186,7 @@ utm_taxonomy:
 # campaigns with no live ads are listed. Columns: utm_source, utm_medium,
 # utm_campaign, utm_content, landing_page, and optionally campaign (the ad
 # platform's campaign name; without it, utm_campaign is the campaign name, as in
-# the UTM tracker template), sfdc_campaign_id and salesforce_campaign_name
+# the UTM tracker template), sfdc_campaign_id and sf_lead_source_asset
 # (see examples/utm_tracker_example.csv).
 # Either a CSV in this repo, or a Google Sheet: set UTM_TRACKER_SHEET_ID and
 # share the sheet with the service account.
