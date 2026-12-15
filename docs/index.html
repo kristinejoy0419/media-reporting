@@ -731,6 +731,7 @@ function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-
 let PLAN_ON=planChannels(),PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null;
 function refreshPlan(){PLAN_ON=planChannels();PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null}
 let ROWS=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)), FILTERED=false;
+function mktoOn(){try{const i=CONNS.findIndex(k=>k.n==='Marketo');return i<0||CONN_ON[i]}catch(e){return true}}
 function sum(rows,k){return rows.reduce((a,r)=>a+r[k],0)}
 const OWNERS=['Unassigned','Me','@paid-search','@paid-social','@marketing-ops','@web-team','#paid-media'];
 const REPLIES={'@paid-search':'On it. Adding negatives and pulling the search terms report this morning.','@paid-social':'Seen. That cap was raised by mistake, resetting it now.','@marketing-ops':'Looking now. Will submit a test lead and report back.','@web-team':'Checking the form deploy from last week.','#paid-media':'Thanks, one of us will pick this up today.'};
@@ -810,7 +811,7 @@ function render(){
    `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opp${op===1?'':'s'}</span></div>`+
    `<div class="tile"><span class="k">Cost per opportunity</span><span class="v">${op?usd(sp/op):'–'}</span><span class="tf">${op?`${op} opp${op===1?'':'s'} · ${(pi/sp).toFixed(1)}× pipeline per $1`:'no opportunities in this pull'}</span></div>`+
    (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
-   (()=>{const n=R.reduce((a,r)=>a+r.conv,0),ok=R.reduce((a,r)=>a+Math.round(r.conv*r.sf.sync),0),q=n?ok/n:0;return `<div class="tile${q&&q<.95?' warn':''}"><span class="k">Leads in Salesforce</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf" title="Platform leads matched to a Salesforce lead or contact. The gap is usually leads merged into an existing record, not yet synced from Marketo, a sync error, or filtered (spam, test).">${n?`${ok.toLocaleString()} of ${n.toLocaleString()} platform leads matched`+((n-ok)>0?(()=>{const g=n-ok,a=Math.ceil(g/2),b=Math.ceil((g-a)/2),c=g-a-b;return ` · ${g} unmatched: ${[a&&a+' waiting on Marketo sync',b&&b+' filtered (spam/test)',c&&c+' sync error'].filter(Boolean).join(', ')}`})():''):'no leads in this pull'}</span></div>`})()+
+   (()=>{const n=R.reduce((a,r)=>a+r.conv,0),ok=R.reduce((a,r)=>a+Math.round(r.conv*r.sf.sync),0),q=n?ok/n:0;return `<div class="tile${q&&q<.95?' warn':''}"><span class="k">Leads in Salesforce</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf" title="Platform leads matched to a Salesforce lead or contact. The gap is usually leads merged into an existing record, not yet synced from Marketo, a sync error, or filtered (spam, test).">${n?`${ok.toLocaleString()} of ${n.toLocaleString()} platform leads matched`+((n-ok)>0?(!mktoOn()?` · ${n-ok} unmatched · connect Marketo to see why`:(()=>{const g=n-ok,a=Math.ceil(g/2),b=Math.ceil((g-a)/2),c=g-a-b;return ` · ${g} unmatched: ${[a&&a+' waiting on Marketo sync',b&&b+' filtered (spam/test)',c&&c+' sync error'].filter(Boolean).join(', ')}`})()):''):'no leads in this pull'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
@@ -895,6 +896,7 @@ const CONNS=[
  {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_box_ads',scope:'adsread',c:'m'},
  {n:'Salesforce',how:'Log in with Salesforce',acct:'yourco.my.salesforce.com · Opportunity',scope:'Read-only API user',c:'l'},
  {n:'BigQuery',how:'Google service account',acct:'Dataset paid_media.weekly',scope:'Write to this dataset only',c:'g'},
+ {n:'Marketo',how:'Read-only API user (client ID + secret from Marketing Ops)',acct:'Lead sync status and activity · matches platform leads to Salesforce',scope:'Read-only: leads, activities. Never writes',c:'l'},
  {n:'X Ads',how:'Sign in with X',acct:'Ad account 18ce54abc',scope:'Read-only analytics',c:'l'},
  {n:'6sense',how:'API token',acct:'ABM display campaigns',scope:'Read-only reporting',c:'g'},
  {n:'Direct buys',how:'Upload invoices (CSV) or a Google Sheet',acct:'Trade press, newsletters, podcasts, creators, events',scope:'Spend only; results come through UTMs in Salesforce',c:'m'},
@@ -903,7 +905,7 @@ const CONNS=[
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
-  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|6sense|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|6sense|Marketo|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
    $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;
@@ -911,7 +913,7 @@ function renderConns(){
   if(typeof schedLabel==='function'&&$('#sched-chip'))try{schedLabel()}catch(e){}
 }
 $('#conns').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;
-  if(CONN_ON[i]){CONN_ON[i]=false;renderConns();setTimeout(()=>{CONN_ON[i]=true;renderConns()},1200)}else{CONN_ON[i]=true;renderConns()}};
+  if(CONN_ON[i]){CONN_ON[i]=false;renderConns();render();setTimeout(()=>{CONN_ON[i]=true;renderConns();render()},1200)}else{CONN_ON[i]=true;renderConns();render()}};
 renderConns();
 schedLabel();
 function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src;
