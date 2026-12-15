@@ -1159,12 +1159,12 @@ function renderInputs(){
 }
 // Self-serve vs enterprise share of each region's budget (default 40% self-serve)
 const ssOf=m=>m&&m.ss!=null&&m.ss!==''?Math.min(100,Math.max(0,+m.ss))/100:0.4;
-function renderSse(){const box=$('#sse-list');if(!box)return;const t=bTier(),total=+S.budgets[TIERS[t]]||0,on=S.markets.filter(m=>m.on&&+m.weight>0),ws=sum(on.map(m=>+m.weight))||1;
+function renderSse(){const box=$('#sse-list');if(!box)return;const t=bTier(),total=+S.budgets[TIERS[t]]||0,tl=Math.min(1,Math.max(0,+splitOf().tl||0)),media=total*(1-tl),on=S.markets.filter(m=>m.on&&+m.weight>0),ws=sum(on.map(m=>+m.weight))||1;
  if(!on.length){box.innerHTML='<div class="note">Add regions under Markets first.</div>';$('#sse-tot').innerHTML='';return}
  let tS=0,tE=0;
- box.innerHTML=`<div class="li sse note"><span>Region</span><span class="n">Self-serve %</span><span class="n">Self-serve $</span><span class="n">Enterprise $</span></div>`+on.map(m=>{const b=total*(+m.weight)/ws,ss=ssOf(m);tS+=b*ss;tE+=b*(1-ss);const i=S.markets.indexOf(m);
+ box.innerHTML=`<div class="li sse note"><span>Region</span><span class="n">Self-serve %</span><span class="n">Self-serve $</span><span class="n">Enterprise $</span></div>`+on.map(m=>{const b=media*(+m.weight)/ws,ss=ssOf(m);tS+=b*ss;tE+=b*(1-ss);const i=S.markets.indexOf(m);
   return `<div class="li sse"><span title="${esc(m.name)}: ${money(b)}">${esc(m.name)}</span><input type="number" min="0" max="100" step="5" id="ss-${i}" value="${Math.round(ss*100)}" aria-label="${esc(m.name)} self-serve %"><span class="n">${money(b*ss)}</span><span class="n">${money(b*(1-ss))}</span></div>`}).join('');
- $('#sse-tot').innerHTML=`<span>Self-serve ${money(tS)} (${total?Math.round(tS/total*100):0}%)</span><span>Enterprise ${money(tE)} (${total?100-Math.round(tS/total*100):0}%)</span>`;
+ const pS=total?Math.round(tS/total*100):0,pR=Math.round(tl*100);$('#sse-tot').innerHTML=`<span>Self-serve ${money(tS)} (${pS}%) · Enterprise ${money(tE)} (${100-pS-pR}%) · Test reserve ${money(total*tl)} (${pR}%)</span><span>= 100% of ${money(total)}</span>`;
  on.forEach(m=>{const el=$('#ss-'+S.markets.indexOf(m));if(el)el.onchange=()=>{m.ss=Math.min(100,Math.max(0,+el.value||0));renderSse();changed()}})}
 /* budget fields: show $ for the version picked on the right; typing $ rewrites the weights */
 const bTier=()=>UI.tier===3?1:UI.tier;

@@ -135,31 +135,33 @@ function bgPacing(R){const months=R.months,by={brand:months.map(()=>0),self:mont
  R.lines.forEach(l=>{const c=(chSide[l.c.id]=chSide[l.c.id]||{brand:0,self:0,pipe:0,t:0});c[l.side]+=l.budget;c.t+=l.budget});
  R.flightRows.forEach(fr=>{const c=chSide[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>SIDES.forEach(k=>by[k][i]+=v*c[k]/c.t))});
  return {months,by}}
-const GSIDES=['ss','ent'],GSIDENAME={ss:'Self-serve',ent:'Enterprise'};
-function govPacing(R){const months=R.months,by={ss:months.map(()=>0),ent:months.map(()=>0)},ch={},reg={};
+const GSIDES=['ss','ent','res'],GSIDENAME={ss:'Self-serve',ent:'Enterprise',res:'Test reserve'};
+function govPacing(R){const months=R.months,by={ss:months.map(()=>0),ent:months.map(()=>0),res:months.map(()=>0)},ch={},reg={};
  R.lines.forEach(l=>{const m=S.markets.find(x=>x.id===l.m?.id)||l.m,ss=ssOf(m),c=(ch[l.c.id]=ch[l.c.id]||{ss:0,ent:0,t:0});c.ss+=l.budget*ss;c.ent+=l.budget*(1-ss);c.t+=l.budget;
   const r=(reg[m?.name||'—']=reg[m?.name||'—']||{ss:0,ent:0,pct:ss});r.ss+=l.budget*ss;r.ent+=l.budget*(1-ss)});
- R.flightRows.forEach(fr=>{const c=ch[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>GSIDES.forEach(k=>by[k][i]+=v*c[k]/c.t))});
- return {months,by,reg}}
-function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg}=govPacing(R),SIDES=GSIDES,SIDENAME=GSIDENAME,A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
+ R.flightRows.forEach(fr=>{const c=ch[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>['ss','ent'].forEach(k=>by[k][i]+=v*c[k]/c.t))});
+ // the test & learn reserve is its own line, phased like the media so tests run alongside it
+ const mt=months.map((_,i)=>by.ss[i]+by.ent[i]),ms=mt.reduce((a,b)=>a+b,0)||1,res=R.split.reserve||0;mt.forEach((v,i)=>by.res[i]=res*v/ms);
+ return {months,by,reg,res}}
+function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res}=govPacing(R),SIDES=GSIDES,SIDENAME=GSIDENAME,A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
  const act=(mo,k)=>{const v=A[mo]?.[k];return v==null||v===''?null:+v};
  const rows=[],tot={plan:0,act:0,land:0};
  months.forEach((mo,i)=>{const plan=sum(SIDES.map(k=>by[k][i]));const cells=SIDES.map(k=>{const a=act(mo,k);return `<td class="n"><span class="sub2">${money(by[k][i])}</span><input class="rate bg-act" type="number" min="0" step="1000" data-mo="${mo}" data-k="${k}" value="${a==null?'':a}" placeholder="actual" aria-label="${SIDENAME[k]} actual ${monthLabel(mo)}"></td>`});
   const as=SIDES.map(k=>act(mo,k)),has=as.some(x=>x!=null),aSum=sum(as.map((x,j)=>x==null?by[SIDES[j]][i]:x)),v=has&&plan?(aSum-plan)/plan:null;
   tot.plan+=plan;tot.land+=has?aSum:plan;if(has)tot.act+=aSum;
   rows.push(`<tr><td>${monthLabel(mo)}</td>${cells.join('')}<td class="n">${money(plan)}</td><td class="n">${v==null?'<span class="sub2">—</span>':`<span class="chip ${Math.abs(v)*100>B.tol?'over':'aw'}">${v>=0?'+':'−'}${Math.abs(Math.round(v*100))}%</span>`}</td></tr>`)});
- const media=R.split.media,landVar=media?(tot.land-media)/media:0;
+ const media=R.split.media+(R.split.reserve||0),landVar=media?(tot.land-media)/media:0;
  const gi=(k,l,u,step)=>`<label class="bg-f">${l}<span><input class="rate bg-in" type="number" min="0" step="${step}" data-k="${k}" data-scale="1" value="${B[k]}">${u}</span></label>`;
  const RIGHTS=[['Move money between placements in a channel','Channel owner','Weekly','Inside the channel budget'],['Move money between channels on the same side','Head of Growth Marketing','Monthly','Up to 15% of the side'],['Release the test & learn reserve','Head of Growth Marketing with the test owner','Per test readout','A winning test cell scales into its channel'],['Change the self-serve vs enterprise split','Head of Paid Media with Sales and Finance','Quarterly','After an MMM refresh or brand lift readout'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside tolerance']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
  ${head(vname(R),'Budget Governance',`Monthly pacing for self-serve and enterprise against the plan (split per region in the left rail), a forecast to land, the guardrails that trigger a change, and who can move money. Type actuals as they land (from Finance or the platforms); months without actuals forecast at plan.`)}
  <div class="tiles">
-  <div class="tile"><span class="v">${money(media)}</span><span class="k">Media plan (after ${money(R.split.reserve)} reserve)</span></div>
+  <div class="tile"><span class="v">${money(media)}</span><span class="k">Total budget · ${money(R.split.media)} media + ${money(res)} test reserve (${media?Math.round(res/media*100):0}%)</span></div>
   <div class="tile"><span class="v">${money(tot.act)}</span><span class="k">Spent so far (months with actuals)</span></div>
   <div class="tile ${Math.abs(landVar)*100>B.tol?'warn':''}"><span class="v">${money(tot.land)}</span><span class="k">Forecast to land · ${Math.round(landVar*100)===0?'on plan':(landVar>0?'+':'−')+Math.abs(Math.round(landVar*100))+'% vs plan'}</span></div>
  </div>
- ${tbl([['Region'],['Self-serve %',1],['Self-serve',1],['Enterprise',1]],Object.entries(reg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${Math.round(r.pct*100)}%</td><td class="n">${money(r.ss)}</td><td class="n">${money(r.ent)}</td></tr>`))}
- ${tbl([['Month'],['Self-serve',1],['Enterprise',1],['Plan',1],['Variance',1]],rows,`<tr><td><strong>Total</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k]))}</td>`).join('')}<td class="n">${money(tot.plan)}</td><td></td></tr>`)}
+ ${tbl([['Region'],['Self-serve %',1],['Self-serve',1],['Enterprise',1]],Object.entries(reg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${Math.round(r.pct*100)}%</td><td class="n">${money(r.ss)}</td><td class="n">${money(r.ent)}</td></tr>`).concat([`<tr><td>Test reserve (all regions)</td><td class="n">—</td><td class="n" colspan="2">${money(res)}</td></tr>`,`<tr class="tot"><td><strong>Total = 100%</strong></td><td></td><td class="n" colspan="2"><strong>${money(R.split.media+res)}</strong></td></tr>`]))}
+ ${tbl([['Month'],['Self-serve',1],['Enterprise',1],['Test reserve',1],['Plan',1],['Variance',1]],rows,`<tr><td><strong>Total</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k]))}</td>`).join('')}<td class="n">${money(tot.plan)}</td><td></td></tr>`)}
  <div class="btns"><button class="btn sm ghost" type="button" id="bg-act-clear">Clear actuals for this version</button></div>
  <div><h3 style="font-size:15px;margin-bottom:6px">Guardrails</h3><div class="bg-fields">${gi('tol','Pacing tolerance ±','%',1)}${gi('scaleAt','Scale when next $ returns ≥','×',0.1)}${gi('trimAt','Trim when next $ returns <','×',0.1)}${gi('ltvTarget','3-year contribution per $ target','×',0.5)}</div>
  <p class="note">Common practice: review pacing weekly, act when self-serve or enterprise is more than ±10% off plan two weeks running, and keep 10–15% of the budget for tests.</p></div>
