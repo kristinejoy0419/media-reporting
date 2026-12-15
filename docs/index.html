@@ -100,11 +100,11 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
-#tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
+#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1300px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:1100px){#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .tile .k{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .tile .v{font-family:var(--f-display);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
@@ -567,11 +567,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="src">
             <span>Overspend: above weekly budget by</span><span>10%+</span>
             <span>Underspend: below weekly budget by</span><span>25%+</span>
-            <span>CPA spike: above baseline by</span><span>30%+</span>
+            <span>CPL spike: above baseline by</span><span>30%+</span>
             <span>Conversion rate drop: below baseline by</span><span>25%+</span>
             <span>CTR drop: below baseline by</span><span>30%+</span>
             <span>Pipeline, last 4 weeks vs usual: below by</span><span>40%+</span>
-            <span>Skip CPA and CVR rules under</span><span>20 conv/wk</span>
+            <span>Skip CPL and CVR rules under</span><span>20 leads/wk</span>
           </div>
           <div class="note">Thresholds live in config/settings.yaml. Budgets in config/budgets.yaml.</div>
         </div>
@@ -597,7 +597,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <nav class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="draft">Paid media draft</button>
         <button role="tab" aria-selected="false" data-tab="score">Scorecard</button>
-        <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPA</button>
+        <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPL</button>
         <button role="tab" aria-selected="false" data-tab="mix">Channel mix</button>
       </nav>
       <div class="segbar"><div class="seg" role="tablist" aria-label="Segment" id="seg-tog"><button role="tab" aria-selected="true" data-seg="all">All campaigns</button><button role="tab" aria-selected="false" data-seg="ss">Self-serve</button><button role="tab" aria-selected="false" data-seg="ent">Enterprise</button></div><span class="note" id="seg-note">Segment comes from the Salesforce opportunity (self-serve vs enterprise), the same split as Planning.</span></div>
@@ -611,7 +611,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ctx note" id="draft-note" hidden>This draft covers the full pull. Claude rewrites it for your UTM selection on the next run.
         </div>
         <div class="draft">
-          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$82,688</b> (+11% vs average), including $2,160 of test reserve spend (<code>_test-t01</code>), with <b>1,154 conversions</b> (−13%) and <b>$331,904</b> in new pipeline (+22%), about 4× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPA more than doubled.</p></div>
+          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$82,688</b> (+11% vs average), including $2,160 of test reserve spend (<code>_test-t01</code>), with <b>1,154 conversions</b> (−13%) and <b>$331,904</b> in new pipeline (+22%), about 4× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPL more than doubled.</p></div>
           <div class="blk full">
             <div class="fh"><h3>Flagged this week</h3><span class="chip over" id="flag-hint">4 open</span></div>
             <div class="flaggrid" id="flags"></div>
@@ -619,15 +619,15 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="blk">
             <h3>What changed</h3>
             <ul contenteditable="true">
-              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPA rose 112% to $119.29 against a 6-week average of $56.40, and conversion rate fell 52% to 5.54%.</li>
-              <li><b>Search - Non-Brand</b> (Google Ads): CPA rose 83% to $142.73 against $78.06.</li>
+              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPL rose 112% to $119.29 against a 6-week average of $56.40, and conversion rate fell 52% to 5.54%.</li>
+              <li><b>Search - Non-Brand</b> (Google Ads): CPL rose 83% to $142.73 against $78.06.</li>
               <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $16,352 against $9,450.</li>
             </ul>
           </div>
           <div class="blk">
             <h3>Likely reasons</h3>
             <ul contenteditable="true">
-              <li>Ebook form: a broken form or tracking tag, a landing page change, or creative fatigue. CPA and conversion rate moved together, which points at the form.</li>
+              <li>Ebook form: a broken form or tracking tag, a landing page change, or creative fatigue. CPL and conversion rate moved together, which points at the form.</li>
               <li>Non-Brand Search: rising CPCs from auction competition, or weaker conversion after a landing page change.</li>
               <li>Lookalike: a budget or bid cap change, or automated bidding expanding delivery.</li>
             </ul>
@@ -661,10 +661,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       </section>
 
       <section class="panel" data-panel="pace" hidden>
-        <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPA</h2></div></div>
+        <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPL</h2></div></div>
         <div class="cols">
           <div class="bars" id="pacing"><h3>Weekly budget pacing</h3><div class="legend"><span><i style="background:var(--accent)"></i>On plan</span><span><i style="background:var(--over)"></i>Over 110%</span><span><i style="background:var(--ink);width:2px"></i>100% of budget</span></div></div>
-          <div class="bars" id="cpa"><h3>CPA vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPA spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
+          <div class="bars" id="cpa"><h3>CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
         </div>
       </section>
 
@@ -699,8 +699,8 @@ const C=[
  {p:'Meta',c:'Webinar Promo - Q4',seg:'ss',lq:0.97,spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
- {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPL spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
+ {c:'Search - Non-Brand',p:'Google Ads',rule:'CPL spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
  {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$16,352 spent vs a $9,450 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $1,350 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
@@ -788,9 +788,10 @@ function render(){
   const d=(full,txt)=>FILTERED?`<span class="tf">${txt}</span>`:full;
   $('#tiles').innerHTML=
    `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.length+' campaigns')}</div>`+
-   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
-   `<div class="tile"><span class="k">Blended CPA</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
+   `<div class="tile"><span class="k">Total leads</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
+   `<div class="tile"><span class="k">CPL</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
    `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opps</span></div>`+
+   `<div class="tile"><span class="k">Cost per opportunity</span><span class="v">${op?usd(sp/op):'–'}</span><span class="tf">${op?`${op} opps · ${(pi/sp).toFixed(1)}× pipeline per $1`:'no opportunities in this pull'}</span></div>`+
    (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
    (()=>{const L=R.filter(r=>r.conv),n=L.reduce((a,r)=>a+r.conv,0),ok=L.reduce((a,r)=>a+r.conv*r.lq,0),q=n?ok/n:0,lo=L.slice().sort((a,b)=>a.lq-b.lq)[0];return `<div class="tile${q&&q<.9?' warn':''}"><span class="k">Paid lead quality</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf">${n?`of ${n.toLocaleString()} leads in Salesforce with persona + region${lo&&lo.lq<.9?` · low: ${esc(lo.p+' '+lo.c.split(' - ')[0])} ${Math.round(lo.lq*100)}%`:''}`:'no leads in this pull'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
@@ -798,7 +799,7 @@ function render(){
   $('#draft-note').hidden=!FILTERED;
 
   // scorecard
-  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Conv.</th><th class="n">CPA</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Share of paid leads that reached Salesforce with persona and region filled">Lead quality</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Share of paid leads that reached Salesforce with persona and region filled">Lead quality</th></tr></thead><tbody>';
   let last='',T={spend:0,imp:0,clk:0,conv:0,opps:0,pipe:0,bud:0};
   R.forEach(r=>{
     if(r.p!==last){h+=`<tr class="grp"><td colspan="13">${r.p} <span class="note">utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
@@ -809,7 +810,7 @@ function render(){
   if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.lq,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
 
-  // pacing (scale 0..180%) and CPA
+  // pacing (scale 0..180%) and CPL
   document.querySelectorAll('#pacing .brow,#cpa .brow,#cpa .note').forEach(e=>e.remove());
   $('#pacing').insertAdjacentHTML('beforeend',R.map(r=>{const p=r.spend/r.bud,w=Math.min(p/1.8,1)*100;return `<div class="brow" title="${usd(r.spend)} of ${usd(r.bud)}"><span class="lab">${esc(r.c)}</span><span class="track"><span class="fill${p>1.10?' over':''}" style="width:${w}%"></span><span class="mark" style="left:${100/1.8}%"></span></span><span class="val">${Math.round(p*100)}%</span></div>`}).join(''));
   const CMAX=Math.max(1,...R.map(r=>Math.max(r.cpa,r.cpab)))*1.05;
