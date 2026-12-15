@@ -1093,10 +1093,12 @@ function renderInputs(){
    $('#nm-file-note').textContent=hit?'Used '+f.name:'No URL or UTMs found in '+f.name;if(hit){N.base=hit;const B=BASE();if(B.url)S.landing=B.url;renderInputs();changed()}nf.value=''};
   on.onchange=e=>{N.on=e.target.checked;renderInputs();changed()};$('#nm-region').onchange=e=>{N.region=e.target.value;renderInputs();changed()};$('#nm-fy').onchange=e=>{N.fyStart=+e.target.value;renderInputs();changed()}}}
  bindSimple();renderCopyInputs();
- const plU={};CH.forEach(c=>c.pl.forEach(p=>{const us=typeof p.units==='function'?[...new Set(S.markets.flatMap(m=>p.units(m)))]:p.units;us.forEach(u=>(plU[u]=plU[u]||new Set()).add(c.name+' · '+p.name))}));
+ // Only the channels checked in section 7: their units show here (on by default); other channels' units stay hidden until the channel is checked
+ const plU={};CH.filter(c=>S.channels[c.id]&&S.channels[c.id].on).forEach(c=>c.pl.forEach(p=>{const us=typeof p.units==='function'?[...new Set(S.markets.flatMap(m=>p.units(m)))]:p.units;us.forEach(u=>(plU[u]=plU[u]||new Set()).add(c.name+' · '+p.name))}));
  const grpsOf=us=>{const by={};us.forEach(u=>(by[specSig(u)]=by[specSig(u)]||[]).push(u));return Object.values(by)};
  UI.ug=UI.ug||{};
- $('#fmt-list').innerHTML=UNIT_GROUPS.map(([g,us],gi)=>{const G=grpsOf(us),on=G.filter(grp=>grp.every(u=>variantsOf(u).length)).length;
+ const UG_ON=UNIT_GROUPS.map((x,gi)=>[x,gi]).filter(([[,us]])=>us.some(u=>plU[u]));
+ $('#fmt-list').innerHTML=(UG_ON.length?'':'<div class="note">Check a channel in section 7 to see its ad units.</div>')+UG_ON.map(([[g,us0],gi])=>{const us=us0.filter(u=>plU[u]),G=grpsOf(us),on=G.filter(grp=>grp.every(u=>variantsOf(u).length)).length;
   return `<details class="ugrp" data-g="${gi}" ${UI.ug[gi]?'open':''}><summary><span>${esc(g)}</span><span class="note">${on} of ${G.length} unit${G.length>1?'s':''} on</span></summary><div class="ugbody">`+G.map(grp=>{const U=UNITS[grp[0]],id=grp.join('+'),pls=[...new Set(grp.flatMap(u=>[...(plU[u]||[])]))],n=pls.length,nv=U.variants.length,uon=grp.every(unitOn),von=uon?U.variants.filter(v=>sizeOn(grp[0],v)).length:0;
    return `<div class="li per unit"><input type="checkbox" id="un-${id}" ${uon?'checked':''} data-partial="${uon&&nv>1&&von<nv?1:''}" title="${nv>1?'Select the whole package (all sizes)':''}" aria-label="Include ${esc(grp.map(u=>UNITS[u].name).join(', '))}"><div style="display:flex;flex-direction:column;min-width:0;gap:2px">
     <label for="un-${id}"><strong style="font-weight:600">${grp.map(u=>esc(UNITS[u].name)).join(' + ')}</strong></label>
@@ -1105,7 +1107,7 @@ function renderInputs(){
     ${nv>1?`<div class="sizes">${U.variants.map((v,vi)=>`<label class="sz"><input type="checkbox" id="sz-${id}-${vi}" ${uon&&sizeOn(grp[0],v)?'checked':''}>${esc(v)}</label>`).join('')}</div>`:`<span class="note spec">${esc(U.variants[0])}</span>`}
     <span class="note spec">${[U.files,U.max!=='—'&&U.max?'max '+U.max:'',U.length!=='—'?U.length:''].filter(x=>x&&x!=='—').map(esc).join(' · ')}</span></div></div>`}).join('')+'</div></details>'}).join('');
  $$('#fmt-list details.ugrp').forEach(d=>d.ontoggle=()=>{UI.ug[d.dataset.g]=d.open;save()});
- UNIT_GROUPS.forEach(([,us])=>grpsOf(us).forEach(grp=>{const id=grp.join('+');
+ UG_ON.forEach(([[,us0]])=>grpsOf(us0.filter(u=>plU[u])).forEach(grp=>{const id=grp.join('+');
   // the unit box picks the whole package (every size); size chips pick sizes one by one
   const ub=document.getElementById('un-'+id),V=UNITS[grp[0]].variants;if(ub.dataset.partial)ub.indeterminate=true;
   const allSizes=on=>{S.vOff=S.vOff||{};grp.forEach(u=>V.forEach(v=>{if(on)delete S.vOff[u+'|'+v];else S.vOff[u+'|'+v]=true}))};
