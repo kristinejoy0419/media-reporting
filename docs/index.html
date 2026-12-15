@@ -100,11 +100,11 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
-#tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
+#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.sfbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1100px){#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .tile .k{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .tile .v{font-family:var(--f-display);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
@@ -352,9 +352,6 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <h3>UTMs to pull</h3>
         <div class="f"><span>utm_source</span>
           <div class="pills" id="src-pills">
-            <label class="pill"><input type="checkbox" value="google" checked>google</label>
-            <label class="pill"><input type="checkbox" value="linkedin" checked>linkedin</label>
-            <label class="pill"><input type="checkbox" value="facebook" checked>facebook</label>
           </div>
         </div>
         <label class="f" for="utm-campaign">utm_campaign <span class="faint">contains, comma-separated</span>
@@ -362,11 +359,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         </label>
         <div class="row2">
           <label class="f" for="utm-medium">utm_medium
-            <select id="utm-medium"><option value="">Any</option><option value="cpc">cpc</option><option value="paid_social">paid_social</option></select>
+            <select id="utm-medium"><option value="">Any</option></select>
           </label>
           <div class="f"><span>Date range</span><span class="rng-ro" id="setup-range"></span></div>
         </div>
-        <span class="note" id="pull-note">Pulling all paid UTMs: 9 campaigns.</span>
+        <span class="note" id="pull-note">Pulling all paid UTMs: 18 campaigns.</span>
       </div>
 
       <div class="btns"><button class="btn dark" id="pull">Run report with these inputs</button><button class="btn" id="reset">Reset</button></div>
@@ -567,11 +564,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="src">
             <span>Overspend: above weekly budget by</span><span>10%+</span>
             <span>Underspend: below weekly budget by</span><span>25%+</span>
-            <span>CPA spike: above baseline by</span><span>30%+</span>
+            <span>CPL spike: above baseline by</span><span>30%+</span>
             <span>Conversion rate drop: below baseline by</span><span>25%+</span>
             <span>CTR drop: below baseline by</span><span>30%+</span>
             <span>Pipeline, last 4 weeks vs usual: below by</span><span>40%+</span>
-            <span>Skip CPA and CVR rules under</span><span>20 conv/wk</span>
+            <span>Skip CPL and CVR rules under</span><span>10 leads/wk</span>
           </div>
           <div class="note">Thresholds live in config/settings.yaml. Budgets in config/budgets.yaml.</div>
         </div>
@@ -580,7 +577,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <summary>Review &amp; send <span class="hint" id="review-hint">Mon 7:00 AM run</span></summary>
         <div class="sec">
           <ol class="steps">
-            <li><span class="ic">✓</span><span><b>Pulled platform data</b><span class="note">9 campaigns from 3 ad accounts</span></span></li>
+            <li><span class="ic">✓</span><span><b>Pulled platform data</b><span class="note">18 campaigns from 10 channels</span></span></li>
             <li><span class="ic">✓</span><span><b>Joined CRM pipeline</b><span class="note">16 Salesforce opportunities matched by UTM campaign</span></span></li>
             <li><span class="ic">✓</span><span><b>Ran rules</b><span class="note">4 flags across 3 campaigns</span></span></li>
             <li><span class="ic">✓</span><span><b>Claude drafted the summary</b><span class="note">Gmail draft created</span></span></li>
@@ -597,9 +594,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <nav class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="draft">Paid media draft</button>
         <button role="tab" aria-selected="false" data-tab="score">Scorecard</button>
-        <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPA</button>
+        <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPL</button>
         <button role="tab" aria-selected="false" data-tab="mix">Channel mix</button>
       </nav>
+      <div class="segbar"><div class="seg" role="tablist" aria-label="Segment" id="seg-tog"><button role="tab" aria-selected="true" data-seg="all">All campaigns</button><button role="tab" aria-selected="false" data-seg="ss">Self-serve</button><button role="tab" aria-selected="false" data-seg="ent">Enterprise</button></div><span class="note" id="seg-note">Segment comes from the Salesforce opportunity (self-serve vs enterprise), the same split as Planning.</span></div>
       <section class="tiles" id="tiles" aria-label="Week totals"></section>
 
       <section class="panel" data-panel="draft">
@@ -610,7 +608,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ctx note" id="draft-note" hidden>This draft covers the full pull. Claude rewrites it for your UTM selection on the next run.
         </div>
         <div class="draft">
-          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$82,688</b> (+11% vs average), including $2,160 of test reserve spend (<code>_test-t01</code>), with <b>1,154 conversions</b> (−13%) and <b>$331,904</b> in new pipeline (+22%), about 4× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPA more than doubled.</p></div>
+          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$37,918</b> across 10 channels, on plan for an average week (+3%), including $855 of test reserve spend (<code>_test-t01</code>), with <b>288 leads</b> (−13%) and <b>$144,440</b> in new sourced pipeline (+22%), about 3.8× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPL more than doubled.</p></div>
           <div class="blk full">
             <div class="fh"><h3>Flagged this week</h3><span class="chip over" id="flag-hint">4 open</span></div>
             <div class="flaggrid" id="flags"></div>
@@ -618,15 +616,15 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="blk">
             <h3>What changed</h3>
             <ul contenteditable="true">
-              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPA rose 112% to $119.29 against a 6-week average of $56.40, and conversion rate fell 52% to 5.54%.</li>
-              <li><b>Search - Non-Brand</b> (Google Ads): CPA rose 83% to $142.73 against $78.06.</li>
-              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $16,352 against $9,450.</li>
+              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPL rose 112% to $119.53 against a 6-week average of $56.51, and conversion rate fell 52% to 5.54%.</li>
+              <li><b>Search - Non-Brand</b> (Google Search): CPL rose 83% to $139.11 against $76.08.</li>
+              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $2,497 against $1,443.</li>
             </ul>
           </div>
           <div class="blk">
             <h3>Likely reasons</h3>
             <ul contenteditable="true">
-              <li>Ebook form: a broken form or tracking tag, a landing page change, or creative fatigue. CPA and conversion rate moved together, which points at the form.</li>
+              <li>Ebook form: a broken form or tracking tag, a landing page change, or creative fatigue. CPL and conversion rate moved together, which points at the form.</li>
               <li>Non-Brand Search: rising CPCs from auction competition, or weaker conversion after a landing page change.</li>
               <li>Lookalike: a budget or bid cap change, or automated bidding expanding delivery.</li>
             </ul>
@@ -657,13 +655,18 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <section class="panel" data-panel="score" hidden>
         <div class="ph"><div><div class="eyebrow">All campaigns</div><h2>Campaign scorecard</h2></div><span class="note">Red cells tripped a rule</span></div>
         <div class="tscroll"><table id="score"></table></div>
+        <div class="sfbox">
+          <div class="ph"><div><div class="eyebrow">From Salesforce</div><h3 style="margin:0">Salesforce breakdown</h3></div><span class="note">Campaign Members and Opportunities, matched by utm_campaign</span></div>
+          <div class="tscroll"><table id="sf-tbl"></table></div>
+          <p class="note" id="sf-note"></p>
+        </div>
       </section>
 
       <section class="panel" data-panel="pace" hidden>
-        <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPA</h2></div></div>
+        <div class="ph"><div><div class="eyebrow">Budget and efficiency</div><h2>Pacing &amp; CPL</h2></div></div>
         <div class="cols">
           <div class="bars" id="pacing"><h3>Weekly budget pacing</h3><div class="legend"><span><i style="background:var(--accent)"></i>On plan</span><span><i style="background:var(--over)"></i>Over 110%</span><span><i style="background:var(--ink);width:2px"></i>100% of budget</span></div></div>
-          <div class="bars" id="cpa"><h3>CPA vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPA spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
+          <div class="bars" id="cpa"><h3>CPL vs 6-week average</h3><div class="legend"><span><i style="background:var(--accent)"></i>This week</span><span><i style="background:var(--flag)"></i>Flagged CPL spike</span><span><i style="background:var(--ink);width:2px"></i>6-week average</span></div></div>
         </div>
       </section>
 
@@ -686,33 +689,49 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Ads',c:'PMax - Demo Requests',spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
- {p:'Google Ads',c:'Search - Brand',spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
- {p:'Google Ads',c:'Search - Non-Brand',spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
- {p:'LinkedIn',c:'ABM - Enterprise Tier 1',spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
- {p:'LinkedIn',c:'Lead Gen Forms - Ebook',spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
- {p:'LinkedIn',c:'Thought Leadership - Retargeting',spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
- {p:'Meta',c:'Prospecting - Lookalike 1%',spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
- {p:'Meta',c:'Retargeting - Site Visitors',spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
- {p:'LinkedIn',c:'Conversation Ads _test-t01',spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
- {p:'Meta',c:'Webinar Promo - Q4',spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
+ {p:'Google Search',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',spend:1529.16,imp:32127,clk:497,conv:19,opps:0,pipe:0,bud:1615.8,cpa:80.48,cpab:58.94,cvr:0.0382,cvrb:0.0522},
+ {p:'Google Search',c:'Search - Brand',sf:{sync:0.99,mql:0.325,sql:0.22,inf:1.5},seg:'ent',spend:778.72,imp:4624,clk:375,conv:37,opps:1,pipe:24439,bud:807.9,cpa:21.05,cpab:18.19,cvr:0.0987,cvrb:0.1147},
+ {p:'Google Search',c:'Search - Non-Brand',sf:{sync:0.98,mql:0.275,sql:0.165,inf:1.9},seg:'ss',spend:2086.64,imp:6402,clk:222,conv:15,opps:1,pipe:20268,bud:2154.41,cpa:139.11,cpab:76.08,cvr:0.0676,cvrb:0.0810,f:['cpa']},
+ {p:'LinkedIn',c:'ABM - Enterprise Tier 1',sf:{sync:0.99,mql:0.375,sql:0.275,inf:3.2},seg:'ent',spend:5223.12,imp:91913,clk:554,conv:6,opps:1,pipe:35433,bud:5236.88,cpa:870.52,cpab:228.46,cvr:0.0108,cvrb:0.0415},
+ {p:'LinkedIn',c:'Lead Gen Forms - Ebook',sf:{sync:0.96,mql:0.15,sql:0.11,inf:2.4},seg:'ent',spend:3824.85,imp:82260,clk:579,conv:32,opps:0,pipe:0,bud:3990.01,cpa:119.53,cpab:56.51,cvr:0.0553,cvrb:0.1142,f:['cpa','cvr']},
+ {p:'LinkedIn',c:'Thought Leadership - Retargeting',sf:{sync:0.98,mql:0.3,sql:0.22,inf:2.8},seg:'ent',spend:1710.11,imp:35818,clk:323,conv:4,opps:0,pipe:0,bud:1795.5,cpa:427.53,cpab:223.78,cvr:0.0124,cvrb:0.0240},
+ {p:'Meta (Facebook + Instagram)',c:'Prospecting - Lookalike 1%',sf:{sync:0.96,mql:0.175,sql:0.11,inf:2.0},seg:'ss',spend:2496.71,imp:128749,clk:1587,conv:43,opps:0,pipe:0,bud:1442.92,cpa:58.06,cpab:56.11,cvr:0.0271,cvrb:0.0285,f:['pace']},
+ {p:'Meta (Facebook + Instagram)',c:'Retargeting - Site Visitors',sf:{sync:0.98,mql:0.25,sql:0.165,inf:1.7},seg:'ss',spend:537.98,imp:23018,clk:462,conv:21,opps:0,pipe:0,bud:577.17,cpa:25.62,cpab:26.95,cvr:0.0455,cvrb:0.0439},
+ {p:'LinkedIn',c:'Conversation Ads _test-t01',sf:{sync:0.97,mql:0.3,sql:0.22,inf:2.0},seg:'ent',spend:855.0,imp:11875,clk:95,conv:6,opps:0,pipe:0,bud:870.83,cpa:142.50,cpab:142.50,cvr:0.0632,cvrb:0.0632},
+ {p:'Meta (Facebook + Instagram)',c:'Webinar Promo - Q4',sf:{sync:0.98,mql:0.225,sql:0.138,inf:2.2},seg:'ss',spend:402.05,imp:19201,clk:284,conv:19,opps:0,pipe:0,bud:461.73,cpa:21.16,cpab:23.85,cvr:0.0669,cvrb:0.0582},
+ {p:'YouTube',c:'YouTube - Testimonial series',sf:{sync:0.97,mql:0.3,sql:0.2,inf:2.6},seg:'ent',spend:3105.74,imp:205380,clk:616,conv:9,opps:1,pipe:14800,bud:3155.83,cpa:345.08,cpab:331.29,cvr:0.0146,cvrb:0.0151},
+ {p:'Connected TV & programmatic',c:'CTV - Brand spots',sf:{sync:0.96,mql:0.25,sql:0.15,inf:3.0,infAbs:13900},seg:'ent',spend:1789.62,imp:86167,clk:86,conv:1,opps:0,pipe:0,bud:1855.9,cpa:1789.62,cpab:1718.04,cvr:0.0116,cvrb:0.0119},
+ {p:'Connected TV & programmatic',c:'Programmatic prospecting',sf:{sync:0.96,mql:0.15,sql:0.1,inf:1.8,infAbs:4000},seg:'ss',spend:1027.38,imp:172334,clk:345,conv:7,opps:0,pipe:0,bud:1093.66,cpa:146.77,cpab:140.89,cvr:0.0203,cvrb:0.0209},
+ {p:'ABM programmatic',c:'ABM display - Tier 1 accounts',sf:{sync:0.99,mql:0.35,sql:0.25,inf:3.4},seg:'ent',spend:2676.15,imp:236497,clk:473,conv:6,opps:1,pipe:31000,bud:2738.38,cpa:446.03,cpab:428.19,cvr:0.0127,cvrb:0.0131},
+ {p:'Reddit',c:'Promoted - finance communities',sf:{sync:0.97,mql:0.15,sql:0.1,inf:1.6,infAbs:3300},seg:'ss',spend:1041.92,imp:131611,clk:790,conv:21,opps:0,pipe:0,bud:1096.76,cpa:49.62,cpab:47.63,cvr:0.0266,cvrb:0.0274},
+ {p:'X (Twitter)',c:'Promoted video - proof points',sf:{sync:0.96,mql:0.15,sql:0.1,inf:1.6,infAbs:5100},seg:'ss',spend:2366.28,imp:318933,clk:1595,conv:23,opps:0,pipe:0,bud:2469.16,cpa:102.88,cpab:98.76,cvr:0.0144,cvrb:0.0148},
+ {p:'Trade & endemic press',c:'Newsletter sponsorship - CFO Brew',sf:{sync:0.98,mql:0.3,sql:0.25,inf:2.4},seg:'ent',spend:4577.62,imp:114441,clk:687,conv:14,opps:1,pipe:18500,bud:4577.62,cpa:326.97,cpab:313.89,cvr:0.0204,cvrb:0.0210},
+ {p:'Newsletters, podcasts & creators',c:'Podcast host-read',sf:{sync:0.97,mql:0.2,sql:0.15,inf:2.0,infAbs:6800},seg:'ss',spend:1888.74,imp:45330,clk:227,conv:5,opps:0,pipe:0,bud:1888.74,cpa:377.75,cpab:362.64,cvr:0.0220,cvrb:0.0227}
 ];
 const FLAGS=[
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
- {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
- {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$16,352 spent vs a $9,450 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $1,350 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPL spike',big:'+112%',d:'$119.53 vs a 6-week average of $56.51',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
+ {c:'Search - Non-Brand',p:'Google Search',rule:'CPL spike',big:'+83%',d:'$139.11 vs a 6-week average of $76.08',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
+ {c:'Prospecting - Lookalike 1%',p:'Meta (Facebook + Instagram)',rule:'Overspend',big:'173%',d:'$2,497 spent vs a $1,443 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $206 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
-const PCHIP={'Google Ads':'g','LinkedIn':'l','Meta':'m'};
-const PCOL={'Google Ads':'var(--green)','LinkedIn':'var(--accent)','Meta':'var(--rose)'};
+const PCHIP={'Google Search':'g','LinkedIn':'l','Meta (Facebook + Instagram)':'m','YouTube':'g','Connected TV & programmatic':'d','ABM programmatic':'d','Reddit':'r','X (Twitter)':'l','Trade & endemic press':'fl','Newsletters, podcasts & creators':'fl'};
+const PCOL={'Google Search':'var(--green)','LinkedIn':'var(--accent)','Meta (Facebook + Instagram)':'var(--rose)','YouTube':'#7aa37a','Connected TV & programmatic':'#2c4f7c','ABM programmatic':'#6d87ad','Reddit':'#b2461a','X (Twitter)':'#5a3d2b','Trade & endemic press':'#b08a3e','Newsletters, podcasts & creators':'#c9a96a'};
 const $=s=>document.querySelector(s);
 const usd=(n,d=0)=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=n=>(n*100).toFixed(1)+'%';
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 
 // UTM pull: which sample campaigns match
-const UTM={ 'Google Ads':{src:'google',med:'cpc'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta':{src:'facebook',med:'paid_social'} };
-let ROWS=C.slice(), FILTERED=false;
+const UTM={ 'Google Search':{src:'google',med:'cpc'}, 'LinkedIn':{src:'linkedin',med:'paid_social'}, 'Meta (Facebook + Instagram)':{src:'meta',med:'paid_social'}, 'YouTube':{src:'youtube',med:'video'}, 'Connected TV & programmatic':{src:'dv360',med:'display'}, 'ABM programmatic':{src:'6sense',med:'display'}, 'Reddit':{src:'reddit',med:'paid_social'}, 'X (Twitter)':{src:'x',med:'paid_social'}, 'Trade & endemic press':{src:'trade',med:'display'}, 'Newsletters, podcasts & creators':{src:'creators',med:'display'} };
+const PARTNER={'Google Search':'Google Ads','LinkedIn':'LinkedIn Campaign Manager','Meta (Facebook + Instagram)':'Meta Ads Manager','YouTube':'Google Ads (YouTube)','Connected TV & programmatic':'DSP: The Trade Desk or DV360','ABM programmatic':'ABM DSP: Demandbase or 6sense','Reddit':'Reddit Ads','X (Twitter)':'X Ads','Trade & endemic press':'CFO Dive, CFO Brew, Accounting Today, TechCrunch','Newsletters, podcasts & creators':'CFO and founder newsletters, podcasts and creators'};
+// Planning channel id -> Reporting channel (same names as the Planning rail). Rows follow the channels switched on in the Planning rail.
+const PLAN_MAP={google:'Google Search',linkedin:'LinkedIn',meta:'Meta (Facebook + Instagram)',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification'};
+const PLAN_NAME={google:'Google Search',linkedin:'LinkedIn',meta:'Meta',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification',wechat:'WeChat',baidu:'Baidu',naver:'Naver'};
+function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1')||'null');if(!P||!P.channels)return null;return Object.entries(P.channels).filter(([k,v])=>v&&v.on).map(([k])=>k)}catch(e){return null}}
+let PLAN_ON=planChannels(),PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null;
+function refreshPlan(){PLAN_ON=planChannels();PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null}
+let ROWS=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)), FILTERED=false;
+function mktoOn(){try{const i=CONNS.findIndex(k=>k.n==='Marketo');return i<0||CONN_ON[i]}catch(e){return true}}
 function sum(rows,k){return rows.reduce((a,r)=>a+r[k],0)}
 const OWNERS=['Unassigned','Me','@paid-search','@paid-social','@marketing-ops','@web-team','#paid-media'];
 const REPLIES={'@paid-search':'On it. Adding negatives and pulling the search terms report this morning.','@paid-social':'Seen. That cap was raised by mistake, resetting it now.','@marketing-ops':'Looking now. Will submit a test lead and report back.','@web-team':'Checking the form deploy from last week.','#paid-media':'Thanks, one of us will pick this up today.'};
@@ -786,28 +805,41 @@ function render(){
   const fl=FLAGS.filter(f=>names.has(f.c));
   const d=(full,txt)=>FILTERED?`<span class="tf">${txt}</span>`:full;
   $('#tiles').innerHTML=
-   `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.length+' campaigns')}</div>`+
-   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this UTM pull')}</div>`+
-   `<div class="tile"><span class="k">Blended CPA</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
-   `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opps</span></div>`+
+   `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)).length+' campaigns')}</div>`+
+   `<div class="tile"><span class="k">Total leads</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
+   `<div class="tile"><span class="k">CPL</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
+   `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opp${op===1?'':'s'}</span></div>`+
+   `<div class="tile"><span class="k">Cost per opportunity</span><span class="v">${op?usd(sp/op):'–'}</span><span class="tf">${op?`${op} opp${op===1?'':'s'} · ${(pi/sp).toFixed(1)}× pipeline per $1`:'no opportunities in this pull'}</span></div>`+
    (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
+   (()=>{const n=R.reduce((a,r)=>a+r.conv,0),ok=R.reduce((a,r)=>a+Math.round(r.conv*r.sf.sync),0),q=n?ok/n:0;return `<div class="tile${q&&q<.95?' warn':''}"><span class="k">Leads in Salesforce</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf" title="Platform leads matched to a Salesforce lead or contact. The gap is usually leads merged into an existing record, not yet synced from Marketo, a sync error, or filtered (spam, test).">${n?`${ok.toLocaleString()} of ${n.toLocaleString()} platform leads matched`+((n-ok)>0?(!mktoOn()?` · ${n-ok} unmatched · connect Marketo to see why`:(()=>{const g=n-ok,a=Math.ceil(g/2),b=Math.ceil((g-a)/2),c=g-a-b;return ` · ${g} unmatched: ${[a&&a+' waiting on Marketo sync',b&&b+' filtered (spam/test)',c&&c+' sync error'].filter(Boolean).join(', ')}`})()):''):'no leads in this pull'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
 
   // scorecard
-  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Conv.</th><th class="n">CPA</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Platform leads matched to a Salesforce lead or contact">In Salesforce</th></tr></thead><tbody>';
   let last='',T={spend:0,imp:0,clk:0,conv:0,opps:0,pipe:0,bud:0};
   R.forEach(r=>{
-    if(r.p!==last){h+=`<tr class="grp"><td colspan="12">${r.p} <span class="note">utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
+    if(r.p!==last){h+=`<tr class="grp"><td colspan="13">${r.p} <span class="note">${PARTNER[r.p]?esc(PARTNER[r.p])+' · ':''}utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
     const f=r.f||[],pace=r.spend/r.bud;
     for(const k in T)T[k]+=r[k];
-    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td></tr>`;
+    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.sf.sync<.95?' bad':''}">${Math.round(r.sf.sync*100)}%</td></tr>`;
   });
-  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td></tr>`;
+  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.sf.sync,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
 
-  // pacing (scale 0..180%) and CPA
+  // Salesforce breakdown: platform leads -> found in Salesforce -> MQL -> SQL -> opportunities, sourced vs influenced pipeline
+  {const fn=r=>{const sf=Math.round(r.conv*r.sf.sync),mql=Math.round(sf*r.sf.mql),sql=Math.max(r.opps,Math.round(mql*r.sf.sql));return {lead:r.conv,sf,mql,sql,opps:r.opps,src:r.pipe,inf:Math.round(r.pipe*r.sf.inf+(r.sf.infAbs||0))}};
+   const by={};R.forEach(r=>{const x=fn(r),o=(by[r.p]=by[r.p]||{lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0});for(const k in x)o[k]+=x[k]});
+   const T={lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0};Object.values(by).forEach(o=>{for(const k in T)T[k]+=o[k]});
+   const DEDUP=0.72,infT=Math.round(T.inf*DEDUP),rt=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+   const row=(n,o,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td><td class="n">${o.lead.toLocaleString()}</td><td class="n">${o.sf.toLocaleString()} <span class="note">${rt(o.sf,o.lead)}</span></td><td class="n">${o.mql.toLocaleString()} <span class="note">${rt(o.mql,o.sf)}</span></td><td class="n">${o.sql.toLocaleString()} <span class="note">${rt(o.sql,o.mql)}</span></td><td class="n">${o.opps} <span class="note">${rt(o.opps,o.sql)}</span></td><td class="n">${usd(o.src)}</td><td class="n">${usd(o.inf)}</td></tr>`;
+   $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Channel · partner</th><th class="n">Platform leads</th><th class="n">In Salesforce</th><th class="n">MQL</th><th class="n">SQL</th><th class="n">Opps</th><th class="n">Sourced pipeline</th><th class="n">Influenced pipeline</th></tr></thead><tbody>'+
+     Object.keys(by).map(p=>row(`<span class="chip ${PCHIP[p]}">${p}</span><div class="note">${esc(PARTNER[p]||'')}</div>`,by[p])).join('')+row('Total',{...T,inf:infT},'tot')+'</tbody>':'';
+   $('#sf-note').innerHTML=R.length?`Small numbers next to each count are the step's conversion rate. <b>Sourced</b>: the opportunity's primary campaign is paid (first paid touch before the opportunity was created), opportunity created this week. <b>Influenced</b>: any paid campaign touch in the 90 days before the opportunity was created; per-platform rows count an opportunity under each platform that touched it, so the total is de-duplicated (${usd(infT)}, not ${usd(T.inf)}). Opportunities lag the click by weeks, so read SQL and opps on a trailing 4 weeks.`:''}
+
+
+  // pacing (scale 0..180%) and CPL
   document.querySelectorAll('#pacing .brow,#cpa .brow,#cpa .note').forEach(e=>e.remove());
   $('#pacing').insertAdjacentHTML('beforeend',R.map(r=>{const p=r.spend/r.bud,w=Math.min(p/1.8,1)*100;return `<div class="brow" title="${usd(r.spend)} of ${usd(r.bud)}"><span class="lab">${esc(r.c)}</span><span class="track"><span class="fill${p>1.10?' over':''}" style="width:${w}%"></span><span class="mark" style="left:${100/1.8}%"></span></span><span class="val">${Math.round(p*100)}%</span></div>`}).join(''));
   const CMAX=Math.max(1,...R.map(r=>Math.max(r.cpa,r.cpab)))*1.05;
@@ -834,16 +866,23 @@ $('#file').onchange=e=>{
   };
   rd.readAsText(f);
 };
+(function(){const plats=Object.keys(UTM).filter(p=>C.some(r=>r.p===p)&&(!PLAN_PLATS||PLAN_PLATS.has(p)));
+  $('#src-pills').innerHTML=[...new Set(plats.map(p=>UTM[p].src))].map(v=>`<label class="pill"><input type="checkbox" value="${v}" checked>${v}</label>`).join('');
+  $('#utm-medium').insertAdjacentHTML('beforeend',[...new Set(plats.map(p=>UTM[p].med))].map(m=>`<option value="${m}">${m}</option>`).join(''))})();
 function doPull(){
+  refreshPlan();
   const srcs=[...document.querySelectorAll('#src-pills input:checked')].map(i=>i.value);
   const terms=$('#utm-campaign').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
   const med=$('#utm-medium').value;
-  ROWS=C.filter(r=>srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>r.c.toLowerCase().includes(t))));
-  FILTERED=ROWS.length!==C.length;
+  ROWS=C.filter(r=>(!PLAN_PLATS||PLAN_PLATS.has(r.p))&&srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>r.c.toLowerCase().includes(t)))&&(SEG==='all'||r.seg===SEG));
+  const BASE=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p));FILTERED=ROWS.length!==BASE.length;
   const q=[srcs.length<3?'utm_source='+srcs.join('|'):'',terms.length?'utm_campaign~'+terms.join('|'):'',med?'utm_medium='+med:''].filter(Boolean).join(' & ');
-  $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of 9 campaigns where ${q||'all UTMs'}.`:'Pulling all paid UTMs: 9 campaigns.';
+  $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of ${BASE.length} campaigns where ${[q,SEG==='all'?'':(SEG==='ss'?'segment = self-serve':'segment = enterprise')].filter(Boolean).join(' & ')||'all UTMs'}.`:`Pulling all paid UTMs: ${BASE.length} campaigns across ${new Set(BASE.map(r=>r.p)).size} platforms, following the channels on in Planning.${planGap()}`;
   render();
 }
+let SEG='all';
+document.querySelectorAll('#seg-tog button').forEach(b=>b.onclick=()=>{SEG=b.dataset.seg;document.querySelectorAll('#seg-tog button').forEach(x=>x.setAttribute('aria-selected',x===b));doPull()});
+function planGap(){if(!PLAN_ON)return '';const miss=PLAN_ON.filter(k=>{const p=PLAN_MAP[k];return !p||!C.some(r=>r.p===p)}).map(k=>PLAN_NAME[k]||k);return miss.length?` No spend this week: ${miss.join(', ')}.`:''}
 $('#pull').onclick=()=>{doPull();showView('report');window.scrollTo({top:0,behavior:'smooth'})};
 $('#utm-campaign').addEventListener('keydown',e=>{if(e.key==='Enter')doPull()});
 $('#reset').onclick=()=>{document.querySelectorAll('#src-pills input').forEach(i=>i.checked=true);$('#utm-campaign').value='';$('#utm-medium').value='';doPull()};
@@ -857,12 +896,16 @@ const CONNS=[
  {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_box_ads',scope:'adsread',c:'m'},
  {n:'Salesforce',how:'Log in with Salesforce',acct:'yourco.my.salesforce.com · Opportunity',scope:'Read-only API user',c:'l'},
  {n:'BigQuery',how:'Google service account',acct:'Dataset paid_media.weekly',scope:'Write to this dataset only',c:'g'},
+ {n:'Marketo',how:'Read-only API user (client ID + secret from Marketing Ops)',acct:'Lead sync status and activity · matches platform leads to Salesforce',scope:'Read-only: leads, activities. Never writes',c:'l'},
+ {n:'X Ads',how:'Sign in with X',acct:'Ad account 18ce54abc',scope:'Read-only analytics',c:'l'},
+ {n:'6sense',how:'API token',acct:'ABM display campaigns',scope:'Read-only reporting',c:'g'},
+ {n:'Direct buys',how:'Upload invoices (CSV) or a Google Sheet',acct:'Trade press, newsletters, podcasts, creators, events',scope:'Spend only; results come through UTMs in Salesforce',c:'m'},
  {n:'Claude',how:'API key',acct:'Writes the weekly summary',scope:'Sees flagged results only',c:'m'},
  {n:'Gmail',how:'Sign in with Google',acct:'Creates the report as a draft',scope:'gmail.compose, never sends',c:'g'}
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
-  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|6sense|Marketo|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
    $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;
@@ -870,7 +913,7 @@ function renderConns(){
   if(typeof schedLabel==='function'&&$('#sched-chip'))try{schedLabel()}catch(e){}
 }
 $('#conns').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;
-  if(CONN_ON[i]){CONN_ON[i]=false;renderConns();setTimeout(()=>{CONN_ON[i]=true;renderConns()},1200)}else{CONN_ON[i]=true;renderConns()}};
+  if(CONN_ON[i]){CONN_ON[i]=false;renderConns();render();setTimeout(()=>{CONN_ON[i]=true;renderConns();render()},1200)}else{CONN_ON[i]=true;renderConns();render()}};
 renderConns();
 schedLabel();
 function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src;
@@ -878,7 +921,7 @@ function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src
     const ro=new ResizeObserver(fit);ro.observe(d.body)}catch(e){f.style.height='88vh'}}}
 function showView(v){
   document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-selected',x.dataset.view===v));
-  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';$('#view-repo').hidden=v!=='repo';
+  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';if(v==='report'&&typeof doPull==='function'){const was=PLAN_ON&&PLAN_ON.join();refreshPlan();if((PLAN_ON&&PLAN_ON.join())!==was)doPull()}$('#view-utm').hidden=v!=='utm';$('#view-repo').hidden=v!=='repo';
   document.querySelector('.range').hidden=v==='utm'||v==='plan'||v==='repo';if(v==='utm')$('#range-note').hidden=true;
 }
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
@@ -1022,15 +1065,15 @@ const AD=(p,cid,c,id,n,st,url,spend,suf='',lvl='',nw=false)=>({p,cid,c,id,n,st,u
 const SAMPLE=[
  ...[1,2,3,4].map(i=>AD('google_ads','2101','Brand - Box','g'+i,'RSA brand '+i,'ENABLED',B+'/home',4600,G('fy27q4_na_brand'),'campaign')),
  ...['Content management','Content management','Secure file sharing'].map((g,i)=>AD('google_ads','2102','NB - Content Cloud','g1'+i,`RSA ${g.toLowerCase()} ${i+1}`,'ENABLED',B+'/platform',2900,G('fy27q4_na_nb-content-cloud'),'campaign')),
- AD('google_ads','2102','NB - Content Cloud','g14','RSA enterprise file sync','ENABLED',B+'/platform',500,'utm_source=Google&utm_medium=CPC&utm_campaign=NB Content Cloud','ad',true),
+ AD('google_ads','2102','NB - Content Cloud','g14','RSA enterprise file sync','ENABLED',B+'/platform',300,'utm_source=Google&utm_medium=CPC&utm_campaign=NB Content Cloud','ad',true),
  ...[1,2].map(i=>AD('google_ads','2103','NB - Competitor SharePoint','g2'+i,'RSA vs SharePoint '+i,'ENABLED',B+'/compare/box-vs-sharepoint',3300,G('fy27q4_na_nb-competitor_sharepoint'),'campaign')),
  ...['Box AI - IT leaders','Box AI - Ops leaders'].map((g,i)=>AD('google_ads','2104','PMax - Box AI Trial','ag'+i,'Asset group: '+g,'ENABLED',B+'/ai',5200,G('fy27q4_na_pmax_box-ai-trial'),'campaign')),
  ...[1,2,3,4,5,6].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv&utm_content=case-study-${i}`,3100)),
  AD('linkedin','5305','Conversation Ads _test-t01','l51','Conversation ad: FinServ CFO','ACTIVE',B+'/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv_test-t01&utm_content=conversation-ad',2160),
  ...[1,2,3].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE',`https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_global_box-ai_thought-leadership&utm_content=ceo-post-${i}`,1000)),
- AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',700),
+ AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',300),
  AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l32','AI readiness guide, document ad','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_lead-gen_ai-readiness-ebook',2200),
- ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_webinar_ai-agents-live',400)),
+ ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_webinar_ai-agents-live',200)),
  ...[1,2].map(i=>AD('meta','9401','Retargeting - Pricing Visitors','m1'+i,'Plans comparison '+i,'ACTIVE',B+'/pricing',1600,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_retargeting_pricing','ad URL parameters')),
  ...[1,2,3].map(i=>AD('meta','9402','Prospecting - Box Sign','m2'+i,'Box Sign video '+i,'ACTIVE',B+'/esignature',600,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_prospecting_box-sign','ad URL parameters')),
  AD('meta','9403','Box AI - Lookalike','m31','Box AI agents reel','ACTIVE',B+'/ai',2400,'utm_source=facebook&utm_medium=paid_social&utm_campaign=fy27q4_na_box-ai_lookalike','ad URL parameters'),
