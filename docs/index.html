@@ -281,7 +281,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <h1>Paid Media Hub</h1>
       <div class="sub">Paid media performance for any date range, what got flagged, and a Claude-written draft for you to review and send.</div>
       <div class="conn-line"><b>Connected platforms</b><span id="conn-pills"></span></div>
-      <div class="meta"><span id="range-chip"></span><span id="crm-chip">CRM: Salesforce</span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
+      <div class="meta"><span id="range-chip"></span><span id="crm-chip" hidden></span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
     </div>
     <div class="hero-side">
       <div class="cheer" aria-live="polite"><span id="cheer-t"></span><button class="cheer-new" id="cheer-new" title="Another one" aria-label="Show another line">↻</button><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></div>
@@ -293,7 +293,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
   <nav class="views" role="tablist" aria-label="Views">
     <button role="tab" aria-selected="false" data-view="plan">Planning<span class="amt">BOM, flighting, buys</span></button>
     <button role="tab" aria-selected="true" data-view="report">Reporting<span class="amt" id="view-range"></span></button>
-    <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">7 connected · Mondays 7 AM</span></button>
+    <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">9 connected · Mondays 7 AM</span></button>
     <button role="tab" aria-selected="false" data-view="utm">UTM audit<span class="amt">URLs</span></button>
   </nav>
   <div class="range" role="group" aria-label="Date range">
@@ -315,7 +315,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
 
   <section class="setup" id="view-setup" hidden>
     <div class="panel">
-      <div class="ph"><div><div class="eyebrow">Step 1 · one time</div><h2>Sign in to your accounts</h2></div><span class="chip g" id="conn-count">7 of 7 connected</span></div>
+      <div class="ph"><div><div class="eyebrow">Step 1 · one time</div><h2>Sign in to your accounts</h2></div><span class="chip g" id="conn-count">9 of 9 connected</span></div>
       <p class="note intro">Each account signs in once with its own login screen. The tool keeps a read-only token for the Monday run and never stores a password. Reconnect if a login expires or the owner leaves.</p>
       <div class="conns" id="conns"></div>
     </div>
@@ -785,7 +785,7 @@ function render(){
 }
 
 // pull controls
-$('#crm').onchange=()=>{const v=$('#crm').value;$('#drop').hidden=v!=='csv';$('#sf-fields').hidden=v!=='Salesforce';$('#sf-note').hidden=v!=='Salesforce';$('#crm-chip').textContent='CRM: '+(v==='csv'?'CSV upload':v)};
+$('#crm').onchange=()=>{setTimeout(renderConns);const v=$('#crm').value;$('#drop').hidden=v!=='csv';$('#sf-fields').hidden=v!=='Salesforce';$('#sf-note').hidden=v!=='Salesforce';$('#crm-chip').textContent='CRM: '+(v==='csv'?'CSV upload':v)};
 $('#file').onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   const rd=new FileReader();
@@ -816,6 +816,8 @@ const CONNS=[
  {n:'Google Ads',how:'Sign in with Google',acct:'Customer ID 123-456-7890 (via manager account)',scope:'Read-only reporting',c:'g'},
  {n:'LinkedIn Ads',how:'Sign in with LinkedIn',acct:'Ad account 508812345',scope:'r_ads, r_ads_reporting',c:'l'},
  {n:'Meta Ads',how:'Log in with Facebook (Business Manager)',acct:'Ad account act_1029384756',scope:'ads_read',c:'m'},
+ {n:'DV360',how:'Google service account added as a DV360 user',acct:'Advertiser 4410029 · Bid Manager reports',scope:'Read-only (display-video, doubleclickbidmanager)',c:'g'},
+ {n:'Reddit Ads',how:'Sign in with Reddit',acct:'Ad account t2_box_ads',scope:'adsread',c:'m'},
  {n:'Salesforce',how:'Log in with Salesforce',acct:'yourco.my.salesforce.com · Opportunity',scope:'Read-only API user',c:'l'},
  {n:'BigQuery',how:'Google service account',acct:'Dataset paid_media.weekly',scope:'Write to this dataset only',c:'g'},
  {n:'Claude',how:'API key',acct:'Writes the weekly summary',scope:'Sees flagged results only',c:'m'},
@@ -823,7 +825,7 @@ const CONNS=[
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
-  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|Salesforce/.test(k.n)).map(([k])=>k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|DV360|Salesforce/.test(k.n)).map(([k])=>k.n==='Salesforce'?(($('#crm')||{}).value==='csv'?'CRM CSV':(($('#crm')||{}).value||'Salesforce')):k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
    $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;
