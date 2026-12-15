@@ -216,7 +216,13 @@ if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
 if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
 if(!S.refreshMo){S.refresh={lean:1,standard:2,full:3};S.refreshMo=true}
+// The example plan ships with a sample UTM tracker (same columns as the tracker template) for its four channels
+const EX_TRK=[['Brand Search','google','cpc','fy26q4_na_brand_spend-platform'],['NB - Category','google','cpc','fy26q4_na_nb_spend-management'],['NB - Competitor Conquest','google','cpc','fy26q4_na_nb_competitor'],
+ ['PMax - Demo Requests','google','cpc','fy26q4_na_pmax_demo'],['Display - Remarketing','google','display','fy26q4_na_remarketing_site-visitors'],
+ ['LinkedIn ABM - Mid-Market','linkedin','paid_social','fy26q4_na_abm_mid-market-pipeline'],['Lead Gen - Gated Report','linkedin','paid_social','fy26q4_na_lead-gen_gated-report'],['Retargeting - Site Visitors','linkedin','paid_social','fy26q4_na_retargeting_site-visitors'],['Webinars - Close & Budgeting','linkedin','paid_social','fy26q4_na_webinar_close-budgeting'],
+ ['Reddit - Founder Communities','reddit','paid_social','fy26q4_na_community_founders']].map(([campaign,utm_source,utm_medium,utm_campaign])=>({campaign,utm_source,utm_medium,utm_campaign,utm_content:'',landing_page:''}));
 let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh5&&S.channels){CH.forEach(c=>{if(!S.channels[c.id])S.channels[c.id]={on:false,weight:c.weight}});Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=S.exCh5=true;EX_MIGRATED=true}
+if(S.name===EX_NAME&&!S.exTrk){S.naming=S.naming||{on:false,fyStart:1,region:'na'};S.naming.trk=EX_TRK;S.naming.trkFrom='the sample tracker';S.exTrk=true;EX_MIGRATED=true}
 if(S.name===EX_NAME&&!S.exOne){const X=exampleState();S.initiatives=X.initiatives;S.moments=X.moments;S.exOne=true;EX_MIGRATED=true}
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
@@ -293,7 +299,8 @@ function rateOf(p){const r=S.rates[p.id];return r!=null&&r!==''&&!isNaN(r)?+r:p.
 
 // UTM naming convention (matches the UTM taxonomy tracker): fy27q4_region_program_product
 const NM=()=>S.naming||(S.naming={on:true,fyStart:1,region:'na'});
-const nmOn=()=>!!NM().on;
+// The old naming-convention builder is retired: utm_campaign now comes from the uploaded UTM tracker
+const nmOn=()=>false;
 const nmSlug=(s,n)=>String(s||'').toLowerCase().trim().split(/\s+/).slice(0,n||99).join(' ').replace(/[^a-z0-9_]+/g,'-').replace(/^-+|-+$/g,'');
 function fyq(iso){const d=String(iso||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(d))return '';const y=+d.slice(0,4),m=+d.slice(5,7),s=+NM().fyStart||1;
  return 'fy'+String((s>1&&m>=s)?y+1:y).slice(-2)+'q'+(Math.floor(((m-s+12)%12)/3)+1)}
@@ -308,7 +315,21 @@ function parseBase(str){str=String(str||'').trim();if(!str)return {url:'',fixed:
  const fixed={},extra=[];q.split('&').filter(Boolean).forEach(kv=>{const j=kv.indexOf('='),k=decodeURIComponent(j<0?kv:kv.slice(0,j)).trim().toLowerCase(),v=j<0?'':decodeURIComponent(kv.slice(j+1).replace(/\+/g,' ')).trim();if(!k)return;if(UTM_KEYS.includes(k)&&v)fixed[k]=v;else extra.push([k,v])});
  return {url,fixed,extra}}
 const BASE=()=>parseBase(NM().base||'');
-function utmCampFor(l){if(!nmOn())return '';const i=iniIdx(l.p);return i>=0?iniUtm(S.initiatives[i]):''}
+// --- UTM tracker: the team's sheet is the taxonomy ---------------------------------------
+// Rows come from the UTM tracker template (campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page).
+function parseTrk(text){const lines=String(text||'').replace(/\r/g,'').split('\n').filter(x=>x.trim());if(lines.length<2)return null;
+ const d=lines[0].includes('\t')?'\t':',',split=x=>{if(d==='\t')return x.split('\t');const o=[];let c='',q=false;for(const ch of x){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
+ const hd=split(lines[0]).map(x=>x.trim().toLowerCase().replace(/\s+/g,'_'));if(!hd.includes('utm_source')||!hd.includes('utm_campaign'))return null;
+ const rows=lines.slice(1).map(x=>{const v=split(x),o={};hd.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.utm_source&&o.utm_campaign)
+  .map(o=>({campaign:o.campaign||o.campaign_name||'',utm_source:o.utm_source.toLowerCase(),utm_medium:(o.utm_medium||'').toLowerCase(),utm_campaign:o.utm_campaign,utm_content:o.utm_content||'',landing_page:o.landing_page||''}));
+ return rows.length?rows:null}
+const trkRows=()=>NM().trk||[];
+const TRK_STOP=new Set(['with','from','into','your','that','this','ads','and','the','for','site','paid']);
+const trkWords=s=>new Set(String(s||'').toLowerCase().replace(/performance max/g,'pmax').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>=4&&!TRK_STOP.has(w)||w==='abm'||w==='nb'));
+function trkFor(l){const R=trkRows();if(!R.length)return null;const src=UTM_SRC[l.c.id]||slugU(l.channel),c=R.filter(r=>r.utm_source===src);if(!c.length)return null;
+ const med=UNITS[l.units[0]]?.medium||'',W=trkWords(l.placement+' '+l.channel);
+ let best=c[0],bs=-1;c.forEach(r=>{const rw=trkWords(r.campaign+' '+r.utm_campaign.replace(/_/g,' '));let sc=[...rw].filter(w=>W.has(w)).length*2+(r.utm_medium===med?1:0);if(sc>bs){bs=sc;best=r}});return best}
+function utmCampFor(l){const t=trkFor(l);return t?t.utm_campaign:''}
 function iniIdx(p){const L=S.initiatives;if(!L.length)return -1;const m=L.map((x,i)=>x.stage===p.stage?i:-1).filter(i=>i>=0);
  return m.length?m[(p.ini||0)%m.length]:(L[p.ini]?p.ini:0)}
 function iniOf(p){const i=iniIdx(p);return i<0?{name:'—',pillar:'—'}:S.initiatives[i]}
@@ -515,7 +536,9 @@ function utmTable(R){
  const cols=[['Line','id'],['Channel','channel'],['Placement','placement'],['Market','market'],['Lang','lang'],['BOM items','bom'],['Files to traffic','files'],['Campaign name','cname'],['Campaign group','cgroup'],['Objective','obj'],['Optimization goal','opt'],['Budget','budget'],['Daily budget','daily'],['Ad set / audience','adset'],['Exclusions','excl'],['Devices','devices'],['Conversion event','conv'],['Lead gen form','lgf'],['CTA','cta'],['# of ads','nads'],['Builds needed','build'],['Platform ad copy','copy'],['On-image copy','onimg'],['Ad / placement name','adname'],['Ad names (one per file)','adnames'],['Test cells','test'],['Pixel / tag','pixel'],['utm_source','src'],['utm_medium','med'],['utm_campaign','camp'],['utm_content','cont'],['utm_term','term'],['Tracked URL','url'],['Flight','flight'],['Creative due','due'],['Cost center','cc'],['CRM campaign ID','crm'],['Content type','ctype'],['Campaign ID (agency)','x1'],['Ad IDs (agency)','x2'],['Est. audience size (agency)','x3'],['Client QA','x4']];
  const TR=trafficOf(),days=Math.max(1,(parseD(S.end)-parseD(S.start))/864e5+1),yymm=String(S.start||'').slice(0,7);
  const idByKey=Object.fromEntries(R.masters.map(m=>[m.key,m])),TP=testPlan(R);
- const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id);const camp=FX.utm_campaign||utmCampFor(l)||camp0,src=FX.utm_source||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||slugU(l.id+'_'+l.p.id),term=FX.utm_term||slugU(l.m.id+'_'+l.lang);
+ const hasTrk=trkRows().length>0;
+ const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id),tk=trkFor(l);const camp=FX.utm_campaign||(tk&&tk.utm_campaign)||(hasTrk?'':camp0),src=FX.utm_source||(tk&&tk.utm_source)||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(tk&&tk.utm_medium)||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||(tk&&tk.utm_content?slugU(tk.utm_content):'')||slugU(l.id+'_'+l.p.id),term=FX.utm_term||slugU(l.m.id+'_'+l.lang);
+  const lp=tk&&tk.landing_page?(/^https?:/i.test(tk.landing_page)?tk.landing_page:'https://'+tk.landing_page.replace(/^\/+/,'')):base;
   const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`+B.extra.map(([k,v])=>'&'+encodeURIComponent(k)+'='+encodeURIComponent(v)).join('');
   const lim={};l.units.forEach(u=>{const L=LIMS[u]||{};for(const k in L)lim[k]=Math.min(lim[k]??1e9,L[k])});
   const lm=l.bomIds.map(id=>R.masters.find(m=>m.id===id)).filter(m=>m&&m.ad.rows.length),oi=lm[0];
@@ -523,7 +546,7 @@ function utmTable(R){
   let ad=JSON.parse(JSON.stringify(pa));ad=applyEdits(ad,editKey(R.tier,l));
   const files=[...l.bom].map(k=>{const m=idByKey[k];return m?m.id+' '+m.name:''}).filter(Boolean).join('; ')+' → '+l.units.flatMap(u=>variantsOf(u).map(v=>UNITS[u].name+' '+v)).join(', ')+` (${l.concepts} concepts × ${l.rounds} rounds)`;
   return {id:l.id,channel:l.channel,placement:l.placement,market:l.market,lang:l.lang,bom:l.bomIds.join(', '),files,copy:ad.text,_ad:ad,onimg:oi?oi.id+': '+oi.ad.text:'—',_oi:oi,pixel:(TAGS[l.c.id]||{}).tag||'',_test:tt,test:tt?tt.id+' · '+tt.cells.map(c=>tt.id+'-'+c[0]+' '+c.slice(2)).join(' / ')+` (one ad per cell: add _${tt.id}-A, _${tt.id}-B… to the ad name and utm_content; readout ${tt.readoutISO})`:'',flight:l.flight,due:l.due,adname:[code(S.name),TIERS[R.tier].toUpperCase().slice(0,3),code(l.m.id),code(l.c.id),l.p.id.toUpperCase(),l.stage.slice(0,3).toUpperCase(),l.lang,l.id].join('_'),
-   src,med,camp,cont,term,url:((S.urlEdit||{})[l.id])||(base+(base.includes('?')?'&':'?')+q),autoUrl:base+(base.includes('?')?'&':'?')+q,...trafficRow(R,l,TR,days,yymm,cu,ad)}});
+   src,med,camp,cont,term,trk:tk?tk.campaign||tk.utm_campaign:(hasTrk?'Not in tracker':''),_noTrk:hasTrk&&!tk,url:((S.urlEdit||{})[l.id])||(lp+(lp.includes('?')?'&':'?')+q),autoUrl:lp+(lp.includes('?')?'&':'?')+q,...trafficRow(R,l,TR,days,yymm,cu,ad)}});
  return {name:'Agency trafficking sheet',cols,rows};
 }
 const audCode=a=>String(a||'all').split(/[,&+/;]| and /).map(x=>x.trim()).filter(Boolean).slice(0,4).map(x=>x.split(/[\s-]+/).map(w=>w[0]||'').join('').toLowerCase()).join('-')||'all';
@@ -1087,11 +1110,13 @@ function renderInputs(){
   [['ini','initiatives','iniStash','Initiatives & pillars are excluded. Placements run without initiative names, and utm_campaign falls back to the plan name.'],['mom','moments','momStash','Launch moments are excluded. Spend follows the channel flighting with no launch bursts.']].forEach(([k,arr,st,msg])=>{const c=$('#ex-'+k);if(!c)return;c.checked=!!S.excl[k];
    c.onchange=()=>{S.excl[k]=c.checked;if(c.checked){S[st]=S[arr];S[arr]=[]}else{if(!S[arr].length&&S[st])S[arr]=S[st];S[st]=null}renderInputs();changed()};
    $('#add-'+k).hidden=!!S.excl[k];const h=$('#'+k+'-hint');if(h)h.textContent=S.excl[k]?'excluded':(k==='mom'?'drive bursts':'');UI['_exmsg_'+k]=S.excl[k]?msg:''})}
- {const N=NM(),on=$('#nm-on');if(on){on.checked=!!N.on;$('#nm-opts').hidden=!N.on;$('#nm-region').value=N.region||'na';$('#nm-fy').value=String(N.fyStart||1);
+ {const N=NM();if($('#nm-base')){const useTrk=(t,from)=>{const rows=parseTrk(t);if(!rows)return false;N.trk=rows;N.trkFrom=from;renderInputs();changed();return true};
+  const pa=$('#nm-paste');if(pa){pa.onchange=()=>{if(!pa.value.trim())return;$('#nm-file-note').textContent=useTrk(pa.value,'pasted rows')?'':'Couldn’t read those rows: include the header row with utm_source and utm_campaign.'}}
+  {const fn=$('#nm-file-note');if(fn&&!fn.textContent)fn.textContent=N.trk&&N.trk.length?`Tracker: ${N.trk.length} row${N.trk.length>1?'s':''} from ${N.trkFrom||'your sheet'}`:''}
   const bi=$('#nm-base');if(bi){if(N.base==null)N.base=S.landing||'';if(document.activeElement!==bi)bi.value=N.base;bi.oninput=()=>{N.base=bi.value;const B=BASE();if(B.url)S.landing=B.url;changed()}}
   const nf=$('#nm-file');if(nf)nf.onchange=async()=>{const f=nf.files[0];if(!f)return;const t=await f.text(),ln=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),hit=ln.map(x=>(x.match(/https?:\/\/[^\s,"']+/)||[])[0]).find(Boolean)||ln.find(x=>/utm_/.test(x))||'';
-   $('#nm-file-note').textContent=hit?'Used '+f.name:'No URL or UTMs found in '+f.name;if(hit){N.base=hit;const B=BASE();if(B.url)S.landing=B.url;renderInputs();changed()}nf.value=''};
-  on.onchange=e=>{N.on=e.target.checked;renderInputs();changed()};$('#nm-region').onchange=e=>{N.region=e.target.value;renderInputs();changed()};$('#nm-fy').onchange=e=>{N.fyStart=+e.target.value;renderInputs();changed()}}}
+   if(useTrk(t,f.name)){$('#nm-file-note').textContent=`Tracker: ${N.trk.length} row${N.trk.length>1?'s':''} from ${f.name}`;nf.value='';return}
+   $('#nm-file-note').textContent=hit?'Used '+f.name+' as the landing page':'No tracker rows (utm_source, utm_campaign) or URL found in '+f.name;if(hit){N.base=hit;const B=BASE();if(B.url)S.landing=B.url;renderInputs();changed()}nf.value=''}}}
  bindSimple();renderCopyInputs();
  // Only the channels checked in section 7: their units show here (on by default); other channels' units stay hidden until the channel is checked
  const plU={};CH.filter(c=>S.channels[c.id]&&S.channels[c.id].on).forEach(c=>c.pl.forEach(p=>{const us=typeof p.units==='function'?[...new Set(S.markets.flatMap(m=>p.units(m)))]:p.units;us.forEach(u=>(plU[u]=plU[u]||new Set()).add(c.name+' · '+p.name))}));
@@ -1721,8 +1746,9 @@ document.addEventListener('dblclick',e=>{const el=e.target.closest&&e.target.clo
 function renderOut(){_renderOut();applyTextEdits();renderNmPrev()}
 function renderNmPrev(){const box=$('#nm-prev');if(!box)return;let T;try{T=utmTable(compute(UI.tier))}catch(e){box.innerHTML='';return}
  const B=BASE(),seen=new Set(),rows=T.rows.filter(r=>!seen.has(r.channel)&&seen.add(r.channel)).slice(0,5),lock=Object.keys(B.fixed).concat(B.extra.map(x=>x[0]));
- box.innerHTML=rows.length?`<div class="nm-prev"><h5>Built from your base · ${T.rows.length} line${T.rows.length>1?'s':''}</h5>${rows.map(r=>{const i=r.url.indexOf('?');return `<p class="u"><b>${esc(r.channel)}</b>${esc(r.url.slice(0,i))}<span class="add">${esc(r.url.slice(i))}</span></p>`}).join('')}
-  <div class="acts"><button class="btn ghost sm" id="nm-copy">Copy all ${T.rows.length} URLs</button><span class="note">${lock.length?'Kept from your base: '+esc(lock.join(', ')):'Every line is in the Tagging tab'}</span></div></div>`:'';
+ box.innerHTML=rows.length?`<div class="nm-prev"><h5>${trkRows().length?'Built from your tracker':'Built from your landing page'} · ${T.rows.length} line${T.rows.length>1?'s':''}</h5>${rows.map(r=>{const i=r.url.indexOf('?');return `<p class="u"><b>${esc(r.channel)}</b>${esc(r.url.slice(0,i))}<span class="add">${esc(r.url.slice(i))}</span></p>`}).join('')}
+  ${(()=>{const miss=[...new Set(T.rows.filter(r=>r._noTrk).map(r=>r.channel+' (utm_source='+r.src+')'))];return miss.length?`<p class="note" style="color:var(--rose,#a33)"><b>Not in your tracker:</b> ${esc(miss.join(', '))}. Add a row for ${miss.length>1?'them':'it'} in the sheet and upload it again.</p>`:''})()}
+  <div class="acts"><button class="btn ghost sm" id="nm-copy">Copy all ${T.rows.length} URLs</button><span class="note">${trkRows().length?'From your tracker: '+trkRows().length+' rows':'No tracker yet: plan name as utm_campaign'}${lock.length?' · kept from your link: '+esc(lock.join(', ')):''}</span></div></div>`:'';
  const c=$('#nm-copy');if(c)c.onclick=()=>{const txt=T.rows.map(r=>[r.id,r.channel,r.placement,r.url].join('\t')).join('\n');(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>{c.textContent='Copied ✓'},()=>{c.textContent='Copy blocked'})}}
 function _renderOut(){
  renderSeg();
