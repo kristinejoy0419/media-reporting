@@ -620,15 +620,15 @@ function funnel(R){const o={imp:0,reach:0,clk:0,lpv:0,eng:0,views:0,sends:0,lead
 
 /* ==================== GROWTH PLAN ==================== */
 // Revenue side, goal-back budget, scenarios, saturation, total cost, sales capacity, in-flight rules, incrementality
-const GROWTH_DEF={acv:60000,gm:80,life:4,agency:12,creative:40000,tools:15000,sdr:2,perSdr:150,goalType:'cust',goal:40};
+const GROWTH_DEF={acv:60000,opp:60,gm:80,life:4,agency:12,creative:40000,tools:15000,sdr:2,perSdr:150,goalType:'cust',goal:40};
 const gr=()=>({...GROWTH_DEF,...(S.growth||{})});
 // Diminishing returns: spend where a channel's results fall to ~63% of linear (planning estimate per flight)
 const SAT_CAP={linkedin:1500000,google:800000,meta:1000000,x:300000,reddit:300000,youtube:800000,ctv:800000,trade:300000,creators:200000,abm:600000,events:300000,wechat:300000,baidu:200000,naver:200000};
 const satF=(id,x)=>{const c=SAT_CAP[id]||500000,r=x/c;return r>0?(1-Math.exp(-r))/r:1};
 function econ(R,o){const G=gr(),media=sum(R.lines.map(l=>l.budget)),fees=media*G.agency/100,total=media+fees+(+G.creative||0)+(+G.tools||0);
- const pipeline=o.sql*G.acv,rev=o.cust*G.acv,gp=rev*G.gm/100,cacM=o.cust?media/o.cust:0,cacF=o.cust?total/o.cust:0,ltv=G.acv*G.gm/100*G.life;
- return {G,media,fees,total,pipeline,rev,gp,cacM,cacF,ltv,ltvCac:cacF?ltv/cacF:0,payback:G.acv?cacF/(G.acv*G.gm/100/12):0,roi:total?(gp-total)/total:0,pipeRoi:total?pipeline/total:0}}
-const goalVal=(o,t)=>t==='pipe'?o.sql*gr().acv:t==='sql'?o.sql:o.cust;
+ const opps=o.sql*(+G.opp||0)/100,pipeline=opps*G.acv,rev=o.cust*G.acv,gp=rev*G.gm/100,cacM=o.cust?media/o.cust:0,cacF=o.cust?total/o.cust:0,ltv=G.acv*G.gm/100*G.life;
+ return {G,media,fees,total,opps,pipeline,rev,arrPer:total?rev/total:0,gp,cacM,cacF,ltv,ltvCac:cacF?ltv/cacF:0,payback:G.acv?cacF/(G.acv*G.gm/100/12):0,roi:total?(gp-total)/total:0,pipeRoi:total?pipeline/total:0}}
+const goalVal=(o,t)=>t==='pipe'?o.sql*(+gr().opp||0)/100*gr().acv:t==='sql'?o.sql:o.cust;
 function goalBudget(tier){const G=gr(),T=TIERS[tier],keep=S.budgets[T],target=+G.goal||0;if(!target)return null;
  const at=b=>{S.budgets[T]=b;const v=goalVal(funnel(compute(tier)),G.goalType);return v};
  try{let lo=0,hi=Math.max(+keep||1,1)*1;let n=0;while(at(hi)<target&&n<12){lo=hi;hi*=2;n++}
@@ -662,11 +662,11 @@ function renderGrowth(R){const G=gr(),o=funnel(R),E=econ(R,o),mo=outcomes(R),cap
  return `<div class="panel" style="display:flex;flex-direction:column;gap:18px">
  <div><div class="eyebrow">${esc(TIERNAME[R.tier])} version · growth view</div><h2 style="font-size:20px;margin-top:2px">${money(E.total)} all-in buys about ${compact(o.cust)} customers and ${money(E.pipeline)} of pipeline</h2>
   <div class="note">Media plan outcomes turned into revenue, payback and ROI. Type your own numbers in the boxes; everything on this tab and the Summary updates. Planning estimates, not guarantees.</div></div>
- <div class="pipe-set"><span class="sub2">Revenue:</span>${inp('acv','Deal size (ACV) $','',1000,110)}${inp('gm','Gross margin','%',1,64)}${inp('life','Customer lifetime','yrs',0.5,64)}</div>
+ <div class="pipe-set"><span class="sub2">Revenue:</span>${inp('acv','Deal size (ACV) $','',1000,110)}${inp('opp','SQL → opportunity','%',1,64)}${inp('gm','Gross margin','%',1,64)}${inp('life','Customer lifetime','yrs',0.5,64)}</div>
  <div class="pipe-set"><span class="sub2">Other costs:</span>${inp('agency','Agency fee','% of media',1,64)}${inp('creative','Creative production $','',1000,110)}${inp('tools','Tools &amp; data $','',1000,110)}</div>
- <div class="tiles">${tile(money(E.pipeline),'Pipeline (SQLs × ACV)','',`${n1(o.sql)} SQLs × ${money(G.acv)} ACV`)}${tile(money(E.rev),'First-year new revenue','',`${n1(o.cust)} customers × ${money(G.acv)} ACV`)}${tile(money(E.total),'All-in cost','',`${money(E.media)} media + ${money(E.fees)} agency fee (${G.agency}%) + ${money(+G.creative||0)} creative + ${money(+G.tools||0)} tools`)}
-  ${tile(money(E.cacF),`Fully loaded CAC (media only ${money(E.cacM)})`,'',`${money(E.total)} all-in ÷ ${n1(o.cust)} customers`)}${tile(E.ltvCac?E.ltvCac.toFixed(1)+' : 1':'—',`LTV : CAC (aim for 3 : 1 or better)`,E.ltvCac&&E.ltvCac<3?'warn':'',`${money(E.ltv)} lifetime gross profit ÷ ${money(E.cacF)} CAC`)}${tile(E.payback?Math.round(E.payback)+' mo':'—','CAC payback (aim for under 18 months)',E.payback>18?'warn':'',`${money(E.cacF)} CAC ÷ ${money(gpm)} gross profit a month (ACV × ${G.gm}% ÷ 12)`)}
-  ${tile((E.pipeRoi).toFixed(1)+'×','Pipeline per $1 spent','',`${money(E.pipeline)} pipeline ÷ ${money(E.total)} all-in`)}${tile(Math.round(E.roi*100)+'%','First-year ROI on gross profit','',`(${money(E.rev)} revenue × ${G.gm}% − ${money(E.total)} cost) ÷ ${money(E.total)}`)}${tile(money(E.ltv),'Lifetime gross profit per customer','',`${money(G.acv)} ACV × ${G.gm}% margin × ${G.life} yrs`)}</div>
+ <div class="tiles">${tile(money(E.pipeline),'Pipeline (opportunities × ACV)','',`${n1(E.opps)} opportunities (${G.opp}% of ${n1(o.sql)} SQLs) × ${money(G.acv)} ACV`)}${tile(money(E.rev),'New ARR booked','',`${n1(o.cust)} new customers × ${money(G.acv)} ACV (bookings, not revenue recognized this year)`)}${tile(money(E.total),'All-in cost','',`${money(E.media)} media + ${money(E.fees)} agency fee (${G.agency}%) + ${money(+G.creative||0)} creative + ${money(+G.tools||0)} tools`)}
+  ${tile(money(E.cacF),`Marketing CAC (media only ${money(E.cacM)})`,'',`${money(E.total)} marketing cost ÷ ${n1(o.cust)} new customers won by this plan. Excludes sales team cost, so finance's fully loaded CAC will be higher`)}${tile(E.ltvCac?E.ltvCac.toFixed(1)+' : 1':'—',`LTV : CAC (aim for 3 : 1 or better)`,E.ltvCac&&E.ltvCac<3?'warn':'',`${money(E.ltv)} lifetime gross profit ÷ ${money(E.cacF)} CAC`)}${tile(E.payback?Math.round(E.payback)+' mo':'—','CAC payback (aim for 12–18 months or less)',E.payback>18?'warn':'',`${money(E.cacF)} CAC ÷ ${money(gpm)} gross profit a month (ACV × ${G.gm}% ÷ 12)`)}
+  ${tile((E.pipeRoi).toFixed(1)+'×','Pipeline per $1 spent','',`${money(E.pipeline)} pipeline ÷ ${money(E.total)} all-in`)}${tile('$'+E.arrPer.toFixed(2),'New ARR per $1 spent',E.arrPer&&E.arrPer<0.5?'warn':'',`${money(E.rev)} new ARR ÷ ${money(E.total)} all-in. Company-wide, counting sales cost too, the B2B median is about $0.77`)}${tile(money(E.ltv),'Lifetime gross profit per customer','',`${money(G.acv)} ACV × ${G.gm}% margin × ${G.life} yrs (${G.life} yrs ≈ ${Math.round(100/(+G.life||1))}% annual churn)`)}</div>
 
  <div><h2 style="font-size:18px">Start from the goal</h2><div class="note">Pick what you need to deliver and see the budget it takes at this plan's mix, including diminishing returns.</div>
   <div class="pipe-set" style="margin-top:8px"><label>Goal <select id="g-goaltype">${[['cust','Customers'],['sql','SQLs'],['pipe','Pipeline $']].map(([v,n])=>`<option value="${v}" ${G.goalType===v?'selected':''}>${n}</option>`).join('')}</select></label>${inp('goal','Target','',1,120)}</div>
@@ -701,8 +701,8 @@ function renderGrowth(R){const G=gr(),o=funnel(R),E=econ(R,o),mo=outcomes(R),cap
   <tr><td><strong>Self-reported attribution</strong></td><td>Add a required "How did you hear about us?" field to forms and demo bookings to catch dark social, podcasts and creators.</td><td class="n">Free</td></tr></tbody></table></div></div>
  </div>`}
 function growthAOA(R){const o=funnel(R),E=econ(R,o),G=E.G;return [['GROWTH PLAN · '+TIERNAME[R.tier]],[],['Deal size (ACV)',G.acv],['Gross margin %',G.gm],['Customer lifetime (yrs)',G.life],['Agency fee % of media',G.agency],['Creative production',G.creative],['Tools & data',G.tools],[],
- ['Media spend',Math.round(E.media)],['All-in cost',Math.round(E.total)],['Leads',Math.round(o.leads)],['SQLs',Math.round(o.sql)],['Customers',+o.cust.toFixed(1)],['Pipeline (SQLs × ACV)',Math.round(E.pipeline)],['First-year revenue',Math.round(E.rev)],
- ['CAC (media only)',Math.round(E.cacM)],['CAC (fully loaded)',Math.round(E.cacF)],['LTV : CAC',+E.ltvCac.toFixed(2)],['Payback (months)',Math.round(E.payback)],['First-year ROI on gross profit',+(E.roi*100).toFixed(0)+'%']]}
+ ['Media spend',Math.round(E.media)],['All-in cost',Math.round(E.total)],['Leads',Math.round(o.leads)],['SQLs',Math.round(o.sql)],['Customers',+o.cust.toFixed(1)],['Opportunities',Math.round(E.opps)],['Pipeline (opportunities × ACV)',Math.round(E.pipeline)],['New ARR booked',Math.round(E.rev)],
+ ['CAC (media only)',Math.round(E.cacM)],['Marketing CAC',Math.round(E.cacF)],['LTV : CAC',+E.ltvCac.toFixed(2)],['Payback (months)',Math.round(E.payback)],['New ARR per $1 spent',+E.arrPer.toFixed(2)]]}
 
 /* ==================== AUDIENCE, TARGETING & ASSETS ==================== */
 // Per-placement audience (from the personas in section 4) and targeting method, editable on Buy Details; flows to the agency sheet
@@ -870,7 +870,7 @@ function mixAOA(R0){const Z=mixModel(R0),{X,A,M}=Z,P=pipe(),r2=v=>Math.round(v*1
   ['2 · Brand lift'],['Awareness lift (pts)',r2(X.aw)],['Consideration lift (pts)',r2(X.cons)],['Ad recall lift (pts)',r2(X.rec)],['Study read (pts)',M.studyLift],['Study brand spend',Math.round(Z.ss)],['Lift response exponent',M.ex],[],
   ['3 · Demand signals'],['Branded search lift %',r2(X.bs*100)],['Extra brand-driven leads',Math.round(X.brandLeads)],[],
   ['4 · Pipeline'],['Leads',Math.round(X.leads)],['Demand CPL',r2(X.perfCPA)],['Demand CPL without brand',r2(X.baseCPA)],['Blended CPL',r2(X.bCPA)],['SQLs',r2(X.opps)],['Cost per SQL',r2(X.cpo)],[],
-  ['5 · Revenue & payback'],['Customers',r2(X.cust)],['Pipeline',Math.round(X.pipe)],['First-year revenue',Math.round(X.rev)],['CAC (all-in)',Math.round(X.cac)],['CAC payback (months)',r2(X.pay)],[]];
+  ['5 · Revenue & payback'],['Customers',r2(X.cust)],['Pipeline',Math.round(X.pipe)],['New ARR booked',Math.round(X.rev)],['Marketing CAC',Math.round(X.cac)],['CAC payback (months)',r2(X.pay)],[]];
  if(A&&A!==X)a.push(['Comparison','100% demand','This mix'],['Leads',Math.round(A.leads),Math.round(X.leads)],['SQLs',r2(A.opps),r2(X.opps)],['Customers',r2(A.cust),r2(X.cust)],['CAC (all-in)',Math.round(A.cac),Math.round(X.cac)],['CAC payback (months)',r2(A.pay),r2(X.pay)],['First-year revenue',Math.round(A.rev),Math.round(X.rev)],[]);
  const b0=plBudgets(R0),bN=plBudgets(X.R);a.push(['Channel','Placement','Role','In Buy Details','Scenario']);
  CH.forEach(c=>c.pl.forEach(p=>{if(b0[p.id]==null&&bN[p.id]==null)return;a.push([c.name,p.name,ROLENAME[roleOf(p)],Math.round(b0[p.id]||0),Math.round(bN[p.id]||0)])}));
@@ -1255,7 +1255,7 @@ function renderSummary(R){
    <div class="tile"><span class="v">${compact(o.lpv)}</span><span class="k">Est. landing page visits</span></div>
    <div class="tile"><span class="v">${compact(o.leads)}</span><span class="k">Est. leads</span></div>
    <div class="tile"><span class="v">${R.masters.length}</span><span class="k">BOM creative masters · ${t.files.toLocaleString()} files</span></div>
-   ${(()=>{const E=econ(R,o);return `<div class="tile"><span class="v">${money(E.pipeline)}</span><span class="k">Est. pipeline · ${compact(o.sql)} SQLs</span></div><div class="tile"><span class="v">${o.cust?money(E.cacF):'—'}</span><span class="k">Fully loaded CAC · ${compact(o.cust)} customers</span></div><div class="tile ${E.payback>18?'warn':''}"><span class="v">${E.payback?Math.round(E.payback)+' mo':'—'}</span><span class="k">CAC payback · see Growth Plan</span></div>`})()}
+   ${(()=>{const E=econ(R,o);return `<div class="tile"><span class="v">${money(E.pipeline)}</span><span class="k">Est. pipeline · ${compact(E.opps)} opportunities</span></div><div class="tile"><span class="v">${o.cust?money(E.cacF):'—'}</span><span class="k">Marketing CAC · ${compact(o.cust)} new customers</span></div><div class="tile ${E.payback>18?'warn':''}"><span class="v">${E.payback?Math.round(E.payback)+' mo':'—'}</span><span class="k">CAC payback · see Growth Plan</span></div>`})()}
   </div>
   <div class="cols">${barList('Budget by channel',s.byChannel,t.budget)}${barList('Budget by market',s.byMarket,t.budget)}</div>
   <div class="cols">${barList('Budget by initiative',s.byIni,t.budget)}${barList('Budget by funnel stage',s.byStage,t.budget)}</div>
