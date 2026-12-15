@@ -1068,6 +1068,10 @@ function renderCopyInputs(){
  banks.forEach((x,i)=>{$('#cp-h-'+i).oninput=e=>{C.ini[i].h=e.target.value;changed()};$('#cp-b-'+i).oninput=e=>{C.ini[i].b=e.target.value;changed()}});
 }
 function renderInputs(){
+ {S.excl=S.excl||{};const sw=(k,arr,st)=>{if(S.excl[k]&&S[arr].length){S[st]=S[arr];S[arr]=[]}};sw('ini','initiatives','iniStash');sw('mom','moments','momStash');
+  [['ini','initiatives','iniStash','Initiatives & pillars are excluded. Placements run without initiative names, and utm_campaign falls back to the plan name.'],['mom','moments','momStash','Launch moments are excluded. Spend follows the channel flighting with no launch bursts.']].forEach(([k,arr,st,msg])=>{const c=$('#ex-'+k);if(!c)return;c.checked=!!S.excl[k];
+   c.onchange=()=>{S.excl[k]=c.checked;if(c.checked){S[st]=S[arr];S[arr]=[]}else{if(!S[arr].length&&S[st])S[arr]=S[st];S[st]=null}renderInputs();changed()};
+   $('#add-'+k).hidden=!!S.excl[k];const h=$('#'+k+'-hint');if(h)h.textContent=S.excl[k]?'excluded':(k==='mom'?'drive bursts':'');UI['_exmsg_'+k]=S.excl[k]?msg:''})}
  {const N=NM(),on=$('#nm-on');if(on){on.checked=!!N.on;$('#nm-opts').hidden=!N.on;$('#nm-region').value=N.region||'na';$('#nm-fy').value=String(N.fyStart||1);
   const bi=$('#nm-base');if(bi){if(N.base==null)N.base=S.landing||'';if(document.activeElement!==bi)bi.value=N.base;bi.oninput=()=>{N.base=bi.value;const B=BASE();if(B.url)S.landing=B.url;changed()}}
   const nf=$('#nm-file');if(nf)nf.onchange=async()=>{const f=nf.files[0];if(!f)return;const t=await f.text(),ln=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),hit=ln.map(x=>(x.match(/https?:\/\/[^\s,"']+/)||[])[0]).find(Boolean)||ln.find(x=>/utm_/.test(x))||'';
@@ -1129,6 +1133,7 @@ function renderInputs(){
  S.initiatives.forEach((x,i)=>{const nu=()=>{const u=$(`#in-u-${i}`);if(u)u.textContent=iniUtm(x)||'Set a flight start to build the name'};if($(`#in-pg-${i}`)){$(`#in-pg-${i}`).oninput=e=>{x.prog=e.target.value;nu();changed()};$(`#in-pd-${i}`).oninput=e=>{x.prod=e.target.value;nu();changed()}}
  $(`#in-n-${i}`).oninput=e=>{x.name=e.target.value;nu();const pg=$(`#in-pg-${i}`);if(pg)pg.placeholder=nmSlug(x.name,3)||'program';renderCopyInputs();changed()};$(`#in-s-${i}`).onchange=e=>{x.stage=e.target.value;renderInputs();changed()};$(`#in-p-${i}`).oninput=e=>{x.pillar=e.target.value;changed()}});
  $('#ini-list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{S.initiatives.splice(+b.dataset.i,1);S.copy.ini.splice(+b.dataset.i,1);renderInputs();changed()});
+ if(S.excl.ini)$('#ini-list').innerHTML=`<div class="note">${UI._exmsg_ini} Untick to bring back the ${(S.iniStash||[]).length} you had.</div>`;
  // moments
  $('#mom-list').innerHTML=S.moments.map((x,i)=>`<div class="li mom"><input class="full" type="text" id="mo-n-${i}" value="${esc(x.name)}" aria-label="Moment name" placeholder="Milestone, launch or event">
   <select id="mo-t-${i}" aria-label="Type">${['launch','content','event'].map(t=>`<option value="${t}" ${t===x.type?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select>
@@ -1140,6 +1145,7 @@ function renderInputs(){
   if($(`#mo-pg-${i}`)){$(`#mo-pg-${i}`).oninput=e=>{x.prog=e.target.value;nu();changed()};$(`#mo-pd-${i}`).oninput=e=>{x.prod=e.target.value;nu();changed()}}
   $(`#mo-n-${i}`).oninput=e=>{x.name=e.target.value;nu();const pd=$(`#mo-pd-${i}`);if(pd)pd.placeholder=nmSlug(x.name,3)||'product';changed()};$(`#mo-t-${i}`).onchange=e=>{x.type=e.target.value;renderInputs();changed()};$(`#mo-m-${i}`).onchange=e=>{x.month=e.target.value;nu();changed()}});
  $('#mom-list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{S.moments.splice(+b.dataset.i,1);renderInputs();changed()});
+ if(S.excl.mom){$('#mom-list').innerHTML=`<div class="note">${UI._exmsg_mom} Untick to bring back the ${(S.momStash||[]).length} you had.</div>`;$('#mom-empty').textContent=''}
  // channels
  let html=`<div class="li ch note"><span></span><span>Channel</span>${TIERNAME.map(n=>`<span class="n">${n} $</span>`).join('')}</div>`,g='';const GO=[...new Set(CH.map(c=>c.group))];CH.slice().sort((x,y)=>GO.indexOf(x.group)-GO.indexOf(y.group)).forEach(c=>{if(c.group!==g){g=c.group;html+=`<div class="chgroup">${esc(g)}</div>`}
   const st=S.channels[c.id]=S.channels[c.id]||{on:true,weight:c.weight}
