@@ -185,7 +185,7 @@ function exampleState(){return{exCh4:true,exCh5:true,exOne:true,
  moments:[
   {name:'AP automation + bill pay launch',month:'2027-04',type:'launch',ini:0}],
  channels:Object.fromEntries(CH.map(c=>[c.id,{on:EX_CH.includes(c.id),weight:c.weight}])),
- concepts:{lean:2,standard:3,full:4},refresh:{lean:12,standard:8,full:6},rates:{},
+ concepts:{lean:2,standard:3,full:4},refresh:{lean:1,standard:2,full:3},refreshMo:true,rates:{},
  formats:defaultFormats(),landing:'https://example.com/',copy:exampleCopy()
 };}
 function exampleCopy(){return{src:EX_NAME,
@@ -206,7 +206,7 @@ function blankState(){const yr=new Date().getFullYear()+1;return{
  markets:MKT_RULES.map(r=>({id:r[0],name:r[2],lang:r[3],on:r[0]==='NA',weight:r[0]==='NA'?100:0})),
  personas:blankPersonas(),initiatives:[],moments:[],
  channels:Object.fromEntries(CH.map(c=>[c.id,{on:EX_CH.includes(c.id),weight:c.weight}])),
- concepts:{lean:2,standard:3,full:4},refresh:{lean:12,standard:8,full:6},rates:{},formats:defaultFormats(),landing:'',copy:{src:'',voice:'',ctas:'',proof:'',ini:[]},copyEdits:{}}}
+ concepts:{lean:2,standard:3,full:4},refresh:{lean:1,standard:2,full:3},refreshMo:true,rates:{},formats:defaultFormats(),landing:'',copy:{src:'',voice:'',ctas:'',proof:'',ini:[]},copyEdits:{}}}
 function defaultFormats(){return Object.fromEntries(FORMATS.map(f=>[f.id,{on:true}]).concat([['_video',{lengths:'15s, 30s'}]]))}
 
 const LSKEY='paid-media-bom-builder-v1';
@@ -215,6 +215,7 @@ if(!S||!S.markets||isOldEx(S))S=exampleState();
 if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===900000&&+S.budgets.full===1600000)S.budgets={lean:1500000,standard:2500000,full:4000000};
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
 if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
+if(!S.refreshMo){S.refresh={lean:1,standard:2,full:3};S.refreshMo=true}
 let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh5&&S.channels){CH.forEach(c=>{if(!S.channels[c.id])S.channels[c.id]={on:false,weight:c.weight}});Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=S.exCh5=true;EX_MIGRATED=true}
 if(S.name===EX_NAME&&!S.exOne){const X=exampleState();S.initiatives=X.initiatives;S.moments=X.moments;S.exOne=true;EX_MIGRATED=true}
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
@@ -271,6 +272,8 @@ const MONTHN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov',
 function monthsList(){const a=parseD(S.start),b=parseD(S.end);const out=[];if(!(b>=a))return out;let y=a.getUTCFullYear(),m=a.getUTCMonth();
  while(y<b.getUTCFullYear()||(y===b.getUTCFullYear()&&m<=b.getUTCMonth())){out.push(`${y}-${String(m+1).padStart(2,'0')}`);m++;if(m>11){m=0;y++}if(out.length>60)break}return out}
 const monthLabel=k=>{const [y,m]=k.split('-');return MONTHN[+m-1]+' '+y.slice(2)};
+// Creative refresh is set in months (section 8); the math runs in weeks
+const refreshWeeks=T=>Math.max(1,+S.refresh[T]||2)*52/12;
 function flightWeeks(){return Math.max(1,(parseD(S.end)-parseD(S.start))/6048e5)}
 function eligible(c,m){const k=c.markets;if(k==='all')return true;if(k.only)return k.only.includes(m.id);if(k.exclude)return !k.exclude.includes(m.id);return true}
 // A checked channel runs in every version: bigger versions add its extra placements, smaller ones keep its entry placement.
@@ -383,7 +386,7 @@ function requantify(l){const b=l.budget,r=l.rate;if(l.p.buy==='Flat'){l.qty=Math
 function compute(tier){
  const T=TIERS[tier],total=+S.budgets[T]||0;
  const mkts=S.markets.filter(m=>m.on&&+m.weight>0),wsum=sum(mkts.map(m=>m.weight));
- const weeks=flightWeeks(),rounds=Math.max(1,Math.ceil(weeks/Math.max(1,+S.refresh[T]||8))),concepts=Math.max(1,+S.concepts[T]||1);
+ const weeks=flightWeeks(),rounds=Math.max(1,Math.ceil(weeks/refreshWeeks(T))),concepts=Math.max(1,+S.concepts[T]||1);
  const evMonths=S.moments.filter(x=>x.type==='event'&&x.month);
  const lines=[];
  // Budget split: channels with a typed $ (section 7) get exactly that, spread over the markets they run in by market weight.
@@ -976,7 +979,7 @@ const TEST_LIB={
  freq:{name:'Frequency cap',fitsTxt:'CPM lines',fits:a=>a.p.buy==='CPM',make:a=>({type:'Frequency',variable:'Frequency cap',cells:['A 2 per week','B 5 per week'],
   hyp:'If we cap at 2 ads per person per week instead of 5, CTR holds up because people don’t tune the ads out.',kpi:ctrK(a),guard:'Reach ≥ plan',rule:'Winning cap becomes the line’s default.'})}};
 function testPlan(R,edits){
- const T=TIERS[R.tier],lift=(+S.testLift||20)/100,fw=flightWeeks(),rw=Math.max(2,+S.refresh[T]||8),W=Math.max(2,Math.min(rw-1,Math.floor(fw)));
+ const T=TIERS[R.tier],lift=(+S.testLift||20)/100,fw=flightWeeks(),rw=Math.max(2,Math.round(refreshWeeks(T))),rmo=Math.max(1,+S.refresh[T]||2),W=Math.max(2,Math.min(rw-1,Math.floor(fw)));
  const t0=parseD(S.start),wk=6048e5,end=parseD(S.end);
  const byP={};R.lines.forEach(l=>{(byP[l.p.id]=byP[l.p.id]||{p:l.p,c:l.c,lines:[],budget:0}).lines.push(l);byP[l.p.id].budget+=l.budget});
  const P=Object.values(byP).sort((a,b)=>b.budget-a.budget);
@@ -1046,7 +1049,7 @@ function testPlan(R,edits){
    const r=new Date(+s+(t.run||W)*wk);t.readout=r>end?end:r;t.runTxt=(t.run||W)+' weeks'}
   t.readoutISO=isoD(t.readout);t.month=t.readoutISO.slice(0,7)});
  const budget=sum(tests.map(t=>t.budget));
- return {tests,lift,W,rw,budget,share:total?budget/total:0,target:held,total,cellsN:sum(tests.filter(t=>t.budget).map(t=>t.cells.length)),
+ return {tests,lift,W,rw,rmo,budget,share:total?budget/total:0,target:held,total,cellsN:sum(tests.filter(t=>t.budget).map(t=>t.cells.length)),
   agenda:testAgenda(tests),places:P,ctx,edits:ed};
 }
 function testAgenda(tests){const q=d=>'Q'+(Math.floor(d.getUTCMonth()/3)+1)+' '+d.getUTCFullYear();
@@ -1592,7 +1595,7 @@ function renderTests(R){
  </tbody></table></div>
  <div class="note">Sample per cell = 16 × p(1 − p) ÷ (p × lift)², at 95% confidence and 80% power. Baselines come from each channel's B2B benchmarks (listed on the Flighting tab), with ${pct(SQL_RATE)} lead-to-SQL. Test cells take the held test budget, spread over the tests in proportion to each line’s spend in its test window.</div>
  <div class="cols">
-  <div><h3 style="font-size:14px;margin-bottom:6px">On the flighting calendar</h3><div class="note" style="margin-bottom:8px">Readouts land before each creative refresh (every ${TP.rw} weeks), so results feed the next round of creative.</div>
+  <div><h3 style="font-size:14px;margin-bottom:6px">On the flighting calendar</h3><div class="note" style="margin-bottom:8px">Readouts land before each creative refresh (every ${TP.rmo} month${TP.rmo===1?'':'s'}), so results feed the next round of creative.</div>
    <div class="tscroll"><table><thead><tr>${R.months.map(m=>`<th class="n">${monthLabel(m)}</th>`).join('')}</tr></thead><tbody>
    <tr>${R.months.map(m=>`<td class="n sub2">${rs.includes(m)?'Refresh R'+(rs.indexOf(m)+1):''}</td>`).join('')}</tr>
    <tr>${R.months.map(m=>`<td class="n">${(ro[m]||[]).map(id=>`<span class="chip cv">${id}</span>`).join(' ')}</td>`).join('')}</tr></tbody></table></div></div>
