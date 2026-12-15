@@ -279,8 +279,8 @@ python -m reporter utm-audit --daily   # new ads only, posted to Slack
    Leads whose `utm_campaign` matches no Campaign.
 6. **Sanitize, group and prioritize**: each URL gets a clean version to paste
    back; identical URLs are grouped by campaign, landing page or problem; each
-   row carries its owner (`owners`) and an estimate of the weekly spend behind
-   it, so the costliest fixes go first.
+   row carries an estimate of the weekly spend behind it, so the costliest
+   fixes go first.
 
 Each URL is **pass**, **auto-fix** (the clean URL fixes everything) or **needs
 review** (a person decides: a broken page, a form, a missing Campaign).
@@ -288,7 +288,7 @@ Results go to `output/utm_audit/` and, with Sheets or BigQuery set, to
 `utm_audit*` tabs. The Monday workflow runs the full audit after the report;
 `.github/workflows/utm-watch.yml` runs `--daily` every weekday at 8 AM Pacific
 and posts ads launched since the last scan that have problems to Slack, with
-the owner and the clean URL. The dashboard's **UTM audit** tab shows it all,
+the clean URL. The dashboard's **UTM audit** tab shows it all,
 loads a run's `utm_audit.json`, and has a sanitizer for a single URL.
 
 Page checks need Playwright: `pip install playwright && python -m playwright install chromium`.

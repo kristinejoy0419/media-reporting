@@ -682,11 +682,6 @@ def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, 
             tracking.append({"platform": src.platform, "check": "Tracking setup", "ok": False, "detail": f"Couldn't check: {exc}"})
     result.tracking = pd.DataFrame(tracking, columns=["platform", "check", "ok", "detail"])
 
-    owner = getattr(settings, "owner_for", lambda p, c: "")
-    for df in (result.urls, result.campaigns):
-        if not df.empty:
-            df["owner"] = [owner(p, c) or PLATFORM_LABEL.get(p, p) + " owner" for p, c in zip(df["platform"], df["campaign_name"])]
-
     out = settings.output_dir / "utm_audit"
     out.mkdir(parents=True, exist_ok=True)
     result.ads.to_csv(out / "ads.csv", index=False)
@@ -723,8 +718,7 @@ def new_ads_alert(result: AuditResult, limit: int = 10) -> str:
     lines = [f":warning: *{int(bad['new_ads'].sum())} new ad(s) went live with tagging problems* "
              f"across {bad['campaign_name'].nunique()} campaign(s)."]
     for _, r in bad.head(limit).iterrows():
-        owner = f" → {r['owner']}" if r.get("owner") else ""
-        lines.append(f"• *{r['platform_label']} / {r['campaign_name']}* ({r['new_ads']} new){owner}: "
+        lines.append(f"• *{r['platform_label']} / {r['campaign_name']}* ({r['new_ads']} new): "
                      f"{r['issues'].split(' | ')[0]}")
         if r["clean_url"] and r["status"] == "fix":
             lines.append(f"   Clean URL: {r['clean_url']}")
