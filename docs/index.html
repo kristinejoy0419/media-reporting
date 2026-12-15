@@ -148,6 +148,10 @@ textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);backgroun
 .split div{height:100%}
 /* table */
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+#view-repo .repo{margin-top:4px}.rfilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rfilters input{flex:1 1 260px;min-width:200px}.rfilters select{width:auto;flex:0 0 auto}.rfilters input,.rfilters select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px;background:var(--surface);color:var(--ink)}
+.rwrap{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:12px}.rwrap thead th{position:sticky;top:0;z-index:1;cursor:pointer}.rwrap th[data-k]:hover{color:var(--ink)}.rwrap td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+.rst{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}.rst.Live{background:#e3f1e6;color:#2f6b3c}.rst.Paused{background:#f6ecd7;color:#8a6417}.rst.Ended{background:var(--sunk);color:var(--muted)}
+.rwrap .cp{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{background:var(--sunk);font-weight:600;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -295,6 +299,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     <button role="tab" aria-selected="true" data-view="report">Reporting<span class="amt" id="view-range"></span></button>
     <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">9 connected · Mondays 7 AM</span></button>
     <button role="tab" aria-selected="false" data-view="utm">UTM audit<span class="amt">URLs</span></button>
+    <button role="tab" aria-selected="false" data-view="repo">UTM repository<span class="amt" id="repo-amt">All UTMs we've run</span></button>
   </nav>
   <div class="range" role="group" aria-label="Date range">
     <label class="f" for="preset">Date range
@@ -517,6 +522,28 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ugrp" id="not-live"></div>
       </div>
     </main>
+  </section>
+  <section id="view-repo" hidden>
+    <div class="panel repo">
+      <div class="ph">
+        <div><div class="eyebrow">Every tagged URL the audit has seen · kept after the ad stops running</div><h2>UTM repository</h2></div>
+        <div class="btns"><button class="btn" id="repo-export">Download CSV</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
+      </div>
+      <p class="note intro">Each scan adds any new URL and updates when it was last seen, so ended campaigns stay searchable. Rows are one landing page + UTM set per campaign; the full URL is what the ads sent people to.</p>
+      <div class="rfilters">
+        <input type="text" id="repo-q" placeholder="Search campaign, content, landing page or URL" aria-label="Search the repository">
+        <select id="repo-plat" aria-label="Platform"><option value="">All platforms</option></select>
+        <select id="repo-src" aria-label="utm_source"><option value="">Any source</option></select>
+        <select id="repo-med" aria-label="utm_medium"><option value="">Any medium</option></select>
+        <select id="repo-fq" aria-label="Fiscal quarter"><option value="">Any quarter</option></select>
+        <select id="repo-reg" aria-label="Region"><option value="">Any region</option></select>
+        <select id="repo-st" aria-label="Status"><option value="">Live and ended</option><option>Live</option><option>Paused</option><option>Ended</option></select>
+      </div>
+      <div class="rcount note" id="repo-count"></div>
+      <div class="rwrap"><table id="repo-t"><thead><tr>
+        <th data-k="status">Status</th><th data-k="plat">Platform</th><th data-k="utm_campaign">utm_campaign</th><th data-k="utm_source">source</th><th data-k="utm_medium">medium</th><th data-k="utm_content">content</th><th data-k="lp">Landing page</th><th data-k="first">First seen</th><th data-k="last">Last seen</th><th class="n" data-k="ads">Ads</th><th class="n" data-k="spend">Spend to date</th><th>URL</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
   </section>
 
   <div class="layout" id="view-report">
@@ -846,8 +873,8 @@ function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src
     const ro=new ResizeObserver(fit);ro.observe(d.body)}catch(e){f.style.height='88vh'}}}
 function showView(v){
   document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-selected',x.dataset.view===v));
-  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';
-  document.querySelector('.range').hidden=v==='utm'||v==='plan';if(v==='utm')$('#range-note').hidden=true;
+  $('#view-setup').hidden=v!=='setup';$('#view-plan').hidden=v!=='plan';if(v==='plan')loadPlan();$('#view-report').hidden=v!=='report';$('#view-utm').hidden=v!=='utm';$('#view-repo').hidden=v!=='repo';
+  document.querySelector('.range').hidden=v==='utm'||v==='plan'||v==='repo';if(v==='utm')$('#range-note').hidden=true;
 }
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 document.querySelectorAll('[data-go=setup]').forEach(b=>b.onclick=()=>{showView('setup');window.scrollTo({top:0,behavior:'smooth'})});
@@ -1185,7 +1212,49 @@ $('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new 
     catch(err){$('#utm-file-note').textContent='Couldn’t read that file. It needs platform, campaign and url columns.'}};rd.readAsText(f)};
 loadTracker(TRK_SAMPLE,TRK_NAME);renderRules();rebuild();
 $('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the UTM fixes Google Sheet`:'Nothing to fix')};
+// ---- UTM repository: every URL the audit has seen, kept after ads stop (sample history) ----
+const REPO_HIST=[ // ended campaigns from earlier quarters (sample)
+ ['google_ads','NB - Box Hubs Launch','https://www.box.com/hubs?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_nb-box-hubs',4,18400,-150,-92],
+ ['google_ads','Brand - Box','https://www.box.com/home?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_brand',4,41200,-150,-61],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=speaker-lineup',3,22600,-130,-78],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=agenda-carousel',2,9800,-130,-78],
+ ['linkedin','ABM - Public Sector FedRAMP','https://www.box.com/industries/government?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_na_abm_public-sector-fedramp',3,14100,-120,-70],
+ ['meta','Retargeting - Box AI Webinar','https://www.box.com/events/box-ai-webinar?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q3_na_retargeting_box-ai-webinar',2,5200,-110,-84],
+ ['dv360','CTV - Content Cloud Brand','https://www.box.com/platform?utm_source=dv360&utm_medium=video&utm_campaign=fy27q3_na_ctv_content-cloud-brand',1,31500,-140,-66],
+ ['reddit','Reddit - r/sysadmin Box Shield','https://www.box.com/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q3_na_reddit_sysadmin-box-shield',2,6300,-100,-64],
+ ['google_ads','NB - Competitor Dropbox','https://www.box.com/compare/box-vs-dropbox?utm_source=google&utm_medium=cpc&utm_campaign=fy27q2_na_nb-competitor_dropbox',3,27900,-230,-155],
+ ['linkedin','Lead Gen - State of AI Report','https://www.box.com/resources/state-of-ai?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q2_emea_lead-gen_state-of-ai-report',2,16700,-220,-160],
+ ['meta','Prospecting - Box Notes','https://www.box.com/notes?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q2_na_prospecting_box-notes',3,8900,-210,-170],
+ ['linkedin','ABM - Healthcare Payers','https://www.box.com/industries/healthcare?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_healthcare-payers',2,3400,-40,-21,'Paused']
+];
+const qparams=u=>{const o={};const i=u.indexOf('?');if(i<0)return o;u.slice(i+1).split('#')[0].split('&').forEach(kv=>{const j=kv.indexOf('=');const k=decodeURIComponent(j<0?kv:kv.slice(0,j)).toLowerCase();if(k.startsWith('utm_'))o[k]=decodeURIComponent((j<0?'':kv.slice(j+1)).replace(/\+/g,' '))});return o};
+function repoRows(){const m=new Map();
+ SAMPLE.forEach((a,i)=>{const url=withSuffix(a.url,a.suf),k=a.p+'|'+a.c+'|'+url;const r=m.get(k)||{plat:a.p,c:a.c,url,ads:0,spend:0,first:ADD(TODAY,a.nw?-6:-35-(i%5)*7),last:ADD(TODAY,-1),status:'Live'};r.ads++;r.spend+=a.spend*(a.nw?1:5+(i%4));m.set(k,r)});
+ REPO_HIST.forEach(([p,c,url,ads,spend,f,l,st])=>m.set(p+'|'+c+'|'+url,{plat:p,c,url,ads,spend,first:ADD(TODAY,f),last:ADD(TODAY,l),status:st||'Ended'}));
+ return [...m.values()].map(r=>{const q=qparams(r.url),camp=q.utm_campaign||'',fq=(camp.match(/^(fy\d\dq[1-4])_/)||[])[1]||'',reg=(camp.match(/^fy\d\dq[1-4]_([a-z]+)_/)||[])[1]||'';
+  return {...r,...q,utm_campaign:camp,fq,reg,lp:r.url.split('?')[0].replace(/^https?:\/\/(www\.)?/,'')}})}
+const REPO=repoRows();let REPO_SORT={k:'last',d:-1};
+(()=>{const opts=(id,vals,lab)=>{const s=$(id);[...new Set(vals)].filter(Boolean).sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=lab?lab(v):v;s.appendChild(o)})};
+ opts('#repo-plat',REPO.map(r=>r.plat),v=>PL[v]);opts('#repo-src',REPO.map(r=>r.utm_source));opts('#repo-med',REPO.map(r=>r.utm_medium));opts('#repo-fq',REPO.map(r=>r.fq).sort().reverse());opts('#repo-reg',REPO.map(r=>r.reg));
+ const fq=$('#repo-fq');[...fq.options].slice(1).sort((a,b)=>b.value.localeCompare(a.value)).forEach(o=>fq.appendChild(o));
+ ['#repo-q','#repo-plat','#repo-src','#repo-med','#repo-fq','#repo-reg','#repo-st'].forEach(id=>$(id).addEventListener('input',renderRepo));
+ document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;REPO_SORT=REPO_SORT.k===k?{k,d:-REPO_SORT.d}:{k,d:['spend','ads','first','last'].includes(k)?-1:1};renderRepo()});
+ $('#repo-export').onclick=()=>{const cols=['status','plat','utm_campaign','utm_source','utm_medium','utm_content','utm_term','lp','first','last','ads','spend','url'],cell=v=>{v=v instanceof Date?ISO(v):String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv=[cols.join(',')].concat(repoFiltered().map(r=>cols.map(c=>cell(c==='plat'?PL[r.plat]:c==='spend'?Math.round(r.spend):r[c])).join(','))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='utm-repository.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ $('#repo-amt').textContent=`${REPO.length} URLs · ${new Set(REPO.map(r=>r.utm_campaign)).size} campaigns`})();
+function repoFiltered(){const q=$('#repo-q').value.trim().toLowerCase(),f={plat:$('#repo-plat').value,utm_source:$('#repo-src').value,utm_medium:$('#repo-med').value,fq:$('#repo-fq').value,reg:$('#repo-reg').value,status:$('#repo-st').value};
+ return REPO.filter(r=>Object.entries(f).every(([k,v])=>!v||r[k]===v)&&(!q||[r.c,r.utm_campaign,r.utm_content,r.utm_term,r.lp,r.url].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>{const k=REPO_SORT.k,x=a[k],y=b[k];return (x instanceof Date?x-y:typeof x==='number'?x-y:String(x||'').localeCompare(String(y||'')))*REPO_SORT.d})}
+function renderRepo(){const R=repoFiltered(),fmt=d=>SHORT(d)+(d.getFullYear()!==TODAY.getFullYear()?' '+d.getFullYear():''),$$=n=>'$'+Math.round(n).toLocaleString();
+ $('#repo-count').textContent=`${R.length} of ${REPO.length} URLs · ${$$(R.reduce((s,r)=>s+r.spend,0))} spend to date`;
+ $('#repo-t tbody').innerHTML=R.map((r,i)=>`<tr><td><span class="rst ${r.status}">${r.status}</span></td><td>${PL[r.plat]}</td><td class="mono" title="${esc(r.c)}">${esc(r.utm_campaign)}</td><td class="mono">${esc(r.utm_source||'')}</td><td class="mono">${esc(r.utm_medium||'')}</td><td class="mono">${esc(r.utm_content||'—')}</td><td>${esc(r.lp)}</td><td>${fmt(r.first)}</td><td>${r.status==='Live'?'Yesterday':fmt(r.last)}</td><td class="n">${r.ads}</td><td class="n">${$$(r.spend)}</td><td><button class="cp" data-u="${i}">Copy</button></td></tr>`).join('')||'<tr><td colspan="12" class="note">No URLs match these filters.</td></tr>';
+ $('#repo-t tbody').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b)return;const u=R[+b.dataset.u].url;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>{b.textContent='Copied ✓'},()=>toast(u))};
+ document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===REPO_SORT.k?(REPO_SORT.d>0?'ascending':'descending'):'none'))}
+renderRepo();
+
 })();
+
 </script>
 
 </body></html>

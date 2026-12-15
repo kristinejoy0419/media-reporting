@@ -187,6 +187,12 @@ utm_watch:
 utm_fixes:
   tab: UTM fixes
 
+# Every tagged URL the audit has seen, kept after the ads stop (searchable history). Lives in this
+# tab of the same sheet when one is configured, and always in the local file.
+utm_repository:
+  tab: UTM repository
+  file: state/utm_repository.csv
+
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs
 # the `baseline_windows` windows before that. Pipeline is dated by

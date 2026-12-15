@@ -334,3 +334,31 @@ def test_publish_fix_sheet_skips_without_sheet(monkeypatch):
     for k in ("UTM_FIXES_SHEET_ID", "GOOGLE_SHEETS_SPREADSHEET_ID"):
         monkeypatch.delenv(k, raising=False)
     assert ua.publish_fix_sheet(load_settings(), ua.pd.DataFrame(columns=ua.FIX_COLUMNS)) == ""
+
+
+def test_repository_adds_updates_and_ends():
+    from datetime import date
+
+    import pandas as pd
+
+    from reporter.utm_audit import AuditResult, update_repository
+
+    def res(rows):
+        r = AuditResult.__new__(AuditResult)
+        r.urls = pd.DataFrame(rows, columns=["platform_label", "campaign_name", "final_url", "landing_page",
+                                             "active_ads", "ads", "est_weekly_spend", "status"])
+        return r
+
+    a = ["Google Ads", "Brand", "https://x.com/?utm_source=google&utm_medium=cpc&utm_campaign=fy27q4_na_brand", "x.com/", 2, 2, 100.0, "pass"]
+    b = ["LinkedIn", "ABM", "https://x.com/abm?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm&utm_content=c1", "x.com/abm", 1, 1, 50.0, "fix"]
+    first = update_repository(None, res([a, b]), date(2026, 12, 1), {"google_ads", "linkedin"})
+    assert list(first["Status"]) == ["Live", "Live"] and first.loc[first["Campaign"] == "ABM", "utm_content"].item() == "c1"
+    # Next week only Google ran: Brand keeps its first-seen date, ABM ends.
+    second = update_repository(first.astype(str), res([a]), date(2026, 12, 8), {"google_ads", "linkedin"})
+    brand = second[second["Campaign"] == "Brand"].iloc[0]
+    assert (brand["First seen"], brand["Last seen"]) == ("2026-12-01", "2026-12-08")
+    abm = second[second["Campaign"] == "ABM"].iloc[0]
+    assert (abm["Status"], abm["Last seen"]) == ("Ended", "2026-12-01")
+    # A Google-only scan doesn't end LinkedIn URLs.
+    third = update_repository(first.astype(str), res([a]), date(2026, 12, 8), {"google_ads"})
+    assert third.loc[third["Campaign"] == "ABM", "Status"].item() == "Live"

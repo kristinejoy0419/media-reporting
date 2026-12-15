@@ -694,6 +694,8 @@ def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, 
 
     fixes = fix_list(result)
     fixes.to_csv(out / "fixes.csv", index=False)
+    if not mock and not any(str(v).startswith("error") for v in modes.values()):
+        save_repository(settings, result, {s.platform for s in sources}, use_sheet=not local_only)
     if notify:
         from .notify import send
 
@@ -805,3 +807,98 @@ def new_ads_alert(result: AuditResult, limit: int = 10) -> str:
 
 
 SAMPLE_NEW_ADS = {"g124", "m331", "r811", "d712"}   # sample ads shown as "new this week" in --mock runs
+
+
+# ---- UTM repository: every tagged URL the audit has seen, kept after the ads stop ----
+REPO_COLUMNS = ["Status", "Platform", "Campaign", "utm_campaign", "utm_source", "utm_medium", "utm_content",
+                "utm_term", "Landing page", "URL", "First seen", "Last seen", "Ads", "Weekly spend (last seen)",
+                "Audit result"]
+_REPO_KEY = ["Platform", "Campaign", "URL"]
+
+
+def _utm_params(url: str) -> dict[str, str]:
+    from urllib.parse import parse_qsl, urlsplit
+
+    return {k.lower(): v for k, v in parse_qsl(urlsplit(url or "").query, keep_blank_values=True)
+            if k.lower().startswith("utm_")}
+
+
+def update_repository(existing: pd.DataFrame | None, result: AuditResult, today: date,
+                      covered: set[str] | None = None) -> pd.DataFrame:
+    """Merge this scan into the repository: new URLs are added, seen ones get today's date.
+
+    URLs from earlier scans that weren't seen now are marked Ended, but only on platforms this
+    scan covered (a run limited to --platforms google_ads must not end every LinkedIn URL)."""
+    u = result.urls
+    now = pd.DataFrame(columns=REPO_COLUMNS)
+    if not u.empty:
+        p = [_utm_params(x) for x in u["final_url"]]
+        now = pd.DataFrame({
+            "Status": ["Live" if a else "Paused" for a in u["active_ads"]],
+            "Platform": u["platform_label"], "Campaign": u["campaign_name"],
+            **{k: [d.get(k, "") for d in p] for k in ["utm_campaign", "utm_source", "utm_medium", "utm_content", "utm_term"]},
+            "Landing page": u["landing_page"], "URL": u["final_url"],
+            "First seen": today.isoformat(), "Last seen": today.isoformat(), "Ads": u["ads"],
+            "Weekly spend (last seen)": u["est_weekly_spend"].round(0),
+            "Audit result": u["status"].map({"pass": "Pass", "fix": "Fix ready", "review": "Needs review"}).fillna(u["status"]),
+        })
+    if existing is None or existing.empty:
+        return now.reset_index(drop=True)
+    old = existing.reindex(columns=REPO_COLUMNS).astype(object).fillna("")
+    key = lambda df: df[_REPO_KEY].astype(str).agg("|".join, axis=1)  # noqa: E731
+    firsts = dict(zip(key(old), old["First seen"]))
+    if not now.empty:
+        now["First seen"] = [firsts.get(k) or today.isoformat() for k in key(now)]
+    gone = old[~key(old).isin(set(key(now)) if not now.empty else set())].copy()
+    covered_labels = {PLATFORM_LABEL.get(c, c) for c in (covered or set())}
+    gone.loc[gone["Platform"].isin(covered_labels) & gone["Status"].isin(["Live", "Paused"]), "Status"] = "Ended"
+    out = pd.concat([now, gone], ignore_index=True)
+    return out.sort_values(["Last seen", "Platform", "utm_campaign"], ascending=[False, True, True]).reset_index(drop=True)
+
+
+def _repo_sheet(settings):
+    from .config import env
+
+    sheet_id = env("UTM_FIXES_SHEET_ID") or env("GOOGLE_SHEETS_SPREADSHEET_ID")
+    if not sheet_id or not env("GOOGLE_APPLICATION_CREDENTIALS"):
+        return None, ""
+    import gspread  # optional dependency
+
+    tab = (settings.raw.get("utm_repository") or {}).get("tab") or "UTM repository"
+    sh = gspread.service_account(filename=env("GOOGLE_APPLICATION_CREDENTIALS")).open_by_key(sheet_id)
+    try:
+        ws = sh.worksheet(tab)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=tab, rows=1000, cols=len(REPO_COLUMNS))
+    return ws, f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit#gid={ws.id}"
+
+
+def save_repository(settings, result: AuditResult, covered: set[str], use_sheet: bool) -> pd.DataFrame:
+    """Read the repository (the Google Sheet tab when configured, else state/utm_repository.csv),
+    merge this scan in and write it back to both."""
+    from .config import ROOT
+
+    path = ROOT / ((settings.raw.get("utm_repository") or {}).get("file") or "state/utm_repository.csv")
+    ws = None
+    existing = pd.read_csv(path, dtype=str).fillna("") if path.exists() else None
+    if use_sheet:
+        try:
+            ws, _ = _repo_sheet(settings)
+            if ws is not None:
+                rows = ws.get_all_values()
+                if len(rows) > 1:
+                    existing = pd.DataFrame(rows[1:], columns=rows[0])
+        except Exception:  # noqa: BLE001 - fall back to the local file
+            log.exception("Couldn't read the UTM repository tab; using the local copy")
+            ws = None
+    repo = update_repository(existing, result, date.today(), covered)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    repo.to_csv(path, index=False)
+    if ws is not None:
+        try:
+            ws.clear()
+            ws.update(values=[REPO_COLUMNS] + repo.astype(object).where(repo.notna(), "").values.tolist(), range_name="A1")
+            ws.freeze(rows=1)
+        except Exception:  # noqa: BLE001
+            log.exception("Couldn't write the UTM repository tab")
+    return repo
