@@ -100,7 +100,7 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
-#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.sfbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
+#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.sfbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.projbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff)}.projbar select{font:inherit;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;max-width:340px}.projbar .note b{color:var(--ink)}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -429,11 +429,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <summary>Approved UTM structure <span class="hint" id="trk-hint">sample tracker</span></summary>
         <div class="sec">
           <div class="note">Upload the sheet your team builds links from. Every live URL is matched to it by platform and campaign, and the tracker's values win over guesses.</div>
-          <div class="tmpl"><div><b>1. Fill in the UTM template</b><span class="note">Google Sheet with pulldowns for platform, source, medium, fiscal year, quarter and region. It builds utm_campaign and the tracking URL for you.</span></div><a class="btn sm dark" href="https://docs.google.com/spreadsheets/d/1sMrQ85_oa0Eun2Swjn7gl6NgKkU0iMigCXuqIIIQw4o/copy" target="_blank" rel="noopener">Make a copy ↗</a></div>
+          <div class="tmpl"><div><b>1. Fill in the UTM template</b><span class="note">Google Sheet with pulldowns for source, medium, fiscal year, quarter and region. It builds utm_campaign and the tracking URL for you.</span></div><a class="btn sm dark" href="https://docs.google.com/spreadsheets/d/1sMrQ85_oa0Eun2Swjn7gl6NgKkU0iMigCXuqIIIQw4o/copy" target="_blank" rel="noopener">Make a copy ↗</a></div>
           <div class="note step2"><b>2. Download it as CSV</b> (File → Download → CSV from the UTM tracker tab) and drop it below.</div>
           <label class="drop" for="trk-file"><input type="file" id="trk-file" accept=".csv,.tsv,.txt,text/csv"><b>Drop your UTM tracker (CSV)</b><span class="note" id="trk-note">Columns: campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page</span></label>
           <details class="paste"><summary class="note">…or paste rows from Google Sheets</summary>
-            <textarea id="trk-paste" rows="4" spellcheck="false" placeholder="platform	campaign	utm_source	utm_medium	utm_campaign	utm_content	landing_page"></textarea>
+            <textarea id="trk-paste" rows="4" spellcheck="false" placeholder="campaign	utm_source	utm_medium	utm_campaign	utm_content	landing_page"></textarea>
             <div class="btns"><button class="btn sm dark" id="trk-apply">Use pasted rows</button><button class="btn sm" id="trk-template">Copy template</button><button class="btn sm" id="trk-reset">Back to sample</button></div>
           </details>
           <div class="src" id="trk-sum"></div>
@@ -597,29 +597,26 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPL</button>
         <button role="tab" aria-selected="false" data-tab="mix">Channel mix</button>
       </nav>
+      <div class="projbar" id="projbar"><span class="eyebrow">Project</span><select id="proj-sel" aria-label="Project"></select><span class="note" id="proj-note">Reporting follows the project open in Planning.</span></div>
       <div class="segbar"><div class="seg" role="tablist" aria-label="Segment" id="seg-tog"><button role="tab" aria-selected="true" data-seg="all">All campaigns</button><button role="tab" aria-selected="false" data-seg="ss">Self-serve</button><button role="tab" aria-selected="false" data-seg="ent">Enterprise</button></div><span class="note" id="seg-note">Segment comes from the Salesforce opportunity (self-serve vs enterprise), the same split as Planning.</span></div>
       <section class="tiles" id="tiles" aria-label="Week totals"></section>
 
       <section class="panel" data-panel="draft">
         <div class="ph">
-          <div><div class="eyebrow">Weekly Paid Media Report</div><h2 id="draft-range"></h2></div>
+          <div><div class="eyebrow" id="draft-eyebrow">Weekly Paid Media Report</div><h2 id="draft-range"></h2></div>
           <span class="ai">✦ Drafted by Claude · click any text to edit</span>
         </div>
         <div class="ctx note" id="draft-note" hidden>This draft covers the full pull. Claude rewrites it for your UTM selection on the next run.
         </div>
         <div class="draft">
-          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$37,918</b> across 10 channels, on plan for an average week (+3%), including $855 of test reserve spend (<code>_test-t01</code>), with <b>288 leads</b> (−13%) and <b>$144,440</b> in new sourced pipeline (+22%), about 3.8× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPL more than doubled.</p></div>
+          <div class="blk full"><p class="lead" contenteditable="true" id="draft-lead"></p></div>
           <div class="blk full">
             <div class="fh"><h3>Flagged this week</h3><span class="chip over" id="flag-hint">4 open</span></div>
             <div class="flaggrid" id="flags"></div>
           </div>
           <div class="blk">
             <h3>What changed</h3>
-            <ul contenteditable="true">
-              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPL rose 112% to $119.53 against a 6-week average of $56.51, and conversion rate fell 52% to 5.54%.</li>
-              <li><b>Search - Non-Brand</b> (Google Search): CPL rose 83% to $139.11 against $76.08.</li>
-              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $2,497 against $1,443.</li>
-            </ul>
+            <ul contenteditable="true" id="draft-changed"></ul>
           </div>
           <div class="blk">
             <h3>Likely reasons</h3>
@@ -727,9 +724,60 @@ const PARTNER={'Google Search':'Google Ads','LinkedIn':'LinkedIn Campaign Manage
 // Planning channel id -> Reporting channel (same names as the Planning rail). Rows follow the channels switched on in the Planning rail.
 const PLAN_MAP={google:'Google Search',linkedin:'LinkedIn',meta:'Meta (Facebook + Instagram)',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification'};
 const PLAN_NAME={google:'Google Search',linkedin:'LinkedIn',meta:'Meta',youtube:'YouTube',ctv:'Connected TV & programmatic',abm:'ABM programmatic',reddit:'Reddit',x:'X (Twitter)',trade:'Trade & endemic press',creators:'Newsletters, podcasts & creators',events:'Event amplification',wechat:'WeChat',baidu:'Baidu',naver:'Naver'};
-function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1')||'null');if(!P||!P.channels)return null;return Object.entries(P.channels).filter(([k,v])=>v&&v.on).map(([k])=>k)}catch(e){return null}}
+function planChannels(){try{const P=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1')||'null');if(!P||!P.channels)return ['google','linkedin','meta','reddit'];return Object.entries(P.channels).filter(([k,v])=>v&&v.on).map(([k])=>k)}catch(e){return null}}
 let PLAN_ON=planChannels(),PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null;
 function refreshPlan(){PLAN_ON=planChannels();PLAN_PLATS=PLAN_ON?new Set(PLAN_ON.map(k=>PLAN_MAP[k]).filter(Boolean)):null}
+// --- Reporting always belongs to the project open in Planning ---------------------------------
+// Planning writes a summary of the open project (weekly budget, partners and utm_campaign codes per channel).
+// Each channel's sample rows are scaled to that project's weekly budget, so spend, leads, opps, pacing,
+// flags and the draft all follow the project. The sample's rates (CTR, CPL, CVR, pipeline per opp) stay as they are.
+const ACTKEY='paid-media-hub-active', PJLIB='paid-media-bom-builder-v1-projects';
+const C0=JSON.parse(JSON.stringify(C)), PARTNER0={...PARTNER};
+let PROJ=null;
+function readProj(){try{PROJ=JSON.parse(localStorage.getItem(ACTKEY)||'null')}catch(e){PROJ=null}return PROJ}
+function applyProject(){
+  readProj();
+  const want={},part={},camps={};
+  if(PROJ&&PROJ.channels)for(const [k,v] of Object.entries(PROJ.channels)){const p=PLAN_MAP[k];if(!p)continue;want[p]=(want[p]||0)+(+v.weekly||0);
+    const pr=(v.partners||[]).filter(x=>x&&x!==v.name&&x!==p);if(pr.length&&!part[p])part[p]=pr[0];camps[p]=[...(camps[p]||[]),...(v.camps||[])]}
+  const have={};C0.forEach(r=>{have[r.p]=(have[r.p]||0)+r.bud});
+  const seen={};
+  C.forEach((r,i)=>{const o=C0[i],f=PROJ&&want[o.p]>0&&have[o.p]?want[o.p]/have[o.p]:1;
+    r.spend=Math.round(o.spend*f*100)/100;r.bud=Math.round(o.bud*f*100)/100;r.imp=Math.round(o.imp*f);r.clk=Math.max(o.clk?1:0,Math.round(o.clk*f));
+    r.conv=Math.round(o.conv*f);r._x=o.opps*f;r.opps=Math.floor(r._x);
+    r.sf={...o.sf};if(o.sf.infAbs)r.sf.infAbs=Math.round(o.sf.infAbs*f);
+    r.cpa=r.conv?Math.round(r.spend/r.conv*100)/100:r.spend;r.cvr=r.clk?r.conv/r.clk:0;
+    const cs=camps[o.p]||[],n=seen[o.p]=(seen[o.p]||0)+1;
+    const rx=/brand|thought|awareness|ctv|testimonial|video|podcast/i.test(o.c)?/brand|awareness/:o.seg==='ss'?/self-serve|signup/:/pipeline|abm|enterprise/,hit=cs.find(c=>rx.test(c));
+    r.uc=cs.length?(hit||cs[(n-1)%cs.length])+(/_test-t\d+/i.test(o.c)?o.c.match(/_test-t\d+/i)[0]:''):o.c;});
+  // Opportunities are whole: largest-remainder rounding keeps the total in line with the budget, then each row keeps its pipeline per opp
+  {let left=Math.round(C.reduce((a,r)=>a+r._x,0))-C.reduce((a,r)=>a+r.opps,0);
+   [...C].sort((a,b)=>(b._x-b.opps)-(a._x-a.opps)).forEach(r=>{if(left>0&&r._x>r.opps){r.opps++;left--}});
+   C.forEach((r,i)=>{const o=C0[i];r.pipe=o.opps?Math.round(o.pipe/o.opps*r.opps):0;delete r._x})}
+  Object.keys(PARTNER0).forEach(k=>{PARTNER[k]=part[k]||PARTNER0[k]});
+  syncFlags();
+}
+function syncFlags(){FLAGS.forEach(f=>{const r=C.find(x=>x.c===f.c);if(!r)return;
+  if(f.rule==='CPL spike'){f.big='+'+Math.round((r.cpa/r.cpab-1)*100)+'%';f.d=`${usd(r.cpa,2)} vs a 6-week average of ${usd(r.cpab,2)}`}
+  else if(f.rule==='Overspend'){f.big=Math.round(r.spend/r.bud*100)+'%';f.d=`${usd(r.spend)} spent vs a ${usd(r.bud)} weekly budget`;f.act=`Open the change history, find the budget edit, and reset the cap to ${usd(r.bud/7)} a day.`}
+  else if(f.rule==='Conversion rate drop'){f.big='−'+Math.round((1-r.cvr/r.cvrb)*100)+'%';f.d=`${pct(r.cvr)} vs a 6-week average of ${pct(r.cvrb)}`}})}
+function projLib(){try{return JSON.parse(localStorage.getItem(PJLIB)||'{}')||{}}catch(e){return {}}}
+function renderProjBar(){
+  const L=projLib(),ids=Object.keys(L).sort((a,b)=>(L[b].saved||0)-(L[a].saved||0)),cur=PROJ&&PROJ.id;
+  $('#proj-sel').innerHTML=ids.length?ids.map(id=>`<option value="${id}"${id===cur?' selected':''}>${esc(L[id].name||'Untitled plan')}</option>`).join(''):`<option>${esc((PROJ&&PROJ.name)||'Example plan')}</option>`;
+  const wk=PROJ?Object.values(PROJ.channels||{}).reduce((a,v)=>a+(+v.weekly||0),0):0, codes=PROJ?[...new Set(Object.values(PROJ.channels||{}).flatMap(v=>v.camps||[]))]:[];
+  const fd=d=>{if(!d)return '';const x=new Date(d+'T12:00:00');return `${_MO[x.getMonth()]} ${x.getDate()}, ${x.getFullYear()}`};
+  $('#proj-note').innerHTML=PROJ?`${fd(PROJ.start)} – ${fd(PROJ.end)} · <b>${usd(wk)}</b> planned a week across ${Object.keys(PROJ.channels||{}).length} channels${codes.length?` · utm_campaign ${codes.slice(0,3).map(c=>'<code>'+esc(c)+'</code>').join(', ')}${codes.length>3?` +${codes.length-3}`:''}`:''}. Switching here opens it in Planning too.`:'Loading the project open in Planning…';
+  $('#draft-eyebrow').textContent='Weekly Paid Media Report'+(PROJ&&PROJ.name?' · '+PROJ.name:'');
+}
+function switchProject(id){const L=projLib();if(!L[id])return;
+  try{localStorage.setItem('paid-media-bom-builder-v1',JSON.stringify(L[id].S));const ui=JSON.parse(localStorage.getItem('paid-media-bom-builder-v1-ui')||'{}');ui.pj=id;localStorage.setItem('paid-media-bom-builder-v1-ui',JSON.stringify(ui))}catch(e){}
+  $('#proj-note').textContent='Opening the project…';reloadPlan()}
+function reloadPlan(){const f=$('#plan-frame');if(!f)return;if(!f.src){loadPlan();return}f.src=f.dataset.src+(f.dataset.src.includes('?')?'&':'?')+'r='+Date.now()}
+// No project published yet (Planning never opened in this browser): load Planning quietly so it publishes one
+setTimeout(()=>{if(!readProj()&&typeof loadPlan==='function')loadPlan()},400);
+window.addEventListener('message',e=>{if(e.data&&e.data.type==='pmh-project'){applyProject();renderProjBar();if(typeof doPull==='function')doPull()}});
+applyProject();
 let ROWS=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)), FILTERED=false;
 function mktoOn(){try{const i=CONNS.findIndex(k=>k.n==='Marketo');return i<0||CONN_ON[i]}catch(e){return true}}
 function sum(rows,k){return rows.reduce((a,r)=>a+r[k],0)}
@@ -815,6 +863,13 @@ function render(){
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
+  {const B=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)),bs=sum(B,'spend'),bb=sum(B,'bud'),bl=sum(B,'conv'),bp=sum(B,'pipe'),T=B.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend'),nch=new Set(B.map(r=>r.p)).size,
+     pc=bb?Math.round((bs/bb-1)*100):0,bf=FLAGS.filter(f=>B.some(r=>r.c===f.c)),top=bf.find(f=>f.rule==='CPL spike');
+   $('#draft-lead').innerHTML=B.length?`Spend was <b>${usd(Math.round(bs))}</b> across ${nch} channel${nch>1?'s':''}, ${Math.abs(pc)<=5?'on plan':pc>0?'over plan':'under plan'} for an average week (${pc>=0?'+':''}${pc}%)${ts?`, including ${usd(Math.round(ts))} of test reserve spend (<code>_test-t01</code>)`:''}, with <b>${bl.toLocaleString()} leads</b> (−13%) and <b>${usd(bp)}</b> in new sourced pipeline (+22%), about ${bs?(bp/bs).toFixed(1):'0'}× spend.${bf.length?` ${['No','One','Two','Three','Four','Five'][bf.length]||bf.length} issue${bf.length>1?'s were':' was'} flagged for review${top?`, and the biggest is ${top.p}'s ${top.c.toLowerCase().replace(/ - /g,' ')}, where CPL ${(()=>{const r=B.find(x=>x.c===top.c);return r&&r.cpa/r.cpab>=2?'more than doubled':'jumped'})()}`:''}.`:''}`:'No campaigns from this project ran this week.';
+   const by={};bf.forEach(f=>{(by[f.c]=by[f.c]||[]).push(f)});
+   $('#draft-changed').innerHTML=Object.entries(by).map(([c,fs])=>{const r=B.find(x=>x.c===c),p=r.p.replace(/ \(Facebook \+ Instagram\)/,'');
+     const parts=fs.map(f=>f.rule==='CPL spike'?`CPL rose ${f.big.replace('+','')} to ${usd(r.cpa,2)} against ${fs.length>1?'a 6-week average of ':''}${usd(r.cpab,2)}`:f.rule==='Overspend'?`spent ${f.big} of its weekly budget, ${usd(r.spend)} against ${usd(r.bud)}`:`conversion rate fell ${f.big.replace('−','')} to ${pct(r.cvr).replace('.0%','%')}`);
+     return `<li><b>${esc(c)}</b> (${esc(p)}): ${parts.join(', and ')}.</li>`}).join('')||'<li>Nothing moved past the alert thresholds this week.</li>'}
 
   // scorecard
   let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Platform leads matched to a Salesforce lead or contact">In Salesforce</th></tr></thead><tbody>';
@@ -823,7 +878,7 @@ function render(){
     if(r.p!==last){h+=`<tr class="grp"><td colspan="13">${r.p} <span class="note">${PARTNER[r.p]?esc(PARTNER[r.p])+' · ':''}utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
     const f=r.f||[],pace=r.spend/r.bud;
     for(const k in T)T[k]+=r[k];
-    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.sf.sync<.95?' bad':''}">${Math.round(r.sf.sync*100)}%</td></tr>`;
+    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.uc||r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.sf.sync<.95?' bad':''}">${Math.round(r.sf.sync*100)}%</td></tr>`;
   });
   if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.sf.sync,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
@@ -875,7 +930,7 @@ function doPull(){
   const srcs=[...document.querySelectorAll('#src-pills input:checked')].map(i=>i.value);
   const terms=$('#utm-campaign').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
   const med=$('#utm-medium').value;
-  ROWS=C.filter(r=>(!PLAN_PLATS||PLAN_PLATS.has(r.p))&&srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>r.c.toLowerCase().includes(t)))&&(SEG==='all'||r.seg===SEG));
+  ROWS=C.filter(r=>(!PLAN_PLATS||PLAN_PLATS.has(r.p))&&srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>(r.c+' '+(r.uc||'')).toLowerCase().includes(t)))&&(SEG==='all'||r.seg===SEG));
   const BASE=C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p));FILTERED=ROWS.length!==BASE.length;
   const q=[srcs.length<3?'utm_source='+srcs.join('|'):'',terms.length?'utm_campaign~'+terms.join('|'):'',med?'utm_medium='+med:''].filter(Boolean).join(' & ');
   $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of ${BASE.length} campaigns where ${[q,SEG==='all'?'':(SEG==='ss'?'segment = self-serve':'segment = enterprise')].filter(Boolean).join(' & ')||'all UTMs'}.`:`Pulling all paid UTMs: ${BASE.length} campaigns across ${new Set(BASE.map(r=>r.p)).size} platforms, following the channels on in Planning.${planGap()}`;
@@ -886,6 +941,7 @@ document.querySelectorAll('#seg-tog button').forEach(b=>b.onclick=()=>{SEG=b.dat
 function planGap(){if(!PLAN_ON)return '';const miss=PLAN_ON.filter(k=>{const p=PLAN_MAP[k];return !p||!C.some(r=>r.p===p)}).map(k=>PLAN_NAME[k]||k);return miss.length?` No spend this week: ${miss.join(', ')}.`:''}
 $('#pull').onclick=()=>{doPull();showView('report');window.scrollTo({top:0,behavior:'smooth'})};
 $('#utm-campaign').addEventListener('keydown',e=>{if(e.key==='Enter')doPull()});
+renderProjBar();$('#proj-sel').onchange=e=>switchProject(e.target.value);
 $('#reset').onclick=()=>{document.querySelectorAll('#src-pills input').forEach(i=>i.checked=true);$('#utm-campaign').value='';$('#utm-medium').value='';doPull()};
 render();
 // connections (mock)
@@ -917,7 +973,7 @@ $('#conns').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;
   if(CONN_ON[i]){CONN_ON[i]=false;renderConns();render();setTimeout(()=>{CONN_ON[i]=true;renderConns();render()},1200)}else{CONN_ON[i]=true;renderConns();render()}};
 renderConns();
 schedLabel();
-function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.src=f.dataset.src;
+function loadPlan(){const f=$('#plan-frame');if(f.src)return;f.loading='eager';f.src=f.dataset.src;
   f.onload=()=>{try{const d=f.contentDocument,fit=()=>{f.style.height=Math.max(700,d.documentElement.scrollHeight)+'px'};fit();
     const ro=new ResizeObserver(fit);ro.observe(d.body)}catch(e){f.style.height='88vh'}}}
 function showView(v){
@@ -1197,7 +1253,7 @@ function render(){
     `<div class="tile"><span class="k">Tagging compliance</span><span class="v">${comp}%</span><span class="tf">${all.pass} of ${ROWS.length} URLs pass${FROM_FILE?'':` · <span class="${comp>=hist[hist.length-2]?'up':'dn'}">${comp>=hist[hist.length-2]?'+':''}${comp-hist[hist.length-2]} pts</span> vs last scan`}</span>${FROM_FILE?'':`<span class="spark" title="Last 6 weekly scans">${hist.map(v=>`<i style="height:${v/mxH*100}%"></i>`).join('')}</span>`}</div>`+
     `<div class="tile${risk?' warn':''}"><span class="k">Spend on mis-tagged URLs</span><span class="v">${spend?usd(risk):'–'}</span><span class="tf">${spend?Math.round(risk/spend*100)+'% of '+usd(spend)+' a week':'spend not in this file'}</span></div>`+
     `<div class="tile${dead.length?' warn':''}"><span class="k">Broken landing pages</span><span class="v">${dead.length}</span><span class="tf">${dead.length?usd(deadSpend)+'/wk going to a 404 or losing UTMs':'every page loads with UTMs intact'}</span></div>`+
-    `<div class="tile${all.review?' warn':''}"><span class="k">Fix ready · needs review</span><span class="v">${all.fix} · ${all.review}</span><span class="tf">${newBad?newBad+' launched this week':'clean URLs ready to paste'}</span></div>`+
+    `<div class="tile${all.review?' warn':''}"><span class="k">Fix ready · needs review</span><span class="v">${all.fix} · ${all.review}</span><span class="tf">clean URLs ready to paste</span></div>`+
     `<div class="tile${offT||notLive.length?' warn':''}"><span class="k">Live campaigns in tracker</span><span class="v">${TRACKER.length?camps.size-offT+'/'+camps.size:'–'}</span><span class="tf">${TRACKER.length?`found in your approved list (tags checked separately) · ${notLive.length} approved, not live`:'upload a tracker to compare'}</span></div>`;
   document.querySelector('[data-view=utm] .amt').textContent=`${comp}% compliant · ${all.fix+all.review} to fix`;
   const groups=new Map(), push=(k,head,r)=>{if(!groups.has(k))groups.set(k,{head,rows:[]});groups.get(k).rows.push(r)};
