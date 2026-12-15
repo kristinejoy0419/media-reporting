@@ -305,6 +305,32 @@ def test_custom_range_and_comparisons():
     assert ly.baselines[0][0].weekday() == 0  # same weekdays
 
 
+def test_month_quarter_and_custom_comparisons():
+    w = combine.report_window(date(2026, 12, 15), 6, compare="previous_month")  # week of Dec 7-13
+    assert w.baselines == [(date(2026, 11, 1), date(2026, 11, 30))]
+    assert w.compare_label == "the previous month (Nov 1 to Nov 30, 2026)"
+    jan = combine.report_window(date(2027, 1, 20), 6, compare="previous_month")
+    assert jan.baselines == [(date(2026, 12, 1), date(2026, 12, 31))]
+    q = combine.report_window(date(2026, 12, 15), 6, compare="previous_quarter")
+    assert q.baselines == [(date(2026, 7, 1), date(2026, 9, 30))]
+    fq = combine.report_window(date(2026, 12, 15), 6, compare="previous_quarter", fy_start_month=2)
+    assert fq.baselines == [(date(2026, 8, 1), date(2026, 10, 31))]
+    c = combine.report_window(date(2026, 12, 15), 6, compare="custom",
+                              compare_start=date(2026, 10, 5), compare_end=date(2026, 11, 1))
+    assert c.baselines == [(date(2026, 10, 5), date(2026, 11, 1))] and c.compare_label == "Oct 5 to Nov 1, 2026"
+    with pytest.raises(ValueError):
+        combine.report_window(date(2026, 12, 15), 6, compare="custom")
+    with pytest.raises(ValueError):
+        combine.report_window(date(2026, 12, 15), 6, compare="custom",
+                              compare_start=date(2026, 12, 1), compare_end=date(2026, 12, 9))
+
+
+def test_previous_month_run(settings):
+    result = pipeline.run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True,
+                          compare="previous_month")
+    assert "the previous month" in result.window.compare_label and result.scorecard is not None
+
+
 def test_custom_range_run_and_owner(settings):
     settings.raw["owners"] = {"meta": "Social team"}
     result = pipeline.run(settings, mock=True, no_llm=True, local_only=True,

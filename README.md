@@ -341,7 +341,7 @@ data and says so in the draft; a `--require-live` run stops instead.
 | `--store csv\|sheets\|bigquery` | Override the store for this run |
 | `--week-ending YYYY-MM-DD` | Report on a specific week (a Sunday) |
 | `--start YYYY-MM-DD --end YYYY-MM-DD` | Report on any date range |
-| `--compare baseline\|previous\|last_year` | Compare with the average of earlier periods (default), the previous period, or the same dates last year |
+| `--compare baseline\|previous_month\|previous_quarter\|custom` | Compare with the 6-week average (default), the last full month, the last full fiscal quarter (`fiscal_year_start_month`), or any range with `--compare-start YYYY-MM-DD --compare-end YYYY-MM-DD`. The rules compare rates (CPL, conversion rate, CTR), so a month or quarter is a fair yardstick for a week. `previous` and `last_year` still work |
 | `--utm-source`, `--utm-medium`, `--utm-campaign` | Only pull these UTMs (comma-separated; campaign matches on "contains") |
 | `--project "Name"` | Report on one project from `projects:` in settings.yaml (its utm_campaign codes, same as in Planning). Titles the draft with it and keeps its history apart |
 

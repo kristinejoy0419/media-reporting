@@ -114,12 +114,15 @@ def run(
     start: date | None = None,
     end: date | None = None,
     compare: str = "baseline",
+    compare_start: date | None = None,
+    compare_end: date | None = None,
     send_alerts: bool = True,
     retry_sleep=None,
 ) -> RunResult:
     """Run one report. Whatever happens, output/run_health.json says how it went."""
     today = today or date.today()
-    window = combine.report_window(today, settings.baseline_weeks, week_ending, start, end, compare)
+    window = combine.report_window(today, settings.baseline_weeks, week_ending, start, end, compare,
+                                   compare_start, compare_end, int(settings.raw.get("fiscal_year_start_month", 1)))
     title = report_title(settings, window)
     health = RunHealth(period=f"{window.start.isoformat()} to {window.end.isoformat()}")
     alerts = send_alerts and not local_only

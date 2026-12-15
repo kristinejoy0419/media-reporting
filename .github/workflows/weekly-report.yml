@@ -19,9 +19,15 @@ on:
         description: "Custom range end (YYYY-MM-DD)."
         required: false
       compare:
-        description: "Compare with: baseline (average of earlier periods), previous, last_year"
+        description: "Compare with: baseline (6-week average), previous_month, previous_quarter, custom"
         required: false
         default: baseline
+      compare_start:
+        description: "Custom comparison start (YYYY-MM-DD), with compare = custom"
+        required: false
+      compare_end:
+        description: "Custom comparison end (YYYY-MM-DD)"
+        required: false
       utm_source:
         description: "Only these utm_source values, comma-separated (blank = all)"
         required: false
@@ -113,6 +119,8 @@ jobs:
           IN_START: ${{ github.event.inputs.start }}
           IN_END: ${{ github.event.inputs.end }}
           IN_COMPARE: ${{ github.event.inputs.compare }}
+          IN_COMPARE_START: ${{ github.event.inputs.compare_start }}
+          IN_COMPARE_END: ${{ github.event.inputs.compare_end }}
           IN_UTM_SOURCE: ${{ github.event.inputs.utm_source }}
           IN_UTM_MEDIUM: ${{ github.event.inputs.utm_medium }}
           IN_UTM_CAMPAIGN: ${{ github.event.inputs.utm_campaign }}
@@ -123,6 +131,7 @@ jobs:
           [ -n "$IN_WEEK_ENDING" ] && ARGS+=(--week-ending "$IN_WEEK_ENDING")
           [ -n "$IN_START" ] && ARGS+=(--start "$IN_START" --end "$IN_END")
           [ -n "$IN_COMPARE" ] && ARGS+=(--compare "$IN_COMPARE")
+          [ -n "$IN_COMPARE_START" ] && ARGS+=(--compare-start "$IN_COMPARE_START" --compare-end "$IN_COMPARE_END")
           [ -n "$IN_UTM_SOURCE" ] && ARGS+=(--utm-source "$IN_UTM_SOURCE")
           [ -n "$IN_UTM_MEDIUM" ] && ARGS+=(--utm-medium "$IN_UTM_MEDIUM")
           [ -n "$IN_UTM_CAMPAIGN" ] && ARGS+=(--utm-campaign "$IN_UTM_CAMPAIGN")

@@ -35,8 +35,11 @@ delivery: file
 # Report window. By default the report covers the most recent complete
 # Monday-Sunday week and compares it with the average of the previous
 # `baseline_weeks` weeks. Any date range works with --start/--end, and
-# --compare previous|last_year changes what it is compared with.
+# --compare previous_month|previous_quarter|custom changes what it is compared
+# with (custom takes --compare-start/--compare-end).
 baseline_weeks: 6
+# First month of the fiscal year (1 = January), used by --compare previous_quarter.
+fiscal_year_start_month: 1
 
 # Reporting time zone and currency. Every ad account should use this time zone
 # (Google Ads and Meta report days in the account's own zone; LinkedIn reports

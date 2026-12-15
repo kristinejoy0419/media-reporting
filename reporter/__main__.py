@@ -3,7 +3,7 @@
     python -m reporter run                          # last full week, live where credentials exist
     python -m reporter run --mock                   # everything on sample data
     python -m reporter run --week-ending 2026-11-29
-    python -m reporter run --start 2026-11-01 --end 2026-11-30 --compare previous
+    python -m reporter run --start 2026-11-01 --end 2026-11-30 --compare previous_month
     python -m reporter run --utm-source linkedin --utm-medium paid_social --utm-campaign webinar
     python -m reporter run --require-live           # scheduled runs: fail instead of using sample data
     python -m reporter utm-audit --mock             # check every ad URL against the UTM taxonomy
@@ -42,8 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--week-ending", type=date.fromisoformat, help="Sunday that ends the report week (YYYY-MM-DD)")
     r.add_argument("--start", type=date.fromisoformat, help="Custom range start (YYYY-MM-DD); needs --end")
     r.add_argument("--end", type=date.fromisoformat, help="Custom range end (YYYY-MM-DD); needs --start")
-    r.add_argument("--compare", choices=["baseline", "previous", "last_year"], default="baseline",
-                   help="Compare with the average of earlier periods (default), the previous period, or last year")
+    r.add_argument("--compare", default="baseline",
+                   choices=["baseline", "previous_month", "previous_quarter", "custom", "previous", "last_year"],
+                   help="Compare with the 6-week average (default), the previous month, the previous quarter, "
+                        "or a custom range (--compare-start/--compare-end)")
+    r.add_argument("--compare-start", type=date.fromisoformat, help="Custom comparison start (YYYY-MM-DD)")
+    r.add_argument("--compare-end", type=date.fromisoformat, help="Custom comparison end (YYYY-MM-DD)")
     r.add_argument("--utm-source", type=_csv, help="Only these utm_source values / platforms, comma-separated")
     r.add_argument("--utm-medium", type=_csv, help="Only these utm_medium values, comma-separated")
     r.add_argument("--utm-campaign", type=_csv, help="Only campaigns whose name contains one of these, comma-separated")
@@ -107,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
             start=args.start,
             end=args.end,
             compare=args.compare,
+            compare_start=args.compare_start,
+            compare_end=args.compare_end,
         )
     except DataCheckFailed as exc:
         print("Stopped: the data checks failed, so no draft was written.")
