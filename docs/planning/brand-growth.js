@@ -184,22 +184,36 @@ function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res,rel,rele
  </div>`}
 
 /* ---------- Measurement ---------- */
-function renderMeas(R){const B=bgOf(),ch=bgChannels(R);
- const METHODS=[['Platform reporting / MTA','Which ad, audience and creative drove a click or signup','Daily','Bids, budgets inside a campaign, creative rotation','Over-credits retargeting and brand search; can’t see brand or CTV'],
-  ['Marketing mix model (MMM)','How much each channel adds at the margin, and where returns flatten','Quarterly refresh on weekly data','The split across channels and between Brand and Growth','Reads slowly; needs 2+ years of weekly data and lift tests to calibrate'],
-  ['Brand lift study','Aided awareness, ad recall and consideration among exposed vs control','Per campaign (platform studies on YouTube, LinkedIn, Meta)','Whether brand media is moving Brand’s KPIs','Doesn’t tie to revenue on its own'],
-  ['Geo holdout','What paid media adds to signups, pipeline and branded search in test vs control markets','2–3 per year','Keep, scale or cut a channel; validate the brand → demand link','Needs enough markets and 4–8 weeks'],
-  ['Conversion lift (platform)','Incremental conversions from one platform','Per test','A channel’s incrementality read','Platform-run; check its design']];
- const tri=ch.map(o=>{const lr=B.lift[o.c.id],plat=o.signups+o.sql,mmm=Math.round((B.incr[o.c.id]??0.5)*100);
-  const next=o.brandShare>=0.6?'Brand lift study + geo holdout on branded search':o.c.id==='google'?'Geo holdout on non-brand search':['linkedin','meta'].includes(o.c.id)?'Platform conversion lift test':'Geo holdout';
-  return `<tr><td>${esc(o.c.name)}</td><td class="n">${compact(plat)}</td><td class="n">${mmm}%</td><td class="n">${lr==null||lr===''?'<span class="sub2">not run</span>':esc(lr)+'%'}</td><td>${esc(next)}</td></tr>`});
- const DATA=['Offline conversion import: send approved accounts, activations and SQLs back to Google, LinkedIn and Meta','Server-side conversion APIs (Meta CAPI, LinkedIn CAPI, Google enhanced conversions)','One UTM and campaign naming standard across agency and in-house buys (the Tagging tab)','Self-serve product events (application, approval, first spend) in the warehouse, joined to campaign data','Weekly spend and outcome history by channel and market for the MMM','A standing holdout or dark market for brand media'];
+function renderMeas(R){const B=bgOf(),ch=bgChannels(R).filter(o=>o.spend>0),media=sum(ch.map(o=>o.spend))||1;
+ // Every row here is triggered by something in the plan: the channels you switched on, their spend, the regions and the plan length.
+ const PL={google:'Google Ads Conversion Lift',meta:'Meta Conversion Lift',linkedin:'LinkedIn Conversion Lift',reddit:'Reddit Conversion Lift'};
+ const BL={youtube:'YouTube Brand Lift',linkedin:'LinkedIn Brand Lift',meta:'Meta Brand Lift',reddit:'Reddit Brand Lift'};
+ const UPPER=['youtube','ctv'];
+ const names=a=>a.map(o=>esc(o.c.name)).join(', '),sh=a=>Math.round(sum(a.map(o=>o.spend))/media*100)+'% of media';
+ const mk=S.markets.filter(m=>m.on&&+m.weight>0),top=mk.slice().sort((x,y)=>y.weight-x.weight)[0],nMo=R.months.length;
+ const withPL=ch.filter(o=>PL[o.c.id]),upper=ch.filter(o=>UPPER.includes(o.c.id)),noPL=ch.filter(o=>!PL[o.c.id]);
+ const rows=[];
+ if(ch.length)rows.push(['Platform reporting','Every channel in the plan reports its own results',names(ch),'Daily','Bids, budgets and creative inside a campaign','Each platform takes credit for the same deal, so these add up to more than Salesforce shows']);
+ if(withPL.length)rows.push(['Conversion lift (platform)',`${names(withPL)} ${withPL.length>1?'offer':'offers'} a built-in lift test (${sh(withPL)})`,withPL.map(o=>esc(PL[o.c.id])).join(', '),'One per channel per half · 2–4 weeks','That channel’s incremental share (replaces the assumed one below)','Run by the platform; check the holdout size and that conversions come from Salesforce, not the pixel']);
+ if(upper.length)rows.push(['Brand lift study',`${names(upper)} ${upper.length>1?'are':'is'} upper-funnel video (${sh(upper)}), which rarely gets the click`,[...upper.map(o=>BL[o.c.id]||`${o.c.name}: a DSP or third-party study`)].map(esc).join(', '),'Per flight','Whether video is moving awareness and consideration in target accounts','Doesn’t tie to pipeline on its own; pair it with a geo holdout']);
+ if(noPL.length)rows.push(['Geo holdout',`${names(noPL)} ${noPL.length>1?'have':'has'} no platform lift test (${sh(noPL)})`,`Matched markets (states or DMAs) inside ${esc(top?.name||'your largest region')}`,'2–3 a year · 4–8 weeks each','Keep, scale or cut those channels; whether they lift branded search and Salesforce pipeline','Needs enough matched markets; hold out 10–20% of them']);
+ if(ch.length>=4&&nMo>=12)rows.push(['Marketing mix model (MMM)',`${ch.length} channels over ${nMo} months is enough to model once history builds up`,'All channels, weekly spend vs Salesforce pipeline','Quarterly, after ~2 years of weekly data','The mix across channels and the self-serve vs enterprise split','Not yet: calibrate it with the lift and holdout reads above']);
+ const tri=ch.map(o=>{const lr=B.lift[o.c.id],has=lr!=null&&lr!=='',plat=o.signups+o.sql,def=Math.round((B.incr[o.c.id]??0.5)*100);
+  const next=has?'Read in · retest in 6–12 months':PL[o.c.id]?PL[o.c.id]:UPPER.includes(o.c.id)?(BL[o.c.id]?BL[o.c.id]+' + geo holdout':'Brand lift + geo holdout'):'Geo holdout';
+  return `<tr><td>${esc(o.c.name)}</td><td class="n">${money(o.spend)}</td><td class="n">${compact(plat)}</td><td class="n"><input class="rate bg-lift" type="number" min="0" max="100" step="1" data-id="${o.c.id}" value="${has?esc(lr):''}" placeholder="—" aria-label="Lift read for ${esc(o.c.name)}">%</td><td class="n">${has?`<strong>${esc(lr)}%</strong> <span class="sub2">measured</span>`:`<span class="sub2">${def}% assumed</span>`}</td><td>${esc(next)}</td></tr>`});
+ const capi=ch.filter(o=>['google','meta','linkedin','reddit'].includes(o.c.id)).map(o=>o.c.name);
+ const ssOn=mk.some(m=>ssOf(m)>0);
+ const DATA=[capi.length&&`Send Salesforce stages (MQL, SQL, opportunity) back to ${capi.join(', ')} through offline conversions or their conversion APIs, so lift tests and bidding read pipeline, not form fills`,
+  'One UTM and campaign naming standard across every buy (UTM builder in the rail, checked by the UTM audit)',
+  ssOn&&'Self-serve product events (sign-up, activation, first payment) joined to campaign data, since self-serve deals don’t pass through Salesforce opportunities',
+  rows.some(r=>r[0]==='Geo holdout')&&`A list of matched markets inside ${top?.name||'your largest region'} to hold out`,
+  rows.some(r=>r[0].startsWith('Marketing mix'))&&'Weekly spend and pipeline history by channel and region, kept from day one for the MMM'].filter(Boolean);
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
- ${head(vname(R),'Measurement','How the reads fit together: platform data steers the day to day, the MMM sets the mix, and lift tests and geo holdouts keep both honest. Each read decides a different kind of call.')}
- ${tbl([['Method'],['Answers'],['Cadence'],['Decides'],['Watch out for']],METHODS.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td>${r.slice(1).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}
- <div><h3 style="font-size:15px;margin-bottom:6px">Triangulation by channel</h3>${tbl([['Channel'],['Platform-reported conversions',1],['MMM read',1],['Lift read',1],['Next calibration test']],tri)}
- <p class="note" style="margin-top:6px">Edit MMM and lift reads on Channel Incrementality. Test budgets come from the test &amp; learn reserve.</p></div>
- <div><h3 style="font-size:15px;margin-bottom:6px">Data foundations</h3><ul class="assump">${DATA.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
+ ${head(vname(R),'Measurement',`Which reads this plan needs and why. Each method shows up only when something in your plan calls for it: the channels you turned on, their share of spend, your regions and the plan length. Type a lift read below once a test reads out and every tab uses it instead of the assumed share.`)}
+ ${rows.length?tbl([['Method'],['Why it’s in your plan'],['Run it on'],['Cadence'],['Decides'],['Watch out for']],rows.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td>${r.slice(1).map(x=>`<td>${x}</td>`).join('')}</tr>`)):'<p class="note">Turn on channels in the rail to see which reads this plan needs.</p>'}
+ <div><h3 style="font-size:15px;margin-bottom:6px">Lift reads by channel</h3>${tbl([['Channel'],['Spend',1],['Platform-reported conversions',1],['Lift read',1],['Incremental share used',1],['Next test']],tri)}
+ <p class="note" style="margin-top:6px">Until a test reads out, each channel uses an assumed incremental share (a conservative default), shown in grey. Type the measured share in Lift read and it replaces the assumption across the planner. Test budgets come from the test &amp; learn reserve on Budget Governance.</p></div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Data you’ll need</h3><ul class="assump">${DATA.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
  </div>`}
 
 /* ---------- Operating Rhythm ---------- */
@@ -277,7 +291,7 @@ const BG_WIRE={
   v.querySelectorAll('.rel-in').forEach(el=>el.onchange=()=>{const x=L()[+el.dataset.i];if(!x)return;x[el.dataset.k]=el.dataset.k==='amt'?Math.max(0,+el.value||0):el.value;changed()});
   v.querySelectorAll('.rel-x').forEach(el=>el.onclick=()=>{L().splice(+el.dataset.i,1);changed()});
   const ad=$('#rel-add');if(ad)ad.onclick=()=>{const l=L(),n=l.reduce((m,x)=>Math.max(m,+String(x.code).replace(/\D/g,'')||0),0)+1;l.push({code:'t'+String(n).padStart(2,'0'),name:'New test',amt:0,mo:compute(UI.tier).months[0],status:'Proposed'});changed()}},
- journey:bgWireCommon,meas:bgWireCommon,rhythm:bgWireCommon,checks:bgWireCommon};
+ journey:bgWireCommon,meas(){bgWireCommon();$('#view').querySelectorAll('.bg-lift').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};S.bg.lift={...(S.bg.lift||{})};if(el.value==='')delete S.bg.lift[el.dataset.id];else S.bg.lift[el.dataset.id]=Math.min(100,Math.max(0,+el.value));changed()})},rhythm:bgWireCommon,checks:bgWireCommon};
 
 /* ---------- Section 2 card ---------- */
 function bgSyncSplit(R){const sp=splitOf(),b=document.getElementById('sp-brand');if(!b)return;
