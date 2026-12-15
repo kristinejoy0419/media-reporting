@@ -306,3 +306,31 @@ def test_dv360_report_csv_and_creative_urls():
     assert rows == [{"platform": "dv360", "campaign_id": "7401", "campaign_name": "ABM Display", "group_name": "Tier 1",
                      "ad_id": "cr1", "ad_name": "300x250", "status": "ACTIVE", "url": "https://y.com/?utm_source=dv360",
                      "suffix": "", "suffix_level": ""}]
+
+
+def test_fix_list_and_slack_message(tmp_path, monkeypatch):
+    from reporter import utm_audit as ua
+    from reporter.config import load_settings
+
+    settings = load_settings()
+    settings.raw["output_dir"] = str(tmp_path)
+    monkeypatch.setattr(type(settings), "output_dir", property(lambda self: tmp_path), raising=False)
+    sent = []
+    monkeypatch.setattr("reporter.notify.send", lambda s, text, kind="success": sent.append(text) or True)
+    result = ua.run_audit(settings, mock=True, local_only=True, page_checks="off", notify=True)
+    fixes = ua.fix_list(result)
+    assert list(fixes.columns) == ua.FIX_COLUMNS
+    assert len(fixes) == int((result.urls["status"] != "pass").sum())
+    assert set(fixes["Status"]) <= {"Fix ready", "Needs review"}
+    assert fixes["Weekly spend"].is_monotonic_decreasing
+    assert (tmp_path / "utm_audit" / "fixes.csv").exists()
+    assert sent and "need fixes" in sent[0] and "fixes.csv" in sent[0]
+
+
+def test_publish_fix_sheet_skips_without_sheet(monkeypatch):
+    from reporter import utm_audit as ua
+    from reporter.config import load_settings
+
+    for k in ("UTM_FIXES_SHEET_ID", "GOOGLE_SHEETS_SPREADSHEET_ID"):
+        monkeypatch.delenv(k, raising=False)
+    assert ua.publish_fix_sheet(load_settings(), ua.pd.DataFrame(columns=ua.FIX_COLUMNS)) == ""

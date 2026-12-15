@@ -692,16 +692,101 @@ def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, 
     if not local_only and settings.store != "csv":
         build_store(settings, force_local=False).write(date.today(), result.tables())
 
+    fixes = fix_list(result)
+    fixes.to_csv(out / "fixes.csv", index=False)
     if notify:
         from .notify import send
 
-        text = new_ads_alert(result)
+        sheet_url = ""
+        if not fixes.empty and not mock:
+            try:
+                sheet_url = publish_fix_sheet(settings, fixes)
+            except Exception:  # noqa: BLE001 - a Sheets failure must not stop the alert
+                log.exception("Couldn't write the UTM fix list to Google Sheets")
+        text = new_ads_alert(result) if page_checks == "new" else fixes_message(result)
         if text:
-            send(settings, text, kind="failure")
+            link = (f"Fix list: <{sheet_url}|open the Google Sheet>" if sheet_url
+                    else "Fix list: output/utm_audit/fixes.csv in the run's files")
+            send(settings, text + "\n" + link, kind="failure")
     if not mock and not any(str(v).startswith("error") for v in modes.values()):
         state.parent.mkdir(parents=True, exist_ok=True)
         state.write_text(json.dumps(sorted(set(keys) | (seen or set()))))
     return result
+
+
+WHERE_TO_FIX = {
+    "google_ads": "Google Ads: Ad > Final URL, or the URL options (final URL suffix) on the ad, ad group, campaign or account",
+    "linkedin": "Campaign Manager: Ad > Destination URL (sponsored content needs a new ad with the clean URL)",
+    "meta": "Ads Manager: Ad > Tracking > URL parameters",
+    "dv360": "DV360: Creative > Landing page URL (exit event)",
+    "reddit": "Reddit Ads: Ad > Destination URL",
+}
+FIX_COLUMNS = ["Done", "Status", "Platform", "Campaign", "Ads", "New this week", "Weekly spend", "Problem",
+               "Current URL", "Clean URL (paste this)", "Where to change it", "Ad names"]
+
+
+def fix_list(result: AuditResult) -> pd.DataFrame:
+    """Every URL that needs a change, costliest first: the sheet the team works through."""
+    u = result.urls
+    if u.empty:
+        return pd.DataFrame(columns=FIX_COLUMNS)
+    u = u[u["status"] != "pass"].copy()
+    if u.empty:
+        return pd.DataFrame(columns=FIX_COLUMNS)
+    u["_rank"] = u["status"].map({"review": 0, "fix": 1}).fillna(2)
+    spend = u["est_weekly_spend"] if "est_weekly_spend" in u else 0
+    u["_spend"] = spend
+    u = u.sort_values(["_spend", "_rank"], ascending=[False, True])
+    return pd.DataFrame({
+        "Done": "",
+        "Status": u["status"].map({"fix": "Fix ready", "review": "Needs review"}).fillna(u["status"]),
+        "Platform": u["platform_label"],
+        "Campaign": u["campaign_name"],
+        "Ads": u["ads"],
+        "New this week": u.get("new_ads", 0),
+        "Weekly spend": u["_spend"].round(0),
+        "Problem": u["issues"],
+        "Current URL": u["final_url"],
+        "Clean URL (paste this)": [c if s == "fix" else (c + "  (check the page first)" if c else "")
+                                   for c, s in zip(u["clean_url"], u["status"])],
+        "Where to change it": u["platform"].map(WHERE_TO_FIX).fillna(""),
+        "Ad names": u.get("ad_names", ""),
+    }).reset_index(drop=True)
+
+
+def publish_fix_sheet(settings, fixes: pd.DataFrame) -> str:
+    """Overwrite the fix-list tab of UTM_FIXES_SHEET_ID (or the history sheet) and return its link.
+
+    Empty string when no sheet is configured. Uses the same service account as the Sheets store."""
+    from .config import env
+
+    sheet_id = env("UTM_FIXES_SHEET_ID") or env("GOOGLE_SHEETS_SPREADSHEET_ID")
+    if not sheet_id or not env("GOOGLE_APPLICATION_CREDENTIALS"):
+        log.info("No UTM_FIXES_SHEET_ID or service account; fix list stays in output/utm_audit/fixes.csv")
+        return ""
+    import gspread  # optional dependency
+
+    tab = (settings.raw.get("utm_fixes") or {}).get("tab") or "UTM fixes"
+    sh = gspread.service_account(filename=env("GOOGLE_APPLICATION_CREDENTIALS")).open_by_key(sheet_id)
+    try:
+        ws = sh.worksheet(tab)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=tab, rows=max(100, len(fixes) + 10), cols=len(FIX_COLUMNS))
+    ws.clear()
+    rows = [list(fixes.columns)] + fixes.astype(object).where(fixes.notna(), "").values.tolist()
+    ws.update(values=rows, range_name="A1")
+    ws.freeze(rows=1)
+    return f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit#gid={ws.id}"
+
+
+def fixes_message(result: AuditResult) -> str:
+    """Slack text for the weekly audit: how many URLs need fixing and what it costs. Empty if none."""
+    s = result.summary()
+    if not (s["fix"] or s["review"]):
+        return ""
+    money = f", ${s['spend_at_risk']:,.0f} a week runs on them" if s.get("weekly_spend") else ""
+    return (f":wrench: *UTM audit: {s['fix'] + s['review']} URL(s) need fixes* "
+            f"({s['fix']} fix ready, {s['review']} need review){money}. {s['compliance_pct']}% of URLs pass.")
 
 
 def _pixel_for(message: str) -> str:

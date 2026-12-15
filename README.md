@@ -288,7 +288,10 @@ Results go to `output/utm_audit/` and, with Sheets or BigQuery set, to
 `utm_audit*` tabs. The Monday workflow runs the full audit after the report;
 `.github/workflows/utm-watch.yml` runs `--daily` every weekday at 8 AM Pacific
 and posts ads launched since the last scan that have problems to Slack, with
-the clean URL. The dashboard's **UTM audit** tab shows it all,
+the clean URL. Both runs also write the **fix list** (every URL that needs a change,
+costliest first, with the clean URL to paste and where to change it in each
+platform) to the `UTM fixes` tab of the `UTM_FIXES_SHEET_ID` Google Sheet and link
+it in the Slack message. The dashboard's **UTM audit** tab shows it all,
 loads a run's `utm_audit.json`, and has a sanitizer for a single URL.
 
 Page checks need Playwright: `pip install playwright && python -m playwright install chromium`.

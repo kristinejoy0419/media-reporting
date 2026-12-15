@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--daily", action="store_true",
                    help="Daily watch: check pages of new ads only and post new mis-tagged ads to Slack")
     a.add_argument("--no-page-checks", action="store_true", help="Skip the landing page, form and pixel checks")
-    a.add_argument("--notify", action="store_true", help="Post new mis-tagged ads to Slack")
+    a.add_argument("--notify", action="store_true", help="Post the fix list to Slack (as a Google Sheet when UTM_FIXES_SHEET_ID is set)")
     a.add_argument("-v", "--verbose", action="store_true")
     h = sub.add_parser("health-issue", help="Open, update or close the GitHub issue for the latest run's health")
     h.add_argument("--path", default="output/run_health.json")
@@ -168,6 +168,7 @@ def _utm_audit(args) -> int:
         print(f"  [leads] {t['leads']} recent leads have utm_campaign '{t['utm_campaign']}', which matches no Salesforce Campaign")
     if args.daily:
         print("Alert:     " + (new_ads_alert(result).splitlines()[0] if new_ads_alert(result) else "no new mis-tagged ads"))
+    print(f"Fix list:  {settings.output_dir / 'utm_audit' / 'fixes.csv'} (posted to Slack as a Google Sheet with --notify)")
     print(f"Files:     {settings.output_dir / 'utm_audit'}")
     errors = [k for k, v in result.modes.items() if str(v).startswith("error")]
     return 3 if errors else (1 if s["review"] else 0)

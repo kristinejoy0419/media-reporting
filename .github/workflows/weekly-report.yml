@@ -159,12 +159,13 @@ jobs:
           SALESFORCE_CLIENT_SECRET: ${{ secrets.SALESFORCE_CLIENT_SECRET }}
           SALESFORCE_REFRESH_TOKEN: ${{ secrets.SALESFORCE_REFRESH_TOKEN }}
           UTM_TRACKER_SHEET_ID: ${{ secrets.UTM_TRACKER_SHEET_ID }}
+          UTM_FIXES_SHEET_ID: ${{ secrets.UTM_FIXES_SHEET_ID }}
           GOOGLE_SHEETS_SPREADSHEET_ID: ${{ secrets.GOOGLE_SHEETS_SPREADSHEET_ID }}
           BIGQUERY_DATASET: ${{ secrets.BIGQUERY_DATASET }}
           GOOGLE_APPLICATION_CREDENTIALS: service-account.json
         run: |
           python -m playwright install --with-deps chromium
-          python -m reporter utm-audit --require-live || [ $? -eq 1 ]
+          python -m reporter utm-audit --require-live --notify || [ $? -eq 1 ]
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.go == 'true'
         with:

@@ -182,6 +182,11 @@ crm_campaigns:
 utm_watch:
   state_file: state/utm_seen_ads.json
 
+# The fix list (every URL that needs a change, costliest first) is written to this tab of the
+# UTM_FIXES_SHEET_ID sheet (or GOOGLE_SHEETS_SPREADSHEET_ID) and linked in the Slack alert.
+utm_fixes:
+  tab: UTM fixes
+
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs
 # the `baseline_windows` windows before that. Pipeline is dated by
