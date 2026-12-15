@@ -45,6 +45,9 @@ CAMPAIGNS: list[Profile] = [
     Profile("meta", "9301", "Prospecting - Lookalike 1%", 240, 1.60, 0.012, 0.030, 0.06, 12000),
     Profile("meta", "9302", "Retargeting - Site Visitors", 95, 1.20, 0.020, 0.045, 0.10, 15000),
     Profile("meta", "9303", "Webinar Promo - Q4", 75, 1.40, 0.015, 0.060, 0.05, 15000),
+    Profile("dv360", "7401", "Programmatic - ABM Display", 180, 4.80, 0.0012, 0.030, 0.10, 30000),
+    Profile("dv360", "7402", "CTV - Brand Awareness", 210, 9.00, 0.0006, 0.010, 0.05, 20000),
+    Profile("reddit", "8501", "Reddit - r/sysadmin Conversation", 90, 1.10, 0.0045, 0.030, 0.06, 18000),
 ]
 
 # Weekday multipliers (Mon..Sun): B2B traffic dips on weekends.
@@ -181,5 +184,25 @@ SAMPLE_AD_URLS: list[dict] = [
     {"platform": "meta", "campaign_id": "9303", "campaign_name": "Webinar Promo - Q4", "group_name": "Webinar registrants LAL",
      "ad_id": "m332", "ad_name": "Webinar countdown", "status": "ACTIVE",
      "url": f"{_SITE}/webinars/q4-planning/?utm_source=facebook&utm_medium=paid_social&utm_campaign=webinar_promo_q4",
+     "suffix": "", "suffix_level": ""},
+
+    # DV360: tags live on each creative's click-through URL.
+    *[{"platform": "dv360", "campaign_id": "7401", "campaign_name": "Programmatic - ABM Display", "group_name": "Tier 1 accounts",
+       "ad_id": f"d71{i}", "ad_name": f"ABM display 300x250 v{i}", "status": "ACTIVE",
+       "url": f"{_SITE}/platform/?utm_source=dv360&utm_medium=display&utm_campaign=programmatic_abm_display",
+       "suffix": "", "suffix_level": ""} for i in (1, 3)],
+    {"platform": "dv360", "campaign_id": "7401", "campaign_name": "Programmatic - ABM Display", "group_name": "Tier 1 accounts",
+     "ad_id": "d712", "ad_name": "ABM display 728x90", "status": "ACTIVE",
+     "url": f"{_SITE}/platform/?utm_source=DV360&utm_medium=programmatic&utm_campaign=programmatic_abm_display",
+     "suffix": "", "suffix_level": ""},
+    # Points at last year's event page, which now 404s.
+    {"platform": "dv360", "campaign_id": "7402", "campaign_name": "CTV - Brand Awareness", "group_name": "CTV 30s",
+     "ad_id": "d721", "ad_name": "CTV 30s brand film", "status": "ACTIVE",
+     "url": f"{_SITE}/events/old-summit/?utm_source=dv360&utm_medium=video&utm_campaign=ctv_brand_awareness",
+     "suffix": "", "suffix_level": ""},
+    # Reddit: a vanity landing page whose redirect strips the query string.
+    {"platform": "reddit", "campaign_id": "8501", "campaign_name": "Reddit - r/sysadmin Conversation", "group_name": "r/sysadmin",
+     "ad_id": "r811", "ad_name": "Promoted post: how we cut reporting to minutes", "status": "ACTIVE",
+     "url": f"{_SITE}/lp/reddit-sysadmin/?utm_source=reddit&utm_medium=paid_social&utm_campaign=reddit_sysadmin",
      "suffix": "", "suffix_level": ""},
 ]

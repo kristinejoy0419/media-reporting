@@ -31,7 +31,7 @@ class MockAdSource(AdSource):
         self.anomaly_week_start = anomaly_week_start
         self.currency, self.timezone = currency, tz
         # Mirror the real platforms: LinkedIn only reports conversions by click date.
-        self.conversion_basis = "click_date" if platform == "linkedin" else "conversion_date"
+        self.conversion_basis = "click_date" if platform in ("linkedin", "reddit") else "conversion_date"
 
     def fetch_daily(self, start: date, end: date) -> pd.DataFrame:
         ads, _ = generate(start, end, self.anomaly_week_start)
@@ -41,6 +41,14 @@ class MockAdSource(AdSource):
         from .mock_data import SAMPLE_AD_URLS
 
         return [dict(r) for r in SAMPLE_AD_URLS if r["platform"] == self.platform]
+
+    def tracking_checks(self) -> list[dict]:
+        sample = {"google_ads": ("Auto-tagging", True, "On: every click carries a gclid"),
+                  "meta": ("Meta Pixel", True, "Last fired 1 hour ago")}
+        if self.platform not in sample:
+            return []
+        check, ok, detail = sample[self.platform]
+        return [{"platform": self.platform, "check": check, "ok": ok, "detail": detail}]
 
 
 class MockCrmSource(CrmSource):
@@ -103,6 +111,16 @@ def _build_ad_source(platform: str, settings: Settings, force_mock: bool, anomal
                 return meta.MetaSource(
                     settings.raw.get("meta_conversion_action_types", ["lead"]), conversions_by=conversions_by
                 )
+        elif platform == "dv360":
+            from . import dv360
+
+            if dv360.is_configured():
+                return dv360.DV360Source()
+        elif platform == "reddit":
+            from . import reddit
+
+            if reddit.is_configured():
+                return reddit.RedditSource(timezone=settings.reporting["timezone"])
         else:
             raise ValueError(f"Unknown ad platform: {platform}")
         _missing(platform, settings, force_mock)

@@ -7,3 +7,4 @@ google-cloud-bigquery>=3.20 # BigQuery store
 pyarrow>=15.0               # BigQuery dataframe loads
 google-api-python-client>=2.120  # Gmail draft delivery
 google-auth-oauthlib>=1.2
+playwright>=1.48          # UTM audit landing page checks; then: python -m playwright install chromium

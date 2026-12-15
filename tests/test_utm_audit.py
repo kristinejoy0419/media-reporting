@@ -98,7 +98,8 @@ def test_audit_groups_ads_by_campaign_and_url(tax):
     assert len(result.urls) == 2 and sorted(result.urls["ads"]) == [1, 2]
     camp = result.campaigns.iloc[0]
     assert camp["ads"] == 3 and not camp["consistent"] and camp["utm_campaign_values"] == "webinar, webinar_q4"
-    assert result.summary() == {"urls": 2, "ads": 3, "pass": 1, "fix": 1, "review": 0}
+    s = result.summary()
+    assert (s["urls"], s["ads"], s["pass"], s["fix"], s["review"], s["compliance_pct"]) == (2, 3, 1, 1, 0, 50)
 
 
 def test_mock_audit_end_to_end(tmp_path):
@@ -147,3 +148,161 @@ def test_linkedin_creatives_resolve_post_links(monkeypatch):
         ("1", "https://y.com/a?utm_source=linkedin", "ABM"), ("2", "https://y.com/t?utm_source=linkedin", "ABM")]
     assert "posts/urn%3Ali%3Ashare%3A9" in session.urls[-1]
     assert post_links({"contentLandingPage": "https://y.com/l"}) == ["https://y.com/l"]
+
+
+# --- tracker, page checks, Salesforce Campaigns, new platforms, daily alert -----
+
+from reporter import page_checks as pc  # noqa: E402
+from reporter.crm_campaigns import CampaignIndex  # noqa: E402
+from reporter.utm_audit import new_ads_alert, tracker_from_frame  # noqa: E402
+
+
+def test_tracker_values_win_and_unknown_campaigns_need_review(tax):
+    trk = tracker_from_frame(pd.DataFrame([{"Platform": "Google Ads", "Campaign Name": "Brand", "utm_source": "google",
+                                            "utm_medium": "cpc", "utm_campaign": "FY27Q4 NA Brand", "URL": "y.com/home"}]), tax)
+    row = trk.iloc[0].to_dict()
+    assert row["platform"] == "google_ads" and row["utm_campaign"] == "fy27q4_na_brand"
+    c = check_url("https://y.com/home?utm_source=google&utm_medium=cpc&utm_campaign=brand", "google_ads", "Brand", "1",
+                  tax, tracker_row=row, use_tracker=True)
+    assert codes(c) == ["tracker_mismatch"] and "utm_campaign=fy27q4_na_brand" in c.clean_url
+    off = check_url("https://y.com/x?utm_source=google&utm_medium=cpc&utm_campaign=x", "google_ads", "Other", "2",
+                    tax, use_tracker=True)
+    assert codes(off) == ["not_in_tracker"] and off.status == "review"
+    page = check_url("https://y.com/other?utm_source=google&utm_medium=cpc&utm_campaign=fy27q4_na_brand",
+                     "google_ads", "Brand", "1", tax, tracker_row=row, use_tracker=True)
+    assert codes(page) == ["wrong_page"]
+
+
+def test_meta_campaign_name_macro_is_checked_against_tracker(tax):
+    row = {"utm_source": "facebook", "utm_medium": "paid_social", "utm_campaign": "fy27q4_sign"}
+    c = check_url("https://y.com/?utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.name}}",
+                  "meta", "Prospecting - Sign", "9", tax, tracker_row=row, use_tracker=True)
+    assert codes(c) == ["macro_name"] and "utm_campaign=fy27q4_sign" in c.clean_url
+
+
+def test_audit_lists_tracker_campaigns_with_no_live_ads(tax):
+    trk = tracker_from_frame(pd.DataFrame([{"platform": "meta", "campaign": "Live", "utm_campaign": "live"},
+                                           {"platform": "meta", "campaign": "Planned", "utm_campaign": "planned"}]), tax)
+    ads = pd.DataFrame([{"platform": "meta", "campaign_id": "1", "campaign_name": "Live", "ad_id": "a", "ad_name": "A",
+                         "status": "ACTIVE", "url": "https://y.com/?utm_source=facebook&utm_medium=paid_social&utm_campaign=live"}])
+    result = audit(ads, tax, tracker=trk)
+    assert result.summary()["pass"] == 1 and list(result.not_live["campaign"]) == ["Planned"]
+
+
+def test_page_check_evaluation():
+    ok = pc.PageResult(url="u", status=200, final_url=pc.test_url("https://y.com/p"),
+                       requests=["https://snap.licdn.com/li.lms-analytics/insight.min.js"])
+    assert pc.evaluate(ok, {"linkedin"}, {}) == []
+    assert [c for c, _ in pc.evaluate(ok, {"meta"}, {})] == ["pixel_missing"]
+    dead = pc.PageResult(url="u", status=404, final_url="https://y.com/p")
+    assert [c for c, _ in pc.evaluate(dead, {"meta"}, {})] == ["page_404"]
+    stripped = pc.PageResult(url="u", status=200, final_url="https://y.com/p", requests=[])
+    assert pc.evaluate(stripped, set(), {})[0][0] == "redirect_drops"
+    form = pc.PageResult(url="u", status=200, final_url=pc.test_url("https://y.com/p"), form_found=True,
+                         hidden_fields={"UTM_Source__c": "qa_src", "utm_medium": ""})
+    got = dict(pc.evaluate(form, set(), {}))
+    assert "utm_campaign" in got["form_no_utm_field"] and "utm_medium" in got["form_utm_empty"]
+    assert pc.test_url("https://y.com/p?utm_source=x&ref=1").startswith("https://y.com/p?ref=1&utm_source=qa_src")
+
+
+def test_salesforce_campaign_issues():
+    idx = CampaignIndex(active={"brand"}, inactive={"old": "Old campaign"}, mode="live")
+    assert idx.issues_for("Brand") == []
+    assert idx.issues_for("old")[0][0] == "sf_campaign_inactive"
+    assert idx.issues_for("new_one")[0][0] == "no_sf_campaign"
+    assert idx.issues_for("{{campaign.name}}") == [] and CampaignIndex().issues_for("x") == []
+
+
+def test_mock_audit_runs_every_check(tmp_path):
+    s = load_settings()
+    s.output_dir = tmp_path
+    s.raw["sources"].update(dv360=True, reddit=True)
+    result = run_audit(s, mock=True, local_only=True)
+    found = set(",".join(result.urls["issue_codes"]).split(","))
+    assert {"page_404", "redirect_drops", "form_utm_empty", "no_sf_campaign", "tracker_mismatch", "not_in_tracker"} <= found
+    assert set(result.urls["platform"]) == {"google_ads", "linkedin", "meta", "dv360", "reddit"}
+    assert list(result.not_live["campaign"]) == ["ABM - Healthcare"]
+    assert result.summary()["spend_at_risk"] > 0 and result.tracking["ok"].all()
+    alert = new_ads_alert(result)
+    assert alert.startswith(":warning:") and "Reddit / Reddit - r/sysadmin Conversation" in alert
+
+
+class FakeHttp:
+    """Answers by URL substring; records calls."""
+
+    def __init__(self, routes):
+        self.routes, self.calls, self.headers = routes, [], {}
+
+    def _answer(self, method, url, **kw):
+        from .test_connectors import FakeResponse
+
+        self.calls.append((method, url, kw))
+        for key, body in self.routes:
+            if key in url:
+                return FakeResponse(body)
+        raise AssertionError(f"unexpected {method} {url}")
+
+    def get(self, url, **kw):
+        return self._answer("GET", url, **kw)
+
+    def post(self, url, **kw):
+        return self._answer("POST", url, **kw)
+
+    def delete(self, url, **kw):
+        return self._answer("DELETE", url, **kw)
+
+    def request(self, method, url, **kw):
+        return self._answer(method, url, **kw)
+
+
+def test_reddit_report_and_ad_urls(monkeypatch):
+    from datetime import date
+
+    from reporter.sources.reddit import RedditSource
+
+    for k, v in {"REDDIT_CLIENT_ID": "c", "REDDIT_CLIENT_SECRET": "s", "REDDIT_REFRESH_TOKEN": "r",
+                 "REDDIT_AD_ACCOUNT_ID": "a2_x"}.items():
+        monkeypatch.setenv(k, v)
+    http = FakeHttp([
+        ("access_token", {"access_token": "tok"}),
+        ("/campaigns", {"data": [{"id": "c1", "name": "r/sysadmin"}], "pagination": {}}),
+        ("/ad_groups", {"data": [{"id": "g1", "name": "Sysadmins"}], "pagination": {}}),
+        ("/reports", {"data": {"metrics": [{"date": "2026-12-07", "campaign_id": "c1", "spend": 12_500_000,
+                                            "impressions": 1000, "clicks": 20, "conversion_lead_clicks": 2}]},
+                      "pagination": {}}),
+        ("/ads", {"data": [{"id": "ad1", "name": "Post", "campaign_id": "c1", "ad_group_id": "g1",
+                            "effective_status": "ACTIVE", "click_url": "https://y.com/?utm_source=reddit"},
+                           {"id": "ad2", "campaign_id": "c1", "effective_status": "ARCHIVED", "click_url": "x"}],
+                  "pagination": {}}),
+    ])
+    src = RedditSource(session=http)
+    df = src.fetch_daily(date(2026, 12, 7), date(2026, 12, 7))
+    assert df.iloc[0]["spend"] == 12.5 and df.iloc[0]["conversions"] == 2 and df.iloc[0]["campaign_name"] == "r/sysadmin"
+    report = next(c for c in http.calls if "/reports" in c[1])
+    assert report[2]["json"]["data"]["starts_at"] == "2026-12-07T00:00:00Z"
+    rows = src.fetch_ad_urls()
+    assert [(r["ad_id"], r["group_name"]) for r in rows] == [("ad1", "Sysadmins")]
+
+
+def test_dv360_report_csv_and_creative_urls():
+    from reporter.sources.dv360 import DV360Source, parse_report_csv
+
+    csv_text = ("Date,Campaign ID,Campaign,Advertiser Currency,Impressions,Clicks,Total Conversions,Revenue (Adv Currency)\n"
+                "2026/12/07,7401,ABM Display,USD,10000,12,1,250.50\n"
+                ",,,,10000,12,1,250.50\n"
+                "Report Time:,2026/12/08\n")
+    df = parse_report_csv(csv_text)
+    assert len(df) == 1 and df.iloc[0]["spend"] == "250.50"
+    http = FakeHttp([
+        ("/campaigns", {"campaigns": [{"campaignId": "7401", "displayName": "ABM Display"}]}),
+        ("/creatives", {"creatives": [{"creativeId": "cr1", "displayName": "300x250",
+                                       "exitEvents": [{"type": "EXIT_EVENT_TYPE_DEFAULT", "url": "https://y.com/?utm_source=dv360"}]}]}),
+        ("/lineItems", {"lineItems": [{"lineItemId": "li1", "campaignId": "7401", "displayName": "Tier 1",
+                                       "entityStatus": "ENTITY_STATUS_ACTIVE", "creativeIds": ["cr1", "missing"]}]}),
+    ])
+    import os
+    os.environ.setdefault("DV360_ADVERTISER_ID", "123")
+    rows = DV360Source(session=http).fetch_ad_urls()
+    assert rows == [{"platform": "dv360", "campaign_id": "7401", "campaign_name": "ABM Display", "group_name": "Tier 1",
+                     "ad_id": "cr1", "ad_name": "300x250", "status": "ACTIVE", "url": "https://y.com/?utm_source=dv360",
+                     "suffix": "", "suffix_level": ""}]

@@ -48,6 +48,13 @@ class AdSource(ABC):
         """
         raise NotImplementedError(f"{self.platform} can't list ad URLs yet")
 
+    def tracking_checks(self) -> list[dict]:
+        """Account-level tracking setup, e.g. Google auto-tagging or when the Meta Pixel last fired.
+
+        Rows: {"platform", "check", "ok", "detail"}. Empty when the platform has nothing to check.
+        """
+        return []
+
 
 class CrmSource(ABC):
     """A CRM. Returns daily pipeline rows matching schema.CRM_COLUMNS."""

@@ -1,0 +1,100 @@
+name: Daily UTM watch
+
+# Every weekday morning: pull every ad's URL, find ads launched since the last
+# scan, check their landing pages, and post the ones with tagging problems to
+# Slack with the owner and a clean URL. The full audit still runs weekly with
+# the Monday report.
+on:
+  schedule:
+    # 8 AM Pacific in winter (16:00 UTC) and summer (15:00 UTC); the gate keeps one.
+    - cron: "0 15 * * 1-5"
+    - cron: "0 16 * * 1-5"
+  workflow_dispatch:
+
+env:
+  REPORT_TIMEZONE: America/Los_Angeles
+  WATCH_HOUR: "08"
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      REPORTING_ENV: ${{ secrets.REPORTING_ENV }}
+      GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - name: Only run at 8 AM Pacific
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=$REPORT_TIMEZONE date +%H)" = "$WATCH_HOUR" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+      - if: steps.gate.outputs.go == 'true'
+        run: |
+          pip install -r requirements-live.txt
+          python -m playwright install --with-deps chromium
+      - name: Write credentials
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          [ -n "$REPORTING_ENV" ] && printf '%s\n' "$REPORTING_ENV" > .env
+          [ -n "$GOOGLE_SA_JSON" ] && echo "$GOOGLE_SA_JSON" > service-account.json
+          true
+      # The IDs of ads already seen live between runs in a rolling cache.
+      - name: Restore seen ads
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: state/
+          key: utm-seen-${{ github.run_id }}
+          restore-keys: utm-seen-
+      - name: Check new ads
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
+          GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+          GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+          GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
+          GOOGLE_ADS_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_CUSTOMER_ID }}
+          GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
+          LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+          LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+          LINKEDIN_REFRESH_TOKEN: ${{ secrets.LINKEDIN_REFRESH_TOKEN }}
+          LINKEDIN_AD_ACCOUNT_ID: ${{ secrets.LINKEDIN_AD_ACCOUNT_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+          DV360_ADVERTISER_ID: ${{ secrets.DV360_ADVERTISER_ID }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_REFRESH_TOKEN: ${{ secrets.REDDIT_REFRESH_TOKEN }}
+          REDDIT_AD_ACCOUNT_ID: ${{ secrets.REDDIT_AD_ACCOUNT_ID }}
+          SALESFORCE_INSTANCE_URL: ${{ secrets.SALESFORCE_INSTANCE_URL }}
+          SALESFORCE_CLIENT_ID: ${{ secrets.SALESFORCE_CLIENT_ID }}
+          SALESFORCE_CLIENT_SECRET: ${{ secrets.SALESFORCE_CLIENT_SECRET }}
+          SALESFORCE_REFRESH_TOKEN: ${{ secrets.SALESFORCE_REFRESH_TOKEN }}
+          UTM_TRACKER_SHEET_ID: ${{ secrets.UTM_TRACKER_SHEET_ID }}
+          GOOGLE_APPLICATION_CREDENTIALS: service-account.json
+        # Exit 1 means some URLs need review; that's the point of the alert, not a failure.
+        run: python -m reporter utm-audit --daily --local || [ $? -eq 1 ]
+      - name: Save seen ads
+        if: always() && steps.gate.outputs.go == 'true' && hashFiles('state/utm_seen_ads.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state/
+          key: utm-seen-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.go == 'true'
+        with:
+          name: utm-watch
+          path: output/utm_audit/
+          retention-days: 30

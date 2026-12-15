@@ -146,6 +146,20 @@ class MetaSource(AdSource):
             params = None
         return rows
 
+    def tracking_checks(self) -> list[dict]:
+        """When the Meta Pixel last fired (META_PIXEL_ID). Quiet for a day usually means a broken tag."""
+        pixel = env("META_PIXEL_ID")
+        if not pixel:
+            return []
+        body = self._get(f"{self._base}/{pixel}", {"access_token": self.token, "fields": "name,last_fired_time"})
+        fired = body.get("last_fired_time")
+        if not fired:
+            return [{"platform": self.platform, "check": "Meta Pixel", "ok": False, "detail": "The pixel has never fired"}]
+        hours = (time.time() - pd.Timestamp(fired).timestamp()) / 3600
+        ok = hours <= 24
+        return [{"platform": self.platform, "check": "Meta Pixel", "ok": ok,
+                 "detail": f"Last fired {hours:.0f} hours ago" + ("" if ok else ": check the tag on the site")}]
+
 
 def creative_links(creative: dict) -> list[str]:
     """Every destination URL on a Meta ad creative, whatever its format."""

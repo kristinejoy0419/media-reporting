@@ -8,6 +8,10 @@ sources:
   google_ads: true
   linkedin: true
   meta: true
+  # Turn these on once their credentials are set (see .env.example). Scheduled
+  # runs require live data, so an enabled source without credentials stops the run.
+  dv360: false
+  reddit: false
 
 # CRM used for pipeline. One of: salesforce (default), hubspot, csv, mock
 # All three real options are built in; pick one here or per run with --crm.
@@ -82,6 +86,11 @@ attribution:
     instagram.com: meta
     ig: meta
     meta: meta
+    dv360: dv360
+    dbm: dv360
+    display_video_360: dv360
+    reddit: reddit
+    reddit.com: reddit
 
   # The UTM that marks a link as PAID, so organic posts that share a
   # utm_source (an organic LinkedIn post tagged utm_source=linkedin) are left
@@ -91,7 +100,7 @@ attribution:
   # organic/unpaid. Set `field: ""` to turn the check off.
   paid_identifier:
     field: utm_medium
-    values: [paid_social, paidsocial, paid, cpc, ppc, sponsored, display]
+    values: [paid_social, paidsocial, paid, cpc, ppc, sponsored, display, video, programmatic]
 
   # Match CRM records to ad campaigns by campaign ID first (utm_id carrying the
   # platform campaign ID, which survives renames), then by campaign name.
@@ -114,21 +123,64 @@ utm_taxonomy:
     google_ads: [google]
     linkedin: [linkedin]
     meta: [facebook, instagram]
+    dv360: [dv360]
+    reddit: [reddit]
   mediums:
     google_ads: [cpc]
     linkedin: [paid_social]
     meta: [paid_social]
+    dv360: [display, video]
+    reddit: [paid_social]
   # Common variants, rewritten to the standard value.
   synonyms:
     utm_source: {fb: facebook, facebook.com: facebook, ig: instagram, adwords: google, google_ads: google,
-                 googleads: google, li: linkedin, lnkd.in: linkedin, linkedin.com: linkedin}
+                 googleads: google, li: linkedin, lnkd.in: linkedin, linkedin.com: linkedin,
+                 dbm: dv360, display_video_360: dv360, reddit.com: reddit}
     utm_medium: {paidsocial: paid_social, paid-social: paid_social, social_paid: paid_social, social-paid: paid_social,
-                 ppc: cpc, paid_search: cpc, paidsearch: cpc}
+                 ppc: cpc, paid_search: cpc, paidsearch: cpc, programmatic: display, banner: display, olv: video}
   # Optional regex every utm_campaign must match, e.g. region_quarter_theme:
   #   ^(na|emea|apac)_(fy\d{2}q[1-4])_[a-z0-9-]+$
   campaign_pattern: ""
   fill_campaign_from_name: true  # a missing utm_campaign is suggested from the campaign name
   require_https: true
+
+# The team's approved UTMs, the sheet links are built from. Every live ad is
+# matched to it by platform + campaign name; its values win over guesses,
+# campaigns missing from it need review, and approved campaigns with no live
+# ads are listed. Columns: platform, campaign, utm_source, utm_medium,
+# utm_campaign, utm_content, landing_page (see examples/utm_tracker_example.csv).
+# Either a CSV in this repo, or a Google Sheet: set UTM_TRACKER_SHEET_ID and
+# share the sheet with the service account.
+utm_tracker:
+  csv: ""                     # e.g. config/utm_tracker.csv
+  sheet_tab: UTM tracker
+
+# Landing page checks for the UTM audit, in a headless browser: the page
+# loads, redirects keep the UTMs and gclid, the form's hidden UTM fields fill,
+# and each platform's pixel fires. Needs playwright (requirements-live.txt).
+page_checks:
+  enabled: true
+  wait_ms: 4000               # time for tags and forms to load after the page does
+  consent_selector: ""        # e.g. "#onetrust-accept-btn-handler" so tags aren't held back
+  check_forms: true
+  check_pixels: true
+  chromium_path: ""           # only if Chromium isn't where Playwright installed it
+  # form_fields:              # extra hidden field names, if yours differ
+  #   utm_campaign: [UTM_Campaign_Name__c]
+
+# Every utm_campaign on a live ad should have a Salesforce Campaign, or its
+# leads never become Campaign Members. match_field is the Campaign field that
+# holds the utm_campaign value (a custom field, or Name).
+crm_campaigns:
+  enabled: true
+  match_field: UTM_Campaign__c
+  lead_utm_field: ""          # e.g. UTM_Campaign__c on Lead: count recent leads with no matching Campaign
+  lead_days: 7
+
+# Daily check for ads launched since the last scan (.github/workflows/utm-watch.yml).
+# The seen ad IDs are kept in state_file between runs.
+utm_watch:
+  state_file: state/utm_seen_ads.json
 
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs

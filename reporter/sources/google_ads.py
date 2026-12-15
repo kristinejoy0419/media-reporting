@@ -72,6 +72,7 @@ ASSET_GROUP_URL_QUERY = """
       AND campaign.status != 'REMOVED'
 """
 ACCOUNT_SUFFIX_QUERY = "SELECT customer.final_url_suffix FROM customer LIMIT 1"
+AUTO_TAGGING_QUERY = "SELECT customer.auto_tagging_enabled FROM customer LIMIT 1"
 
 
 def pick_suffix(*levels: tuple[str, str]) -> tuple[str, str]:
@@ -158,3 +159,10 @@ class GoogleAdsSource(AdSource):
                              "ad_name": f"Asset group: {r.asset_group.name}", "status": r.asset_group.status.name,
                              "url": url, "suffix": suffix, "suffix_level": level})
         return rows
+
+    def tracking_checks(self) -> list[dict]:
+        """Auto-tagging adds gclid to every click; without it, conversion imports can't match clicks."""
+        enabled = any(r.customer.auto_tagging_enabled for r in self._search(AUTO_TAGGING_QUERY))
+        return [{"platform": self.platform, "check": "Auto-tagging", "ok": enabled,
+                 "detail": "On: every click carries a gclid" if enabled
+                 else "Off: turn on auto-tagging in Account settings so clicks carry a gclid"}]

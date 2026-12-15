@@ -56,7 +56,8 @@ PERFORMANCE_RULES = [
 # Rules whose numbers depend on conversions, so conversion lag can distort them.
 CONVERSION_RULES = {"cpa_spike", "conversion_rate_drop"}
 
-PLATFORM_LABELS = {"google_ads": "Google Ads", "linkedin": "LinkedIn", "meta": "Meta"}
+PLATFORM_LABELS = {"google_ads": "Google Ads", "linkedin": "LinkedIn", "meta": "Meta", "dv360": "DV360",
+                   "reddit": "Reddit"}
 
 
 def platform_label(platform: str) -> str:

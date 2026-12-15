@@ -28,18 +28,25 @@ Placeholders the platform fills in at click time ({campaignid},
 from __future__ import annotations
 
 import difflib
+import json
+import logging
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 import pandas as pd
 
+log = logging.getLogger(__name__)
+
 UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_id", "utm_term", "utm_content")
 MACRO = re.compile(r"\{\{?[^{}]+\}?\}")
-PLATFORM_LABEL = {"google_ads": "Google Ads", "linkedin": "LinkedIn", "meta": "Meta"}
+PLATFORM_LABEL = {"google_ads": "Google Ads", "linkedin": "LinkedIn", "meta": "Meta", "dv360": "DV360",
+                  "reddit": "Reddit"}
 
 DEFAULT_TAXONOMY: dict[str, Any] = {
     "required": ["utm_source", "utm_medium", "utm_campaign"],
@@ -47,8 +54,10 @@ DEFAULT_TAXONOMY: dict[str, Any] = {
     "separator": "_",
     "lowercase": True,
     "allowed_chars": "a-z0-9_.-",
-    "sources": {"google_ads": ["google"], "linkedin": ["linkedin"], "meta": ["facebook", "instagram"]},
-    "mediums": {"google_ads": ["cpc"], "linkedin": ["paid_social"], "meta": ["paid_social"]},
+    "sources": {"google_ads": ["google"], "linkedin": ["linkedin"], "meta": ["facebook", "instagram"],
+                "dv360": ["dv360"], "reddit": ["reddit"]},
+    "mediums": {"google_ads": ["cpc"], "linkedin": ["paid_social"], "meta": ["paid_social"],
+                "dv360": ["display", "video"], "reddit": ["paid_social"]},
     "synonyms": {},
     "campaign_pattern": "",
     "fill_campaign_from_name": True,
@@ -168,8 +177,11 @@ def _rebuild(parts, params: list[tuple[str, str]]) -> str:
 
 
 def landing_page(url: str) -> str:
-    """Host + path, without the query: what the ads have in common."""
-    p = urlsplit(url or "")
+    """Host + path, without the query: what the ads have in common. A bare "box.com/ai" works too."""
+    url = (url or "").strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    p = urlsplit(url)
     host = p.netloc.lower().removeprefix("www.")
     return f"{host}{p.path.rstrip('/') or '/'}" if host else ""
 
@@ -184,7 +196,10 @@ def _typo_of(key: str, known: list[str]) -> list[str]:
     return [c for c in difflib.get_close_matches(k, known, n=3, cutoff=0.85) if abs(len(c) - len(k)) <= 2][:1]
 
 
-def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax: Taxonomy) -> UrlCheck:
+def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax: Taxonomy,
+              tracker_row: dict | None = None, use_tracker: bool = False) -> UrlCheck:
+    """Check one URL. With a tracker loaded (use_tracker), the campaign's approved row wins over
+    guesses, and a campaign that isn't in the tracker needs review."""
     issues: list[Issue] = []
     url = (url or "").strip()
     if not url:
@@ -236,9 +251,11 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
             out.append((key, value))
 
     values = {k: v for k, v in out}
-    defaults = {"utm_source": tax.sources.get(platform, [None])[0],
-                "utm_medium": tax.mediums.get(platform, [None])[0],
-                "utm_campaign": tax.sanitize("utm_campaign", campaign_name) if tax.fill_campaign_from_name else None}
+    t = tracker_row or {}
+    defaults = {"utm_source": t.get("utm_source") or tax.sources.get(platform, [None])[0],
+                "utm_medium": t.get("utm_medium") or tax.mediums.get(platform, [None])[0],
+                "utm_campaign": t.get("utm_campaign") or (tax.sanitize("utm_campaign", campaign_name)
+                                                          if tax.fill_campaign_from_name else None)}
 
     def put(k: str, v: str) -> None:
         if k in seen:
@@ -251,9 +268,31 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
     for k in tax.required:
         if not values.get(k):
             fill = defaults.get(k)
-            issues.append(Issue("missing", f"Missing {k}" + (f" (suggested: {fill})" if fill else ""), bool(fill)))
+            src = "from the tracker" if t.get(k) else "suggested"
+            issues.append(Issue("missing", f"Missing {k}" + (f" ({src}: {fill})" if fill else ""), bool(fill)))
             if fill:
                 put(k, fill)
+
+    if tracker_row:
+        for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content"):
+            want, have = t.get(k, ""), values.get(k, "")
+            if not want or not have or have == want:
+                continue
+            if is_macro(have):
+                # Meta's {{campaign.name}} sends the campaign name exactly as typed.
+                if re.search(r"\{\{\s*campaign\.name\s*\}\}", have, re.I) and campaign_name != want:
+                    issues.append(Issue("macro_name", f"{have} sends '{campaign_name}', but the tracker says '{want}'", True))
+                    put(k, want)
+                continue
+            issues.append(Issue("tracker_mismatch", f"{k}='{have}' but the tracker says '{want}'", True))
+            put(k, want)
+        page = landing_page(t.get("landing_page", ""))
+        if page and landing_page(url) != page:
+            issues.append(Issue("wrong_page", f"Goes to {landing_page(url)}, but the tracker sends this campaign to "
+                                f"{page}", False))
+    elif use_tracker:
+        issues.append(Issue("not_in_tracker", f"'{campaign_name}' isn't in the tracker, so nobody approved these tags",
+                            False))
 
     before = dict(values)
     for k, allowed_map, label in (("utm_source", tax.sources, "source"), ("utm_medium", tax.mediums, "medium")):
@@ -278,6 +317,10 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
     camp = values.get("utm_campaign", "")
     if tax.campaign_pattern and camp and not is_macro(camp) and not re.fullmatch(tax.campaign_pattern, camp):
         issues.append(Issue("campaign_pattern", f"utm_campaign='{camp}' doesn't follow the naming pattern", False))
+    if (tax.campaign_pattern and not tracker_row and re.search(r"\{\{\s*campaign\.name\s*\}\}", camp, re.I)
+            and campaign_name and not re.fullmatch(tax.campaign_pattern, campaign_name)):
+        issues.append(Issue("macro_name", f"{camp} sends '{campaign_name}' as typed, which breaks the naming pattern",
+                            False))
 
     uid = values.get("utm_id", "")
     if uid and not is_macro(uid) and campaign_id and uid != str(campaign_id):
@@ -288,6 +331,60 @@ def check_url(url: str, platform: str, campaign_name: str, campaign_id: str, tax
     order = {k: i for i, k in enumerate(tax.known_keys)}
     out.sort(key=lambda kv: order.get(kv[0], len(order)))
     return UrlCheck(url, params, issues, _rebuild(parts, out))
+
+
+# --- the approved tracker -----------------------------------------------------
+
+TRACKER_COLUMNS = ["platform", "campaign", "utm_source", "utm_medium", "utm_campaign", "utm_content", "landing_page"]
+_ALIASES = {"campaign_name": "campaign", "url": "landing_page", "destination_url": "landing_page", "landing_page_url": "landing_page",
+            "source": "utm_source", "medium": "utm_medium", "content": "utm_content"}
+_PLATFORM_NAMES = {"google": "google_ads", "google ads": "google_ads", "adwords": "google_ads", "linkedin": "linkedin",
+                   "facebook": "meta", "instagram": "meta", "meta": "meta", "dv360": "dv360",
+                   "display & video 360": "dv360", "display and video 360": "dv360", "reddit": "reddit"}
+
+
+def tracker_from_frame(df: pd.DataFrame, tax: Taxonomy) -> pd.DataFrame:
+    """Normalize a tracker sheet: header spellings, platform names, and clean UTM values."""
+    df = df.copy()
+    df.columns = [_ALIASES.get(c, c) for c in (str(c).strip().lower().replace(" ", "_") for c in df.columns)]
+    if "campaign" not in df or "utm_campaign" not in df:
+        raise ValueError("The UTM tracker needs at least 'campaign' and 'utm_campaign' columns")
+    df = df.reindex(columns=TRACKER_COLUMNS).fillna("").astype(str)
+    df["platform"] = [_PLATFORM_NAMES.get(p.strip().lower(), p.strip().lower().replace(" ", "_")) for p in df["platform"]]
+    for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content"):
+        df[k] = [tax.sanitize(k, v) if v.strip() else "" for v in df[k]]
+    df["campaign"] = df["campaign"].str.strip()
+    return df[df["campaign"] != ""].reset_index(drop=True)
+
+
+def load_tracker(settings, tax: Taxonomy) -> pd.DataFrame | None:
+    """The team's approved UTMs: a CSV in the repo, or a Google Sheet tab (UTM_TRACKER_SHEET_ID)."""
+    from .config import ROOT, env
+
+    cfg = settings.raw.get("utm_tracker") or {}
+    if env("UTM_TRACKER_SHEET_ID"):
+        import gspread  # optional dependency
+
+        gc = gspread.service_account(filename=env("GOOGLE_APPLICATION_CREDENTIALS"))
+        ws = gc.open_by_key(env("UTM_TRACKER_SHEET_ID")).worksheet(cfg.get("sheet_tab") or "UTM tracker")
+        return tracker_from_frame(pd.DataFrame(ws.get_all_records()), tax)
+    path = cfg.get("csv")
+    if path:
+        p = (ROOT / path) if not str(path).startswith("/") else Path(path)
+        if p.exists():
+            return tracker_from_frame(pd.read_csv(p, dtype=str), tax)
+        log.warning("UTM tracker %s not found; checking against the naming rules only", p)
+    return None
+
+
+def _tracker_index(tracker: pd.DataFrame | None) -> dict[tuple[str, str], dict]:
+    if tracker is None:
+        return {}
+    return {(r["platform"], r["campaign"].lower()): r for r in tracker.to_dict(orient="records")}
+
+
+def _tracker_row(index: dict, platform: str, campaign: str) -> dict | None:
+    return index.get((platform, campaign.lower())) or index.get(("", campaign.lower()))
 
 
 # --- the audit ----------------------------------------------------------------
@@ -304,13 +401,23 @@ class AuditResult:
     issues: pd.DataFrame     # how often each kind of problem appears
     modes: dict[str, str]
     generated_at: str
+    not_live: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=TRACKER_COLUMNS))
+    tracking: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["platform", "check", "ok", "detail"]))
+    unmatched_leads: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["utm_campaign", "leads"]))
 
     def tables(self) -> dict[str, pd.DataFrame]:
-        return {"utm_audit": self.urls, "utm_audit_campaigns": self.campaigns, "utm_audit_issues": self.issues}
+        return {"utm_audit": self.urls, "utm_audit_campaigns": self.campaigns, "utm_audit_issues": self.issues,
+                "utm_audit_not_live": self.not_live, "utm_audit_tracking": self.tracking}
 
-    def summary(self) -> dict[str, int]:
+    def summary(self) -> dict[str, Any]:
         c = Counter(self.urls["status"]) if not self.urls.empty else Counter()
-        return {"urls": len(self.urls), "ads": len(self.ads), "pass": c["pass"], "fix": c["fix"], "review": c["review"]}
+        spend = float(self.urls["est_weekly_spend"].sum()) if "est_weekly_spend" in self.urls else 0.0
+        risk = float(self.urls.loc[self.urls["status"] != "pass", "est_weekly_spend"].sum()) if spend else 0.0
+        return {"urls": len(self.urls), "ads": len(self.ads), "pass": c["pass"], "fix": c["fix"], "review": c["review"],
+                "compliance_pct": round(100 * c["pass"] / len(self.urls)) if len(self.urls) else 100,
+                "weekly_spend": round(spend, 2), "spend_at_risk": round(risk, 2),
+                "new_ads": int(self.ads["new"].sum()) if "new" in self.ads else 0,
+                "not_live": len(self.not_live)}
 
     def to_json(self) -> dict:
         """The shape the dashboard's UTM audit tab reads."""
@@ -318,15 +425,42 @@ class AuditResult:
             return df.astype(object).where(df.notna(), None).to_dict(orient="records")
 
         return {"generated_at": self.generated_at, "modes": self.modes, "summary": self.summary(),
-                "urls": rows(self.urls), "campaigns": rows(self.campaigns), "issues": rows(self.issues)}
+                "urls": rows(self.urls), "campaigns": rows(self.campaigns), "issues": rows(self.issues),
+                "not_live": rows(self.not_live), "tracking": rows(self.tracking),
+                "unmatched_leads": rows(self.unmatched_leads)}
 
 
-def audit(ad_urls: pd.DataFrame, tax: Taxonomy, modes: dict[str, str] | None = None) -> AuditResult:
+ExtraIssues = Callable[[str, str, str], list[tuple[str, str]]]   # (platform, landing_page, utm_campaign) -> issues
+
+
+def audit(ad_urls: pd.DataFrame, tax: Taxonomy, modes: dict[str, str] | None = None,
+          tracker: pd.DataFrame | None = None, extra_issues: ExtraIssues | None = None) -> AuditResult:
+    """Check every ad's URL, then group identical URLs by platform and campaign.
+
+    tracker       approved UTMs per campaign; its values win, and campaigns missing from it need review
+    extra_issues  problems found outside the URL itself (landing page, form, pixels, Salesforce Campaign);
+                  these always need a person, so they make a URL "review"
+    """
     ads = ad_urls.reindex(columns=AD_COLUMNS).fillna("").astype(str).copy()
+    for col in ("new", "spend"):
+        if col in ad_urls:
+            ads[col] = ad_urls[col].values
+    index = _tracker_index(tracker)
     ads["final_url"] = [apply_suffix(u, s) for u, s in zip(ads["url"], ads["suffix"])]
-    checks = [check_url(u, p, n, i, tax) for u, p, n, i in
-              zip(ads["final_url"], ads["platform"], ads["campaign_name"], ads["campaign_id"])]
+    checks = []
+    for u, p, n, i in zip(ads["final_url"], ads["platform"], ads["campaign_name"], ads["campaign_id"]):
+        row = _tracker_row(index, p, n)
+        c = check_url(u, p, n, i, tax, tracker_row=row, use_tracker=tracker is not None)
+        if extra_issues and c.url:
+            clean_camp = dict(parse_qsl(urlsplit(c.clean_url).query)).get("utm_campaign", "")
+            seen_codes = set()
+            for code, msg in extra_issues(p, landing_page(u), clean_camp):
+                if (code, msg) not in seen_codes:
+                    seen_codes.add((code, msg))
+                    c.issues.append(Issue(code, msg, False))
+        checks.append(c)
     ads["status"] = ads["status"].str.lower()
+    ads["in_tracker"] = [_tracker_row(index, p, n) is not None for p, n in zip(ads["platform"], ads["campaign_name"])]
     ads["_i"] = range(len(ads))
     ads["check"] = [c.status for c in checks]
     ads["issues"] = [" | ".join(i.message for i in c.issues) for c in checks]
@@ -335,21 +469,27 @@ def audit(ad_urls: pd.DataFrame, tax: Taxonomy, modes: dict[str, str] | None = N
     ads["landing_page"] = ads["final_url"].map(landing_page)
     for k in ("utm_source", "utm_medium", "utm_campaign"):
         ads[k] = [dict(c.params).get(k, "") for c in checks]
+    if "new" not in ads:
+        ads["new"] = False
+    if "spend" not in ads:
+        ads["spend"] = 0.0
+    ads["spend"] = pd.to_numeric(ads["spend"], errors="coerce").fillna(0.0)
 
     keys = ["platform", "campaign_id", "campaign_name", "final_url"]
-    grouped = ads.groupby(keys, sort=False)
-    urls = grouped.agg(
+    urls = ads.groupby(keys, sort=False).agg(
         landing_page=("landing_page", "first"), check=("check", "first"), issues=("issues", "first"),
         issue_codes=("issue_codes", "first"), clean_url=("clean_url", "first"),
         utm_source=("utm_source", "first"), utm_medium=("utm_medium", "first"), utm_campaign=("utm_campaign", "first"),
-        ads=("ad_id", "count"), active_ads=("status", lambda s: int((s == "active").sum())),
+        ads=("ad_id", "count"), active_ads=("status", lambda s: int(s.isin(["active", "enabled"]).sum())),
+        new_ads=("new", lambda s: int(pd.Series(s).astype(bool).sum())), est_weekly_spend=("spend", "sum"),
+        in_tracker=("in_tracker", "first"),
         ad_names=("ad_name", lambda s: "; ".join(list(dict.fromkeys(s))[:5])),
         suffix_level=("suffix_level", "first"), _i=("_i", "first"),
     ).reset_index().rename(columns={"check": "status"})
     urls["platform_label"] = urls["platform"].map(lambda p: PLATFORM_LABEL.get(p, p))
     rank = {"review": 0, "fix": 1, "pass": 2}
-    urls = urls.sort_values(["platform", "campaign_name", "status"], key=lambda s: s.map(rank) if s.name == "status" else s)
-    urls = urls.reset_index(drop=True)
+    urls = urls.sort_values(["platform", "campaign_name", "status"],
+                            key=lambda s: s.map(rank) if s.name == "status" else s).reset_index(drop=True)
 
     camp_rows = []
     for (platform, cid, name), g in urls.groupby(["platform", "campaign_id", "campaign_name"], sort=False):
@@ -360,6 +500,8 @@ def audit(ad_urls: pd.DataFrame, tax: Taxonomy, modes: dict[str, str] | None = N
             "platform": platform, "platform_label": PLATFORM_LABEL.get(platform, platform),
             "campaign_id": cid, "campaign_name": name, "urls": len(g), "ads": int(g["ads"].sum()),
             "pass": st["pass"], "fix": st["fix"], "review": st["review"],
+            "est_weekly_spend": round(float(g["est_weekly_spend"].sum()), 2),
+            "in_tracker": bool(g["in_tracker"].iloc[0]),
             "utm_campaign_values": ", ".join(variants), "consistent": len(variants) <= 1,
             "landing_pages": ", ".join(sorted(set(g["landing_page"]) - {""})),
         })
@@ -380,10 +522,17 @@ def audit(ad_urls: pd.DataFrame, tax: Taxonomy, modes: dict[str, str] | None = N
                             "example": example[k]} for k, n in counter.most_common()],
                           columns=["code", "label", "urls", "auto_fix", "example"])
 
-    urls = urls.drop(columns="_i")
-    ads = ads.drop(columns="_i")
-    return AuditResult(ads=ads, urls=urls, campaigns=campaigns, issues=issues, modes=modes or {},
-                       generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    not_live = pd.DataFrame(columns=TRACKER_COLUMNS)
+    if tracker is not None:
+        live = {(p, n.lower()) for p, n in zip(ads["platform"], ads["campaign_name"])}
+        live_any = {n for _, n in live}
+        mask = [((r["platform"], r["campaign"].lower()) not in live) and not (r["platform"] == "" and r["campaign"].lower() in live_any)
+                for r in tracker.to_dict(orient="records")]
+        not_live = tracker[mask].reset_index(drop=True)
+
+    return AuditResult(ads=ads.drop(columns="_i"), urls=urls.drop(columns="_i"), campaigns=campaigns, issues=issues,
+                       modes=modes or {}, generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       not_live=not_live)
 
 
 ISSUE_LABELS = {
@@ -402,8 +551,22 @@ ISSUE_LABELS = {
     "not_paid": "Won't count as paid pipeline",
     "campaign_pattern": "utm_campaign breaks the naming pattern",
     "utm_id_mismatch": "utm_id isn't the campaign ID",
+    "tracker_mismatch": "Differs from the tracker",
+    "not_in_tracker": "Campaign not in the tracker",
+    "wrong_page": "Different page than the tracker",
+    "macro_name": "Macro sends the raw campaign name",
+    "page_404": "Landing page is broken",
+    "page_error": "Landing page couldn't be loaded",
+    "redirect_drops": "Redirect drops the UTMs or click ID",
+    "form_no_utm_field": "Form has no hidden UTM field",
+    "form_utm_empty": "Form's hidden UTM field doesn't fill",
+    "pixel_missing": "Tracking pixel didn't fire",
+    "no_sf_campaign": "No Salesforce Campaign",
+    "sf_campaign_inactive": "Salesforce Campaign inactive",
 }
 
+
+# --- running it ---------------------------------------------------------------
 
 def collect_urls(sources) -> tuple[pd.DataFrame, dict[str, str]]:
     """Ask every ad source for its ad URLs. A source that fails is reported, not fatal."""
@@ -419,24 +582,155 @@ def collect_urls(sources) -> tuple[pd.DataFrame, dict[str, str]]:
     return df, modes
 
 
-def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, local_only: bool = False) -> AuditResult:
-    import json
+def estimate_spend(sources, ads: pd.DataFrame, days: int = 7) -> pd.Series:
+    """Each ad's share of its campaign's spend over the last `days` days.
 
+    Ad-level spend reports differ by platform, so the campaign's spend is split
+    evenly across its active ads. Good enough to rank what to fix first.
+    """
+    end = date.today() - timedelta(days=1)
+    start = end - timedelta(days=days - 1)
+    spend: dict[tuple[str, str], float] = {}
+    for src in sources:
+        try:
+            daily = src.fetch_daily(start, end)
+        except Exception:  # noqa: BLE001 - spend is a nice-to-have here
+            log.warning("%s: couldn't pull spend for the UTM audit", src.platform)
+            continue
+        for (cid, name), v in daily.groupby(["campaign_id", "campaign_name"])["spend"].sum().items():
+            spend[(src.platform, str(cid))] = float(v)
+            spend.setdefault((src.platform, "name:" + str(name).lower()), float(v))
+    active = ads["status"].str.lower().isin(["active", "enabled"])
+    per_campaign = active.groupby([ads["platform"], ads["campaign_id"]]).transform("sum").clip(lower=1)
+    total = [spend.get((p, c), spend.get((p, "name:" + n.lower()), 0.0))
+             for p, c, n in zip(ads["platform"], ads["campaign_id"], ads["campaign_name"])]
+    return (pd.Series(total, index=ads.index) * active / per_campaign).round(2)
+
+
+def _load_seen(path: Path) -> set[str] | None:
+    try:
+        return set(json.loads(path.read_text()))
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, local_only: bool = False,
+              page_checks: str = "all", notify: bool = False) -> AuditResult:
+    """The whole audit: pull URLs, load the tracker, check pages and Salesforce, then write and alert.
+
+    page_checks: "all" pages, only pages of "new" ads (the daily run), or "off".
+    notify:      post new mis-tagged ads to Slack (the daily run).
+    """
+    from . import crm_campaigns
+    from . import page_checks as pc
+    from .config import ROOT
     from .sources import build_ad_sources
     from .stores import build_store
 
+    tax = Taxonomy.from_settings(settings)
     sources = [s for s in build_ad_sources(settings, force_mock=mock, anomaly_week_start=None)
                if not platforms or s.platform in platforms]
-    ad_urls, modes = collect_urls(sources)
-    result = audit(ad_urls, Taxonomy.from_settings(settings), modes)
+    ads, modes = collect_urls(sources)
+
+    # New since the last scan (ad IDs are kept between runs in the state file).
+    watch = settings.raw.get("utm_watch") or {}
+    state = ROOT / watch.get("state_file", "state/utm_seen_ads.json")
+    keys = (ads["platform"] + ":" + ads["ad_id"].astype(str)).tolist()
+    seen = _load_seen(state)
+    ads["new"] = [seen is not None and k not in seen for k in keys]
+    if mock and seen is None:
+        ads["new"] = ads["ad_id"].isin(SAMPLE_NEW_ADS)
+    ads["spend"] = estimate_spend(sources, ads)
+
+    tracker = load_tracker(settings, tax)
+    if tracker is None and mock:
+        tracker = tracker_from_frame(pd.read_csv(ROOT / "examples" / "utm_tracker_example.csv", dtype=str), tax)
+
+    # Landing pages: one browser visit per page, checked for the platforms that send ads to it.
+    page_cfg = settings.raw.get("page_checks") or {}
+    page_issues: dict[str, list[tuple[str, str]]] = {}
+    if page_checks != "off" and page_cfg.get("enabled", True):
+        finals = ads.assign(final=[apply_suffix(u, s) for u, s in zip(ads["url"], ads["suffix"])])
+        finals = finals[finals["final"] != ""]
+        if page_checks == "new":
+            finals = finals[finals["new"]]
+        targets = finals.groupby(finals["final"].map(landing_page)).agg(url=("final", "first"),
+                                                                         platforms=("platform", lambda s: set(s)))
+        try:
+            loaded = (pc.mock_results if mock else lambda u: pc.load_pages(u, page_cfg))(list(targets["url"]))
+            for lp, row in targets.iterrows():
+                page_issues[lp] = pc.evaluate(loaded[row["url"]], row["platforms"], page_cfg)
+        except ImportError:
+            log.warning("Page checks skipped: install playwright (pip install playwright && "
+                        "python -m playwright install chromium)")
+            modes["page_checks"] = "skipped: playwright not installed"
+
+    sf = crm_campaigns.load(settings, mock=mock)
+    modes["salesforce_campaigns"] = sf.mode
+
+    def extra(platform: str, lp: str, utm_campaign: str) -> list[tuple[str, str]]:
+        found = [i for i in page_issues.get(lp, []) if not (i[0] == "pixel_missing" and _pixel_for(i[1]) != platform)]
+        return found + sf.issues_for(utm_campaign)
+
+    result = audit(ads, tax, modes, tracker=tracker, extra_issues=extra)
+    result.unmatched_leads = sf.unmatched_leads
+    tracking = []
+    for src in sources:
+        try:
+            tracking.extend(src.tracking_checks())
+        except Exception as exc:  # noqa: BLE001
+            tracking.append({"platform": src.platform, "check": "Tracking setup", "ok": False, "detail": f"Couldn't check: {exc}"})
+    result.tracking = pd.DataFrame(tracking, columns=["platform", "check", "ok", "detail"])
+
+    owner = getattr(settings, "owner_for", lambda p, c: "")
+    for df in (result.urls, result.campaigns):
+        if not df.empty:
+            df["owner"] = [owner(p, c) or PLATFORM_LABEL.get(p, p) + " owner" for p, c in zip(df["platform"], df["campaign_name"])]
 
     out = settings.output_dir / "utm_audit"
     out.mkdir(parents=True, exist_ok=True)
     result.ads.to_csv(out / "ads.csv", index=False)
-    result.urls.to_csv(out / "urls.csv", index=False)
-    result.campaigns.to_csv(out / "campaigns.csv", index=False)
-    result.issues.to_csv(out / "issues.csv", index=False)
+    for name, df in result.tables().items():
+        df.to_csv(out / f"{name.removeprefix('utm_audit_') if name != 'utm_audit' else 'urls'}.csv", index=False)
+    result.unmatched_leads.to_csv(out / "unmatched_leads.csv", index=False)
     (out / "utm_audit.json").write_text(json.dumps(result.to_json(), indent=1, default=str))
     if not local_only and settings.store != "csv":
         build_store(settings, force_local=False).write(date.today(), result.tables())
+
+    if notify:
+        from .notify import send
+
+        text = new_ads_alert(result)
+        if text:
+            send(settings, text, kind="failure")
+    if not mock and not any(str(v).startswith("error") for v in modes.values()):
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps(sorted(set(keys) | (seen or set()))))
     return result
+
+
+def _pixel_for(message: str) -> str:
+    from .page_checks import PIXEL_NAMES
+
+    return next((p for p, name in PIXEL_NAMES.items() if name in message), "")
+
+
+def new_ads_alert(result: AuditResult, limit: int = 10) -> str:
+    """Slack text for ads that launched since the last scan with tagging problems. Empty if none."""
+    bad = result.urls[(result.urls["new_ads"] > 0) & (result.urls["status"] != "pass")]
+    if bad.empty:
+        return ""
+    lines = [f":warning: *{int(bad['new_ads'].sum())} new ad(s) went live with tagging problems* "
+             f"across {bad['campaign_name'].nunique()} campaign(s)."]
+    for _, r in bad.head(limit).iterrows():
+        owner = f" → {r['owner']}" if r.get("owner") else ""
+        lines.append(f"• *{r['platform_label']} / {r['campaign_name']}* ({r['new_ads']} new){owner}: "
+                     f"{r['issues'].split(' | ')[0]}")
+        if r["clean_url"] and r["status"] == "fix":
+            lines.append(f"   Clean URL: {r['clean_url']}")
+    if len(bad) > limit:
+        lines.append(f"…and {len(bad) - limit} more in output/utm_audit/urls.csv")
+    return "\n".join(lines)
+
+
+SAMPLE_NEW_ADS = {"g124", "m331", "r811", "d712"}   # sample ads shown as "new this week" in --mock runs

@@ -1,7 +1,8 @@
 # Weekly Paid Media Reporter
 
 An automated weekly report for B2B paid media. Every Monday at 7 AM Pacific it
-pulls last week's performance from **Google Ads, LinkedIn Ads and Meta Ads**, lines
+pulls last week's performance from **Google Ads, LinkedIn Ads and Meta Ads** (plus **DV360** and
+**Reddit Ads** when turned on), lines
 it up with **pipeline from the CRM**, **checks the data** before trusting it,
 compares every campaign with its **budget pacing** and its **usual performance
 range**, and has **Claude** write a plain-English draft: what changed, the likely
@@ -26,6 +27,7 @@ flowchart LR
         GA[Google Ads API<br/>GAQL query]
         LI[LinkedIn Marketing API<br/>adAnalytics]
         META[Meta Marketing API<br/>Insights]
+        DV[DV360 + Bid Manager API<br/>Reddit Ads API]
         CRM[CRM<br/>HubSpot / Salesforce / CSV]
     end
 
@@ -56,6 +58,7 @@ flowchart LR
     GA --> V
     LI --> V
     META --> V
+    DV --> V
     CRM --> V
     V --> J --> W --> S
     W --> R --> C --> N --> D --> H
@@ -65,13 +68,15 @@ flowchart LR
 Each source is a small connector with one job: return **one row per campaign per
 day** in a shared format (`date, platform, campaign_id, campaign_name, spend,
 impressions, clicks, conversions`). Because every connector speaks the same
-format, adding a platform (TikTok, Reddit, Microsoft Ads) means writing one file.
+format, adding a platform (TikTok, Microsoft Ads, The Trade Desk) means writing one file.
 
 | Source | API | What it pulls |
 |---|---|---|
 | Google Ads | Google Ads API via the official `google-ads` client, GAQL on the `campaign` resource | `cost_micros`, impressions, clicks, `conversions_by_conversion_date` by `segments.date` |
 | LinkedIn | Marketing API `rest/adAnalytics` (version `202611`), `pivot=CAMPAIGN`, daily granularity | cost, impressions, clicks, website conversions + Lead Gen Form leads |
 | Meta | Graph API `v27.0` `act_{id}/insights`, `level=campaign`, `time_increment=1`, `action_report_time=conversion` | spend, impressions, clicks, and the conversion `actions` you choose |
+| DV360 | Bid Manager API v2: a one-time query grouped by date and campaign (`FILTER_MEDIA_PLAN`), run, polled, and its CSV downloaded | revenue (advertiser currency, incl. fees), impressions, clicks, total conversions |
+| Reddit | Reddit Ads API v3 `ad_accounts/{id}/reports`, breakdowns `DATE` + `CAMPAIGN_ID` | spend (micros), impressions, clicks, lead and sign-up conversions |
 | CRM | HubSpot deals search API, Salesforce SOQL, or any CSV export | opportunities and pipeline amount, attributed by UTMs |
 
 Each run pulls the report period, its comparison periods, and 16 weeks of
@@ -229,47 +234,60 @@ engine finds all three:
 ## UTM taxonomy audit
 
 Bad tagging quietly breaks attribution: a LinkedIn ad tagged `utm_medium=social`
-gets its pipeline counted as organic, and a typo like `utm_campain` means the
-campaign never shows up in the CRM. The audit catches these before they cost a
-quarter of data.
+gets its pipeline counted as organic, a typo like `utm_campain` means the
+campaign never shows up in the CRM, and a redirect that drops the query string
+loses every tag at once. The audit follows each ad's link the whole way: the
+tags on the ad, the landing page, the form, the pixel, and the Salesforce
+Campaign waiting for the lead.
 
 ```bash
-python -m reporter utm-audit --mock    # sample ads with common mistakes planted
-python -m reporter utm-audit           # your live and paused ads
+python -m reporter utm-audit --mock    # sample ads on all five platforms with common mistakes planted
+python -m reporter utm-audit           # weekly: everything, live
+python -m reporter utm-audit --daily   # new ads only, posted to Slack
 ```
 
-1. **Pull every landing page URL** from each platform, with the tracking the
-   platform adds on top:
-   - **Google Ads**: each ad's final URLs plus the most specific final URL
-     suffix (ad, ad group, campaign, then account), and Performance Max asset
-     groups.
-   - **Meta**: the link on each ad's creative (single image, video, carousel
-     cards, dynamic creative) plus the ad's URL parameters (`url_tags`).
-   - **LinkedIn**: Text and Spotlight ads' landing pages, and for Sponsored
-     Content, the link on the post the creative points at.
-2. **Check each URL** against `utm_taxonomy` in `config/settings.yaml`:
-   required parameters present, the right `utm_source` and `utm_medium` for
-   the platform, lowercase with no spaces or stray characters, no misspelled or
-   repeated parameters, https, a `utm_medium` that counts as paid (the same
-   `paid_identifier` the CRM attribution uses), `utm_id` equal to the campaign
-   ID, and an optional naming pattern for `utm_campaign`.
-3. **Sanitize**: every value is cleaned (`Search - Non Brand` becomes
-   `search_non_brand`, `fb` becomes `facebook`), missing parameters are filled
-   from the platform and campaign name, and each URL gets a clean version to
-   paste back. Placeholders the platform fills in (`{campaignid}`,
-   `{{campaign.name}}`) pass as they are.
-4. **Group**: identical URLs across ads become one row, grouped by campaign,
-   landing page or problem, and campaigns that use more than one
-   `utm_campaign` value are called out.
+1. **Pull every live and paused ad's URL**, with the tracking each platform adds:
+   - **Google Ads**: final URLs plus the most specific final URL suffix (ad, ad
+     group, campaign, account), and Performance Max asset groups.
+   - **Meta**: creative links (single image, video, carousel, dynamic creative)
+     plus the ad's URL parameters (`url_tags`).
+   - **LinkedIn**: Text/Spotlight landing pages, and the link on the post behind
+     Sponsored Content.
+   - **DV360**: each creative's exit-event URLs, tied to campaigns through the
+     line items that run them.
+   - **Reddit**: each ad's click URL.
+2. **Check the tags** against `utm_taxonomy` in `config/settings.yaml` (required
+   parameters, the right source and medium per platform, case, spaces, typos,
+   repeats, https, a medium that counts as paid, `utm_id`, a naming pattern),
+   **and against the approved tracker**, the sheet links are built from
+   (`utm_tracker`: a CSV or a Google Sheet tab). The tracker's values win,
+   campaigns missing from it need review, ads pointing at a different page
+   than approved are flagged, and approved campaigns with no live ads are listed.
+3. **Check the landing page** in a headless browser (`page_checks`), opened
+   once with test UTMs and a test `gclid`: the page loads, redirects keep the
+   tags, the form's hidden UTM fields fill in (Marketo inline or Pardot in an
+   iframe), and each platform's tag fires (Google tag, LinkedIn Insight Tag,
+   Meta Pixel, DV360 Floodlight, Reddit Pixel). Nothing is submitted.
+4. **Check the account setup**: Google Ads auto-tagging is on, and the Meta
+   Pixel fired in the last day (`META_PIXEL_ID`).
+5. **Check Salesforce** (`crm_campaigns`): every `utm_campaign` running has an
+   active Campaign, so leads become Campaign Members; optionally, count recent
+   Leads whose `utm_campaign` matches no Campaign.
+6. **Sanitize, group and prioritize**: each URL gets a clean version to paste
+   back; identical URLs are grouped by campaign, landing page or problem; each
+   row carries its owner (`owners`) and an estimate of the weekly spend behind
+   it, so the costliest fixes go first.
 
 Each URL is **pass**, **auto-fix** (the clean URL fixes everything) or **needs
-review** (a person decides, e.g. a parameter that isn't in the taxonomy).
-Results go to `output/utm_audit/` (`urls.csv`, `campaigns.csv`, `issues.csv`,
-`ads.csv`, `utm_audit.json`) and, with Sheets or BigQuery configured, to
-`utm_audit` tabs/tables. The weekly workflow runs it after the report. The
-dashboard's **UTM audit** tab shows the results, loads a run's
-`utm_audit.json`, exports the fixes as CSV, and has a sanitizer for checking or
-building a single URL.
+review** (a person decides: a broken page, a form, a missing Campaign).
+Results go to `output/utm_audit/` and, with Sheets or BigQuery set, to
+`utm_audit*` tabs. The Monday workflow runs the full audit after the report;
+`.github/workflows/utm-watch.yml` runs `--daily` every weekday at 8 AM Pacific
+and posts ads launched since the last scan that have problems to Slack, with
+the owner and the clean URL. The dashboard's **UTM audit** tab shows it all,
+loads a run's `utm_audit.json`, and has a sanitizer for a single URL.
+
+Page checks need Playwright: `pip install playwright && python -m playwright install chromium`.
 
 ## Choosing a CRM
 
@@ -321,7 +339,9 @@ dashboard's date picker and "UTMs to pull" panel.
 - **Google Ads**: developer token, OAuth client, refresh token, customer ID (and the manager account ID if you go through an MCC).
   Publish the OAuth app (in "Testing" mode refresh tokens expire after 7 days).
 - **LinkedIn**: app client ID and secret plus a refresh token (lasts a year) with `r_ads` and `r_ads_reporting`, and the ad account ID. Bump `LINKEDIN_API_VERSION` about once a year; LinkedIn retires versions after roughly 12 months.
-- **Meta**: a system user token with `ads_read` (can be set to never expire), and the ad account ID.
+- **Meta**: a system user token with `ads_read` (can be set to never expire), and the ad account ID. `META_PIXEL_ID` for the pixel check.
+- **DV360**: the Google service account added as a user on the DV360 advertiser, and the advertiser ID.
+- **Reddit**: a Reddit Ads developer app's client ID and secret, a refresh token, and the ad account ID.
 - **HubSpot**: a private app token with `crm.objects.deals.read`. **Salesforce**: instance URL plus a connected app's client ID, secret and refresh token.
 - **Slack**: an incoming webhook URL for alerts.
 - **Google Sheets / BigQuery**: a service account JSON; share the sheet or dataset with its email.
@@ -360,7 +380,9 @@ reporter/
   health.py         run health, incidents, retries with backoff
   github_issue.py   opens/closes the "needs attention" GitHub issue
   pipeline.py       one run, step by step
-  utm_audit.py      UTM taxonomy audit: pull ad URLs, check, sanitize, group
+  utm_audit.py      UTM taxonomy audit: pull ad URLs, check vs rules + tracker, sanitize, group
+  page_checks.py    landing page, redirect, form hidden-field and pixel checks (Playwright)
+  crm_campaigns.py  every utm_campaign has an active Salesforce Campaign
 config/
   settings.yaml     sources, thresholds, attribution, UTM taxonomy, model
   budgets.yaml      monthly budget per campaign
