@@ -100,11 +100,11 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
-#tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
+#tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1100px){#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1300px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:1100px){#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .tile .k{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .tile .v{font-family:var(--f-display);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
@@ -366,7 +366,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           </label>
           <div class="f"><span>Date range</span><span class="rng-ro" id="setup-range"></span></div>
         </div>
-        <span class="note" id="pull-note">Pulling all paid UTMs: 9 campaigns.</span>
+        <span class="note" id="pull-note">Pulling all paid UTMs: 10 campaigns.</span>
       </div>
 
       <div class="btns"><button class="btn dark" id="pull">Run report with these inputs</button><button class="btn" id="reset">Reset</button></div>
@@ -580,7 +580,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <summary>Review &amp; send <span class="hint" id="review-hint">Mon 7:00 AM run</span></summary>
         <div class="sec">
           <ol class="steps">
-            <li><span class="ic">✓</span><span><b>Pulled platform data</b><span class="note">9 campaigns from 3 ad accounts</span></span></li>
+            <li><span class="ic">✓</span><span><b>Pulled platform data</b><span class="note">10 campaigns from 3 ad accounts</span></span></li>
             <li><span class="ic">✓</span><span><b>Joined CRM pipeline</b><span class="note">16 Salesforce opportunities matched by UTM campaign</span></span></li>
             <li><span class="ic">✓</span><span><b>Ran rules</b><span class="note">4 flags across 3 campaigns</span></span></li>
             <li><span class="ic">✓</span><span><b>Claude drafted the summary</b><span class="note">Gmail draft created</span></span></li>
@@ -600,6 +600,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <button role="tab" aria-selected="false" data-tab="pace">Pacing &amp; CPA</button>
         <button role="tab" aria-selected="false" data-tab="mix">Channel mix</button>
       </nav>
+      <div class="segbar"><div class="seg" role="tablist" aria-label="Segment" id="seg-tog"><button role="tab" aria-selected="true" data-seg="all">All campaigns</button><button role="tab" aria-selected="false" data-seg="ss">Self-serve</button><button role="tab" aria-selected="false" data-seg="ent">Enterprise</button></div><span class="note" id="seg-note">Segment comes from the Salesforce opportunity (self-serve vs enterprise), the same split as Planning.</span></div>
       <section class="tiles" id="tiles" aria-label="Week totals"></section>
 
       <section class="panel" data-panel="draft">
@@ -686,16 +687,16 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Ads',c:'PMax - Demo Requests',spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
- {p:'Google Ads',c:'Search - Brand',spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
- {p:'Google Ads',c:'Search - Non-Brand',spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
- {p:'LinkedIn',c:'ABM - Enterprise Tier 1',spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
- {p:'LinkedIn',c:'Lead Gen Forms - Ebook',spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
- {p:'LinkedIn',c:'Thought Leadership - Retargeting',spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
- {p:'Meta',c:'Prospecting - Lookalike 1%',spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
- {p:'Meta',c:'Retargeting - Site Visitors',spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
- {p:'LinkedIn',c:'Conversation Ads _test-t01',spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
- {p:'Meta',c:'Webinar Promo - Q4',spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
+ {p:'Google Ads',c:'PMax - Demo Requests',seg:'ent',lq:0.9,spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
+ {p:'Google Ads',c:'Search - Brand',seg:'ent',lq:0.97,spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
+ {p:'Google Ads',c:'Search - Non-Brand',seg:'ss',lq:0.95,spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
+ {p:'LinkedIn',c:'ABM - Enterprise Tier 1',seg:'ent',lq:0.98,spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
+ {p:'LinkedIn',c:'Lead Gen Forms - Ebook',seg:'ent',lq:0.81,spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
+ {p:'LinkedIn',c:'Thought Leadership - Retargeting',seg:'ent',lq:0.95,spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
+ {p:'Meta',c:'Prospecting - Lookalike 1%',seg:'ss',lq:0.9,spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
+ {p:'Meta',c:'Retargeting - Site Visitors',seg:'ss',lq:0.96,spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
+ {p:'LinkedIn',c:'Conversation Ads _test-t01',seg:'ent',lq:0.93,spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
+ {p:'Meta',c:'Webinar Promo - Q4',seg:'ss',lq:0.97,spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
@@ -787,24 +788,25 @@ function render(){
   const d=(full,txt)=>FILTERED?`<span class="tf">${txt}</span>`:full;
   $('#tiles').innerHTML=
    `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.length+' campaigns')}</div>`+
-   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this UTM pull')}</div>`+
+   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
    `<div class="tile"><span class="k">Blended CPA</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
    `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opps</span></div>`+
    (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
+   (()=>{const L=R.filter(r=>r.conv),n=L.reduce((a,r)=>a+r.conv,0),ok=L.reduce((a,r)=>a+r.conv*r.lq,0),q=n?ok/n:0,lo=L.slice().sort((a,b)=>a.lq-b.lq)[0];return `<div class="tile${q&&q<.9?' warn':''}"><span class="k">Paid lead quality</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf">${n?`of ${n.toLocaleString()} leads in Salesforce with persona + region${lo&&lo.lq<.9?` · low: ${esc(lo.p+' '+lo.c.split(' - ')[0])} ${Math.round(lo.lq*100)}%`:''}`:'no leads in this pull'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
 
   // scorecard
-  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Conv.</th><th class="n">CPA</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Conv.</th><th class="n">CPA</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Share of paid leads that reached Salesforce with persona and region filled">Lead quality</th></tr></thead><tbody>';
   let last='',T={spend:0,imp:0,clk:0,conv:0,opps:0,pipe:0,bud:0};
   R.forEach(r=>{
-    if(r.p!==last){h+=`<tr class="grp"><td colspan="12">${r.p} <span class="note">utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
+    if(r.p!==last){h+=`<tr class="grp"><td colspan="13">${r.p} <span class="note">utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
     const f=r.f||[],pace=r.spend/r.bud;
     for(const k in T)T[k]+=r[k];
-    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td></tr>`;
+    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.lq<.9?' bad':''}">${Math.round(r.lq*100)}%</td></tr>`;
   });
-  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td></tr>`;
+  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.lq,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
 
   // pacing (scale 0..180%) and CPA
@@ -838,12 +840,14 @@ function doPull(){
   const srcs=[...document.querySelectorAll('#src-pills input:checked')].map(i=>i.value);
   const terms=$('#utm-campaign').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
   const med=$('#utm-medium').value;
-  ROWS=C.filter(r=>srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>r.c.toLowerCase().includes(t))));
+  ROWS=C.filter(r=>srcs.includes(UTM[r.p].src)&&(!med||UTM[r.p].med===med)&&(!terms.length||terms.some(t=>r.c.toLowerCase().includes(t)))&&(SEG==='all'||r.seg===SEG));
   FILTERED=ROWS.length!==C.length;
   const q=[srcs.length<3?'utm_source='+srcs.join('|'):'',terms.length?'utm_campaign~'+terms.join('|'):'',med?'utm_medium='+med:''].filter(Boolean).join(' & ');
-  $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of 9 campaigns where ${q||'all UTMs'}.`:'Pulling all paid UTMs: 9 campaigns.';
+  $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of ${C.length} campaigns where ${[q,SEG==='all'?'':(SEG==='ss'?'segment = self-serve':'segment = enterprise')].filter(Boolean).join(' & ')||'all UTMs'}.`:`Pulling all paid UTMs: ${C.length} campaigns.`;
   render();
 }
+let SEG='all';
+document.querySelectorAll('#seg-tog button').forEach(b=>b.onclick=()=>{SEG=b.dataset.seg;document.querySelectorAll('#seg-tog button').forEach(x=>x.setAttribute('aria-selected',x===b));doPull()});
 $('#pull').onclick=()=>{doPull();showView('report');window.scrollTo({top:0,behavior:'smooth'})};
 $('#utm-campaign').addEventListener('keydown',e=>{if(e.key==='Enter')doPull()});
 $('#reset').onclick=()=>{document.querySelectorAll('#src-pills input').forEach(i=>i.checked=true);$('#utm-campaign').value='';$('#utm-medium').value='';doPull()};
