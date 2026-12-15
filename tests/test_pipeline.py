@@ -143,3 +143,22 @@ def test_check_ads_flags_dark_days():
             for d in range(7, 14)]
     issues = check_ads("reddit", pd.DataFrame(rows), date(2026, 12, 7), date(2026, 12, 13), None, 0.02)
     assert any("no spend on Dec 11, Dec 12" in str(i) for i in issues)
+
+
+def test_project_run_scopes_to_its_campaigns_and_keeps_its_own_history(settings):
+    from reporter.config import apply_project
+
+    base = settings.output_dir
+    settings.raw["projects"] = [{"name": "Search push", "utm_campaign": ["search"]}]
+    with pytest.raises(KeyError):
+        apply_project(settings, "Nope")
+    apply_project(settings, "search push")
+    assert settings.project == "Search push" and settings.filters["utm_campaign_contains"] == ["search"]
+    result = run(settings, week_ending=WEEK_END, mock=True, no_llm=True, local_only=True)
+    assert set(result.scorecard["campaign_name"]) == {"Search - Brand", "Search - Non-Brand"}
+    folder = base / "projects" / "search-push"
+    assert (folder / "report_log.csv").exists() and not (base / "report_log.csv").exists()
+    log = pd.read_csv(folder / "report_log.csv")
+    assert list(log["project"]) == ["Search push"]
+    draft = (folder / WEEK_START.isoformat() / "report_draft.md").read_text()
+    assert "Search push" in draft.splitlines()[0]

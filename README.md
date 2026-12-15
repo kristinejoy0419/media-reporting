@@ -343,6 +343,7 @@ data and says so in the draft; a `--require-live` run stops instead.
 | `--start YYYY-MM-DD --end YYYY-MM-DD` | Report on any date range |
 | `--compare baseline\|previous\|last_year` | Compare with the average of earlier periods (default), the previous period, or the same dates last year |
 | `--utm-source`, `--utm-medium`, `--utm-campaign` | Only pull these UTMs (comma-separated; campaign matches on "contains") |
+| `--project "Name"` | Report on one project from `projects:` in settings.yaml (its utm_campaign codes, same as in Planning). Titles the draft with it and keeps its history apart |
 
 The date range, comparison and UTM options are the same choices as the
 dashboard's date picker and "UTMs to pull" panel.

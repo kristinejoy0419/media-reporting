@@ -19,7 +19,7 @@ import logging
 import sys
 from datetime import date
 
-from .config import load_settings
+from .config import apply_project, load_settings
 from .pipeline import run
 from .validate import DataCheckFailed
 
@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--utm-source", type=_csv, help="Only these utm_source values / platforms, comma-separated")
     r.add_argument("--utm-medium", type=_csv, help="Only these utm_medium values, comma-separated")
     r.add_argument("--utm-campaign", type=_csv, help="Only campaigns whose name contains one of these, comma-separated")
+    r.add_argument("--project", help="Report on one project from settings.yaml `projects` (its utm_campaign codes); history is kept per project")
     r.add_argument("-v", "--verbose", action="store_true")
     a = sub.add_parser("utm-audit", help="Pull every ad's landing page URL and check it against the UTM taxonomy")
     a.add_argument("--mock", action="store_true", help="Use the sample ads")
@@ -90,6 +91,11 @@ def main(argv: list[str] | None = None) -> int:
                        ("utm_campaign_contains", args.utm_campaign)):
         if value:
             filters[key] = value
+    if getattr(args, "project", None):
+        try:
+            apply_project(settings, args.project)
+        except KeyError as exc:
+            parser.error(str(exc))
 
     try:
         result = run(

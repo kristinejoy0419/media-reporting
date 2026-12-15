@@ -54,6 +54,16 @@ reporting:
 # Which UTMs to pull, the same choices as the dashboard's "UTMs to pull" panel.
 # Empty = everything paid. Override per run with --utm-source, --utm-medium and
 # --utm-campaign.
+# Projects: each one is a campaign you plan and report on together. Use the same
+# utm_campaign codes as that project in the dashboard's Planning tab (its naming
+# convention builds them). `python -m reporter run --project "Name"` reports on
+# just those campaigns, titles the draft with the project, and keeps the
+# project's history apart (output/projects/<name>/ locally, a `project` column
+# in Sheets and BigQuery).
+projects: []
+#  - name: FY27 Q1 Box AI launch
+#    utm_campaign: [fy27q1_na_box-ai, fy27q1_emea_box-ai]
+
 filters:
   utm_source: []              # e.g. [linkedin, google]
   utm_medium: []              # e.g. [paid_social]
