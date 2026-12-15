@@ -287,6 +287,14 @@ function fyq(iso){const d=String(iso||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(d)
 function nmName(month,prog,prod){const f=fyq(month),p=nmSlug(prog);if(!f||!p)return '';return [f,NM().region||'na',p,nmSlug(prod)].filter(Boolean).join('_')}
 const iniProg=x=>x.prog||nmSlug(x.name,3), momProg=x=>x.prog||x.type||'launch', momProd=x=>x.prod!=null&&x.prod!==''?x.prod:nmSlug(x.name,3);
 const iniUtm=x=>nmName(S.start,iniProg(x),x.prod||''), momUtm=x=>nmName(x.month,momProg(x),momProd(x));
+// UTM base: a landing page plus any UTMs the user has locked in; the builder appends the rest
+const UTM_KEYS=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+function parseBase(str){str=String(str||'').trim();if(!str)return {url:'',fixed:{},extra:[]};
+ const m=str.match(/https?:\/\/[^\s,"']+/);let url='',q='';
+ if(m){const u=m[0],i=u.indexOf('?');url=i<0?u:u.slice(0,i);q=i<0?'':u.slice(i+1)}else{q=str.replace(/^\?/,'')}
+ const fixed={},extra=[];q.split('&').filter(Boolean).forEach(kv=>{const j=kv.indexOf('='),k=decodeURIComponent(j<0?kv:kv.slice(0,j)).trim().toLowerCase(),v=j<0?'':decodeURIComponent(kv.slice(j+1).replace(/\+/g,' ')).trim();if(!k)return;if(UTM_KEYS.includes(k)&&v)fixed[k]=v;else extra.push([k,v])});
+ return {url,fixed,extra}}
+const BASE=()=>parseBase(NM().base||'');
 function utmCampFor(l){if(!nmOn())return '';const i=iniIdx(l.p);return i>=0?iniUtm(S.initiatives[i]):''}
 function iniIdx(p){const L=S.initiatives;if(!L.length)return -1;const m=L.map((x,i)=>x.stage===p.stage?i:-1).filter(i=>i>=0);
  return m.length?m[(p.ini||0)%m.length]:(L[p.ini]?p.ini:0)}
@@ -491,12 +499,12 @@ function workback(){const t=trafficOf(),live=parseD(S.start),d=n=>isoD(new Date(
 function geoBudget(R){const m={};R.lines.forEach(l=>{const k=l.market;(m[k]=m[k]||{market:k,lines:0,budget:0,ch:new Set()});m[k].lines++;m[k].budget+=l.budget;m[k].ch.add(l.channel)});
  const rows=Object.values(m).sort((a,b)=>b.budget-a.budget).map(r=>({...r,ch:[...r.ch].join(', ')}));return {rows,total:sum(rows.map(r=>r.budget))}}
 function utmTable(R){
- const base=(S.landing||'https://example.com/').trim(),camp0=slugU(S.name)+'_'+TIERS[R.tier];
+ const B=BASE(),base=(B.url||S.landing||'https://example.com/').trim(),camp0=slugU(S.name)+'_'+TIERS[R.tier],FX=B.fixed;
  const cols=[['Line','id'],['Channel','channel'],['Placement','placement'],['Market','market'],['Lang','lang'],['BOM items','bom'],['Files to traffic','files'],['Campaign name','cname'],['Campaign group','cgroup'],['Objective','obj'],['Optimization goal','opt'],['Budget','budget'],['Daily budget','daily'],['Ad set / audience','adset'],['Exclusions','excl'],['Devices','devices'],['Conversion event','conv'],['Lead gen form','lgf'],['CTA','cta'],['# of ads','nads'],['Builds needed','build'],['Platform ad copy','copy'],['On-image copy','onimg'],['Ad / placement name','adname'],['Ad names (one per file)','adnames'],['Test cells','test'],['Pixel / tag','pixel'],['utm_source','src'],['utm_medium','med'],['utm_campaign','camp'],['utm_content','cont'],['utm_term','term'],['Tracked URL','url'],['Flight','flight'],['Creative due','due'],['Cost center','cc'],['CRM campaign ID','crm'],['Content type','ctype'],['Campaign ID (agency)','x1'],['Ad IDs (agency)','x2'],['Est. audience size (agency)','x3'],['Client QA','x4']];
  const TR=trafficOf(),days=Math.max(1,(parseD(S.end)-parseD(S.start))/864e5+1),yymm=String(S.start||'').slice(0,7);
  const idByKey=Object.fromEntries(R.masters.map(m=>[m.key,m])),TP=testPlan(R);
- const rows=R.lines.map(l=>{const camp=utmCampFor(l)||camp0,tt=testOfLine(TP,l.id);const src=UTM_SRC[l.c.id]||slugU(l.channel),med=TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium,cont=slugU(l.id+'_'+l.p.id),term=slugU(l.m.id+'_'+l.lang);
-  const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`;
+ const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id);const camp=FX.utm_campaign||utmCampFor(l)||camp0,src=FX.utm_source||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||slugU(l.id+'_'+l.p.id),term=FX.utm_term||slugU(l.m.id+'_'+l.lang);
+  const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`+B.extra.map(([k,v])=>'&'+encodeURIComponent(k)+'='+encodeURIComponent(v)).join('');
   const lim={};l.units.forEach(u=>{const L=LIMS[u]||{};for(const k in L)lim[k]=Math.min(lim[k]??1e9,L[k])});
   const lm=l.bomIds.map(id=>R.masters.find(m=>m.id===id)).filter(m=>m&&m.ad.rows.length),oi=lm[0];
   const cu=l.units.find(u=>(LIMS[u]||{}).b||(LIMS[u]||{}).h)||l.units[0],pa=platformAd(cu,{ini:Math.max(0,iniIdx(l.p)),concepts:l.concepts,langs:[l.lang]});
@@ -1061,6 +1069,9 @@ function renderCopyInputs(){
 }
 function renderInputs(){
  {const N=NM(),on=$('#nm-on');if(on){on.checked=!!N.on;$('#nm-opts').hidden=!N.on;$('#nm-region').value=N.region||'na';$('#nm-fy').value=String(N.fyStart||1);
+  const bi=$('#nm-base');if(bi){if(N.base==null)N.base=S.landing||'';if(document.activeElement!==bi)bi.value=N.base;bi.oninput=()=>{N.base=bi.value;const B=BASE();if(B.url)S.landing=B.url;changed()}}
+  const nf=$('#nm-file');if(nf)nf.onchange=async()=>{const f=nf.files[0];if(!f)return;const t=await f.text(),ln=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),hit=ln.map(x=>(x.match(/https?:\/\/[^\s,"']+/)||[])[0]).find(Boolean)||ln.find(x=>/utm_/.test(x))||'';
+   $('#nm-file-note').textContent=hit?'Used '+f.name:'No URL or UTMs found in '+f.name;if(hit){N.base=hit;const B=BASE();if(B.url)S.landing=B.url;renderInputs();changed()}nf.value=''};
   on.onchange=e=>{N.on=e.target.checked;renderInputs();changed()};$('#nm-region').onchange=e=>{N.region=e.target.value;renderInputs();changed()};$('#nm-fy').onchange=e=>{N.fyStart=+e.target.value;renderInputs();changed()}}}
  bindSimple();renderCopyInputs();
  const plU={};CH.forEach(c=>c.pl.forEach(p=>{const us=typeof p.units==='function'?[...new Set(S.markets.flatMap(m=>p.units(m)))]:p.units;us.forEach(u=>(plU[u]=plU[u]||new Set()).add(c.name+' · '+p.name))}));
@@ -1677,7 +1688,12 @@ function teStart(el){if(el.isContentEditable)return;const key=teKey(el),scope=te
  const onBlur=()=>done(true),onKey=e=>{if(e.key===' '&&el.tagName==='BUTTON'){e.preventDefault();document.execCommand('insertText',false,' ')}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();el.blur()}else if(e.key==='Escape'){e.preventDefault();done(false)}};
  el.addEventListener('blur',onBlur);el.addEventListener('keydown',onKey)}
 document.addEventListener('dblclick',e=>{const el=e.target.closest&&e.target.closest(TE_SEL);if(!el||!el.closest('#view,#tabs')||!teOk(el))return;e.preventDefault();teStart(el)});
-function renderOut(){_renderOut();applyTextEdits()}
+function renderOut(){_renderOut();applyTextEdits();renderNmPrev()}
+function renderNmPrev(){const box=$('#nm-prev');if(!box)return;let T;try{T=utmTable(compute(UI.tier))}catch(e){box.innerHTML='';return}
+ const B=BASE(),seen=new Set(),rows=T.rows.filter(r=>!seen.has(r.channel)&&seen.add(r.channel)).slice(0,5),lock=Object.keys(B.fixed).concat(B.extra.map(x=>x[0]));
+ box.innerHTML=rows.length?`<div class="nm-prev"><h5>Built from your base · ${T.rows.length} line${T.rows.length>1?'s':''}</h5>${rows.map(r=>{const i=r.url.indexOf('?');return `<p class="u"><b>${esc(r.channel)}</b>${esc(r.url.slice(0,i))}<span class="add">${esc(r.url.slice(i))}</span></p>`}).join('')}
+  <div class="acts"><button class="btn ghost sm" id="nm-copy">Copy all ${T.rows.length} URLs</button><span class="note">${lock.length?'Kept from your base: '+esc(lock.join(', ')):'Every line is in the Tagging tab'}</span></div></div>`:'';
+ const c=$('#nm-copy');if(c)c.onclick=()=>{const txt=T.rows.map(r=>[r.id,r.channel,r.placement,r.url].join('\t')).join('\n');(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>{c.textContent='Copied ✓'},()=>{c.textContent='Copy blocked'})}}
 function _renderOut(){
  renderSeg();
  const v=$('#view');
@@ -1692,7 +1708,7 @@ function _renderOut(){
  v.querySelectorAll('.g-in').forEach(el=>el.onchange=()=>{S.growth=S.growth||{};S.growth[el.dataset.k]=Math.max(0,+el.value||0);changed()});
  const gt=$('#g-goaltype');if(gt)gt.onchange=()=>{S.growth=S.growth||{};S.growth.goalType=gt.value;if(gt.value==='pipe'&&gr().goal<10000)S.growth.goal=3000000;if(gt.value!=='pipe'&&gr().goal>=10000)S.growth.goal=gt.value==='sql'?300:40;changed()};
  v.querySelectorAll('.pipe-in').forEach(el=>el.onchange=()=>{S.pipe=S.pipe||{};S.pipe[el.dataset.k]=Math.min(100,Math.max(0,+el.value||0))/100;changed()});
- const ld=$('#in-landing');if(ld)ld.onchange=()=>{S.landing=ld.value;save();renderOut()};
+ const ld=$('#in-landing');if(ld)ld.onchange=()=>{S.landing=ld.value;const N=NM();if(N.base){const i=N.base.indexOf('?');N.base=ld.value.trim()+(i>=0?N.base.slice(i):'');const bi=$('#nm-base');if(bi)bi.value=N.base}save();renderOut()};
  v.querySelectorAll('.tr-in').forEach(el=>el.onchange=()=>{S.traffic=S.traffic||{};S.traffic[el.dataset.k]=el.value.trim();save();setTimeout(renderOut,0)});
  v.querySelectorAll('.cp-edit').forEach(el=>{const lim=+el.dataset.lim||0;const mark=()=>{const n=el.value.length,c=el.parentElement.querySelector('.cp-count');c.textContent=lim?n+'/'+lim:n+' chars';const o=lim&&n>lim;c.classList.toggle('over',!!o);el.classList.toggle('over',!!o)};mark();
   el.oninput=()=>{S.copyEdits=S.copyEdits||{};(S.copyEdits[el.dataset.lk]=S.copyEdits[el.dataset.lk]||{})[el.dataset.key]=el.value;mark();save()}});

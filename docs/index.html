@@ -486,7 +486,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <div class="panel">
         <div class="ph">
           <div><div class="eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit · box.com</div><h2 id="utm-head">UTM audit</h2></div>
-          <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button></div>
+          <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=0" target="_blank" rel="noopener">Fix list in Google Sheets ↗</a></div>
         </div>
         <p class="note intro">Each ad's landing page, with the tracking the platform adds on top (Google Ads final URL suffix, Meta URL parameters), checked against your naming rules and your approved tracker, then followed through the page, the form, the pixel and Salesforce. Identical URLs are grouped, landing pages are checked for errors, and every problem comes with a clean URL to paste back. Sample data.</p>
         <section class="tiles" id="utm-tiles" aria-label="Audit totals"></section>
@@ -700,7 +700,7 @@ function renderFlags(fl){
    <div class="d">${f.d}</div>
    <div class="act"><span class="eyebrow">Do this <span class="edit-hint">· click to edit</span></span><span class="act-t" contenteditable="plaintext-only" spellcheck="true" data-act="${i}" role="textbox" aria-label="Do this, editable">${esc(f.act)}</span></div>
    <div class="frow"><label class="note" for="own${i}">Owner in Slack</label><select id="own${i}" data-own="${i}">${[...new Set([...OWNERS,f.own])].map(o=>`<option${o===f.own?' selected':''}>${esc(o)}</option>`).join('')}<option value="__other">Someone else…</option></select>${ownerBtn(f,i)}</div>
-   ${f.sent&&f.sent===f.own?`<div class="reply">${f.reply?`<b>${esc(f.own)}</b> replied in Slack: “${esc(f.reply)}”`:`Waiting for ${esc(f.own)} to reply in Slack…`}</div>`:''}
+   ${f.sent&&f.sent===f.own?`<div class="reply">${f.reply?`<b>${esc(f.own)}</b> replied in Slack: “${esc(f.reply)}”`:`Waiting for ${esc(f.own)} to reply in Slack…`} · <a href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=1" target="_blank" rel="noopener">Fix sheet ↗</a></div>`:''}
    <div class="btns">${done?`<button class="btn sm" data-st="open">Reopen</button>`:`<button class="btn sm dark" data-st="fixed">Mark fixed</button><button class="btn sm" data-st="snoozed">Snooze a week</button><button class="btn sm" data-st="expected">Expected, ignore</button>`}</div>
   </div>`}).join(''):'<div class="note">No flags in this UTM pull.</div>';
   const open=fl.filter(f=>f.st==='open').length;
@@ -712,7 +712,7 @@ $('#flags').addEventListener('change',e=>{const t=e.target.closest('input[data-o
 $('#flags').addEventListener('input',e=>{const t=e.target.closest('[data-act]');if(t)FLAGS[+t.dataset.act].act=t.textContent});
 $('#flags').addEventListener('keydown',e=>{const t=e.target.closest('[data-act]');if(t&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.blur()}});
 $('#flags').addEventListener('click',e=>{const b=e.target.closest('button[data-send]');if(!b)return;const f=FLAGS[+b.dataset.send];f.sent=f.own;f.reply='';render();const who=f.own;setTimeout(()=>{if(f.sent===who){f.reply=REPLIES[who]||'Got it, taking a look.';render()}},2500);
-  const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
+  const t=document.createElement('div');t.className='toast';t.textContent=`Posted in Slack to ${f.own} with the Do this steps and a link to the Report flags sheet (mockup)`;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)});
 let CMP='6-wk avg';
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(a,b){const A=new Date(a+'T12:00'),B=new Date(b+'T12:00');if(isNaN(A)||isNaN(B))return '';
@@ -1188,7 +1188,7 @@ $('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new 
     $('#utm-file-note').textContent=`${f.name}: ${ads.length} URLs from ${j.generated_at||'a run'}`;toast('Audit loaded')}
     catch(err){$('#utm-file-note').textContent='Couldn’t read that file. It needs platform, campaign and url columns.'}};rd.readAsText(f)};
 loadTracker(TRK_SAMPLE,TRK_NAME);renderRules();rebuild();
-$('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the "UTM fixes" Google Sheet`:'Nothing to fix')};
+$('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the UTM fixes Google Sheet`:'Nothing to fix')};
 })();
 </script>
 
