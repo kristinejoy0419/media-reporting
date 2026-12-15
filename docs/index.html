@@ -568,7 +568,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
             <span>Conversion rate drop: below baseline by</span><span>25%+</span>
             <span>CTR drop: below baseline by</span><span>30%+</span>
             <span>Pipeline, last 4 weeks vs usual: below by</span><span>40%+</span>
-            <span>Skip CPL and CVR rules under</span><span>20 leads/wk</span>
+            <span>Skip CPL and CVR rules under</span><span>10 leads/wk</span>
           </div>
           <div class="note">Thresholds live in config/settings.yaml. Budgets in config/budgets.yaml.</div>
         </div>
@@ -608,7 +608,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ctx note" id="draft-note" hidden>This draft covers the full pull. Claude rewrites it for your UTM selection on the next run.
         </div>
         <div class="draft">
-          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$111,988</b> across 10 channels (+11% vs average), including $2,160 of test reserve spend (<code>_test-t01</code>), with <b>1,283 leads</b> (−13%) and <b>$396,204</b> in new sourced pipeline (+22%), about 3.5× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPL more than doubled.</p></div>
+          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$37,918</b> across 10 channels, on plan for an average week (+3%), including $855 of test reserve spend (<code>_test-t01</code>), with <b>288 leads</b> (−13%) and <b>$144,440</b> in new sourced pipeline (+22%), about 3.8× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPL more than doubled.</p></div>
           <div class="blk full">
             <div class="fh"><h3>Flagged this week</h3><span class="chip over" id="flag-hint">4 open</span></div>
             <div class="flaggrid" id="flags"></div>
@@ -616,9 +616,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="blk">
             <h3>What changed</h3>
             <ul contenteditable="true">
-              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPL rose 112% to $119.29 against a 6-week average of $56.40, and conversion rate fell 52% to 5.54%.</li>
-              <li><b>Search - Non-Brand</b> (Google Search): CPL rose 83% to $142.73 against $78.06.</li>
-              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $16,352 against $9,450.</li>
+              <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPL rose 112% to $119.53 against a 6-week average of $56.51, and conversion rate fell 52% to 5.54%.</li>
+              <li><b>Search - Non-Brand</b> (Google Search): CPL rose 83% to $139.11 against $76.08.</li>
+              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $2,497 against $1,443.</li>
             </ul>
           </div>
           <div class="blk">
@@ -689,29 +689,29 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Search',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',lq:0.9,spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
- {p:'Google Search',c:'Search - Brand',sf:{sync:0.99,mql:0.325,sql:0.22,inf:1.5},seg:'ent',lq:0.97,spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
- {p:'Google Search',c:'Search - Non-Brand',sf:{sync:0.98,mql:0.275,sql:0.165,inf:1.9},seg:'ss',lq:0.95,spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
- {p:'LinkedIn',c:'ABM - Enterprise Tier 1',sf:{sync:0.99,mql:0.375,sql:0.275,inf:3.2},seg:'ent',lq:0.98,spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
- {p:'LinkedIn',c:'Lead Gen Forms - Ebook',sf:{sync:0.95,mql:0.15,sql:0.11,inf:2.4},seg:'ent',lq:0.81,spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
- {p:'LinkedIn',c:'Thought Leadership - Retargeting',sf:{sync:0.98,mql:0.3,sql:0.22,inf:2.8},seg:'ent',lq:0.95,spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
- {p:'Meta (Facebook + Instagram)',c:'Prospecting - Lookalike 1%',sf:{sync:0.96,mql:0.175,sql:0.11,inf:2.0},seg:'ss',lq:0.9,spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
- {p:'Meta (Facebook + Instagram)',c:'Retargeting - Site Visitors',sf:{sync:0.98,mql:0.25,sql:0.165,inf:1.7},seg:'ss',lq:0.96,spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
- {p:'LinkedIn',c:'Conversation Ads _test-t01',sf:{sync:0.97,mql:0.3,sql:0.22,inf:2.0},seg:'ent',lq:0.93,spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
- {p:'Meta (Facebook + Instagram)',c:'Webinar Promo - Q4',sf:{sync:0.98,mql:0.225,sql:0.138,inf:2.2},seg:'ss',lq:0.97,spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582},
- {p:'YouTube',c:'YouTube - Testimonial series',sf:{sync:0.97,mql:0.3,sql:0.2,inf:2.6},seg:'ent',lq:0.92,spend:6200,imp:410000,clk:1230,conv:18,opps:1,pipe:14800,bud:6300,cpa:344.44,cpab:330.67,cvr:0.0146,cvrb:0.0151},
- {p:'Connected TV & programmatic',c:'CTV - Brand spots',sf:{sync:0.95,mql:0.25,sql:0.15,inf:3.0,infAbs:42000},seg:'ent',lq:0.9,spend:5400,imp:260000,clk:260,conv:4,opps:0,pipe:0,bud:5600,cpa:1350.00,cpab:1296.00,cvr:0.0154,cvrb:0.0158},
- {p:'Connected TV & programmatic',c:'Programmatic prospecting',sf:{sync:0.95,mql:0.15,sql:0.1,inf:1.8,infAbs:12000},seg:'ss',lq:0.91,spend:3100,imp:520000,clk:1040,conv:21,opps:0,pipe:0,bud:3300,cpa:147.62,cpab:141.71,cvr:0.0202,cvrb:0.0208},
- {p:'ABM programmatic',c:'ABM display - Tier 1 accounts',sf:{sync:0.99,mql:0.35,sql:0.25,inf:3.4},seg:'ent',lq:0.98,spend:4300,imp:380000,clk:760,conv:9,opps:1,pipe:31000,bud:4400,cpa:477.78,cpab:458.67,cvr:0.0118,cvrb:0.0122},
- {p:'Reddit',c:'Promoted - finance communities',sf:{sync:0.97,mql:0.15,sql:0.1,inf:1.6,infAbs:6000},seg:'ss',lq:0.9,spend:1900,imp:240000,clk:1440,conv:38,opps:0,pipe:0,bud:2000,cpa:50.00,cpab:48.00,cvr:0.0264,cvrb:0.0272},
- {p:'X (Twitter)',c:'Promoted video - proof points',sf:{sync:0.96,mql:0.15,sql:0.1,inf:1.6,infAbs:5000},seg:'ss',lq:0.89,spend:2300,imp:310000,clk:1550,conv:22,opps:0,pipe:0,bud:2400,cpa:104.55,cpab:100.36,cvr:0.0142,cvrb:0.0146},
- {p:'Trade & endemic press',c:'Newsletter sponsorship - CFO Brew',sf:{sync:0.98,mql:0.3,sql:0.25,inf:2.4},seg:'ent',lq:0.95,spend:3600,imp:90000,clk:540,conv:11,opps:1,pipe:18500,bud:3600,cpa:327.27,cpab:314.18,cvr:0.0204,cvrb:0.0210},
- {p:'Newsletters, podcasts & creators',c:'Podcast host-read',sf:{sync:0.97,mql:0.2,sql:0.15,inf:2.0,infAbs:9000},seg:'ss',lq:0.93,spend:2500,imp:60000,clk:300,conv:6,opps:0,pipe:0,bud:2500,cpa:416.67,cpab:400.00,cvr:0.0200,cvrb:0.0206}
+ {p:'Google Search',c:'PMax - Demo Requests',sf:{sync:0.97,mql:0.35,sql:0.248,inf:1.8},seg:'ent',spend:1529.16,imp:32127,clk:497,conv:19,opps:0,pipe:0,bud:1615.8,cpa:80.48,cpab:58.94,cvr:0.0382,cvrb:0.0522},
+ {p:'Google Search',c:'Search - Brand',sf:{sync:0.99,mql:0.325,sql:0.22,inf:1.5},seg:'ent',spend:778.72,imp:4624,clk:375,conv:37,opps:1,pipe:24439,bud:807.9,cpa:21.05,cpab:18.19,cvr:0.0987,cvrb:0.1147},
+ {p:'Google Search',c:'Search - Non-Brand',sf:{sync:0.98,mql:0.275,sql:0.165,inf:1.9},seg:'ss',spend:2086.64,imp:6402,clk:222,conv:15,opps:1,pipe:20268,bud:2154.41,cpa:139.11,cpab:76.08,cvr:0.0676,cvrb:0.0810,f:['cpa']},
+ {p:'LinkedIn',c:'ABM - Enterprise Tier 1',sf:{sync:0.99,mql:0.375,sql:0.275,inf:3.2},seg:'ent',spend:5223.12,imp:91913,clk:554,conv:6,opps:1,pipe:35433,bud:5236.88,cpa:870.52,cpab:228.46,cvr:0.0108,cvrb:0.0415},
+ {p:'LinkedIn',c:'Lead Gen Forms - Ebook',sf:{sync:0.96,mql:0.15,sql:0.11,inf:2.4},seg:'ent',spend:3824.85,imp:82260,clk:579,conv:32,opps:0,pipe:0,bud:3990.01,cpa:119.53,cpab:56.51,cvr:0.0553,cvrb:0.1142,f:['cpa','cvr']},
+ {p:'LinkedIn',c:'Thought Leadership - Retargeting',sf:{sync:0.98,mql:0.3,sql:0.22,inf:2.8},seg:'ent',spend:1710.11,imp:35818,clk:323,conv:4,opps:0,pipe:0,bud:1795.5,cpa:427.53,cpab:223.78,cvr:0.0124,cvrb:0.0240},
+ {p:'Meta (Facebook + Instagram)',c:'Prospecting - Lookalike 1%',sf:{sync:0.96,mql:0.175,sql:0.11,inf:2.0},seg:'ss',spend:2496.71,imp:128749,clk:1587,conv:43,opps:0,pipe:0,bud:1442.92,cpa:58.06,cpab:56.11,cvr:0.0271,cvrb:0.0285,f:['pace']},
+ {p:'Meta (Facebook + Instagram)',c:'Retargeting - Site Visitors',sf:{sync:0.98,mql:0.25,sql:0.165,inf:1.7},seg:'ss',spend:537.98,imp:23018,clk:462,conv:21,opps:0,pipe:0,bud:577.17,cpa:25.62,cpab:26.95,cvr:0.0455,cvrb:0.0439},
+ {p:'LinkedIn',c:'Conversation Ads _test-t01',sf:{sync:0.97,mql:0.3,sql:0.22,inf:2.0},seg:'ent',spend:855.0,imp:11875,clk:95,conv:6,opps:0,pipe:0,bud:870.83,cpa:142.50,cpab:142.50,cvr:0.0632,cvrb:0.0632},
+ {p:'Meta (Facebook + Instagram)',c:'Webinar Promo - Q4',sf:{sync:0.98,mql:0.225,sql:0.138,inf:2.2},seg:'ss',spend:402.05,imp:19201,clk:284,conv:19,opps:0,pipe:0,bud:461.73,cpa:21.16,cpab:23.85,cvr:0.0669,cvrb:0.0582},
+ {p:'YouTube',c:'YouTube - Testimonial series',sf:{sync:0.97,mql:0.3,sql:0.2,inf:2.6},seg:'ent',spend:3105.74,imp:205380,clk:616,conv:9,opps:1,pipe:14800,bud:3155.83,cpa:345.08,cpab:331.29,cvr:0.0146,cvrb:0.0151},
+ {p:'Connected TV & programmatic',c:'CTV - Brand spots',sf:{sync:0.96,mql:0.25,sql:0.15,inf:3.0,infAbs:13900},seg:'ent',spend:1789.62,imp:86167,clk:86,conv:1,opps:0,pipe:0,bud:1855.9,cpa:1789.62,cpab:1718.04,cvr:0.0116,cvrb:0.0119},
+ {p:'Connected TV & programmatic',c:'Programmatic prospecting',sf:{sync:0.96,mql:0.15,sql:0.1,inf:1.8,infAbs:4000},seg:'ss',spend:1027.38,imp:172334,clk:345,conv:7,opps:0,pipe:0,bud:1093.66,cpa:146.77,cpab:140.89,cvr:0.0203,cvrb:0.0209},
+ {p:'ABM programmatic',c:'ABM display - Tier 1 accounts',sf:{sync:0.99,mql:0.35,sql:0.25,inf:3.4},seg:'ent',spend:2676.15,imp:236497,clk:473,conv:6,opps:1,pipe:31000,bud:2738.38,cpa:446.03,cpab:428.19,cvr:0.0127,cvrb:0.0131},
+ {p:'Reddit',c:'Promoted - finance communities',sf:{sync:0.97,mql:0.15,sql:0.1,inf:1.6,infAbs:3300},seg:'ss',spend:1041.92,imp:131611,clk:790,conv:21,opps:0,pipe:0,bud:1096.76,cpa:49.62,cpab:47.63,cvr:0.0266,cvrb:0.0274},
+ {p:'X (Twitter)',c:'Promoted video - proof points',sf:{sync:0.96,mql:0.15,sql:0.1,inf:1.6,infAbs:5100},seg:'ss',spend:2366.28,imp:318933,clk:1595,conv:23,opps:0,pipe:0,bud:2469.16,cpa:102.88,cpab:98.76,cvr:0.0144,cvrb:0.0148},
+ {p:'Trade & endemic press',c:'Newsletter sponsorship - CFO Brew',sf:{sync:0.98,mql:0.3,sql:0.25,inf:2.4},seg:'ent',spend:4577.62,imp:114441,clk:687,conv:14,opps:1,pipe:18500,bud:4577.62,cpa:326.97,cpab:313.89,cvr:0.0204,cvrb:0.0210},
+ {p:'Newsletters, podcasts & creators',c:'Podcast host-read',sf:{sync:0.97,mql:0.2,sql:0.15,inf:2.0,infAbs:6800},seg:'ss',spend:1888.74,imp:45330,clk:227,conv:5,opps:0,pipe:0,bud:1888.74,cpa:377.75,cpab:362.64,cvr:0.0220,cvrb:0.0227}
 ];
 const FLAGS=[
- {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPL spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
- {c:'Search - Non-Brand',p:'Google Search',rule:'CPL spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
- {c:'Prospecting - Lookalike 1%',p:'Meta (Facebook + Instagram)',rule:'Overspend',big:'173%',d:'$16,352 spent vs a $9,450 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $1,350 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
+ {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPL spike',big:'+112%',d:'$119.53 vs a 6-week average of $56.51',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
+ {c:'Search - Non-Brand',p:'Google Search',rule:'CPL spike',big:'+83%',d:'$139.11 vs a 6-week average of $76.08',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
+ {c:'Prospecting - Lookalike 1%',p:'Meta (Facebook + Instagram)',rule:'Overspend',big:'173%',d:'$2,497 spent vs a $1,443 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $206 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
 const PCHIP={'Google Search':'g','LinkedIn':'l','Meta (Facebook + Instagram)':'m','YouTube':'g','Connected TV & programmatic':'d','ABM programmatic':'d','Reddit':'r','X (Twitter)':'l','Trade & endemic press':'fl','Newsletters, podcasts & creators':'fl'};
@@ -807,24 +807,24 @@ function render(){
    `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)).length+' campaigns')}</div>`+
    `<div class="tile"><span class="k">Total leads</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
    `<div class="tile"><span class="k">CPL</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
-   `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opps</span></div>`+
-   `<div class="tile"><span class="k">Cost per opportunity</span><span class="v">${op?usd(sp/op):'–'}</span><span class="tf">${op?`${op} opps · ${(pi/sp).toFixed(1)}× pipeline per $1`:'no opportunities in this pull'}</span></div>`+
+   `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opp${op===1?'':'s'}</span></div>`+
+   `<div class="tile"><span class="k">Cost per opportunity</span><span class="v">${op?usd(sp/op):'–'}</span><span class="tf">${op?`${op} opp${op===1?'':'s'} · ${(pi/sp).toFixed(1)}× pipeline per $1`:'no opportunities in this pull'}</span></div>`+
    (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
-   (()=>{const L=R.filter(r=>r.conv),n=L.reduce((a,r)=>a+r.conv,0),ok=L.reduce((a,r)=>a+r.conv*r.lq,0),q=n?ok/n:0,lo=L.slice().sort((a,b)=>a.lq-b.lq)[0];return `<div class="tile${q&&q<.9?' warn':''}"><span class="k">Paid lead quality</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf">${n?`of ${n.toLocaleString()} leads in Salesforce with persona + region${lo&&lo.lq<.9?` · weakest: ${esc(lo.c)} (${esc(lo.p)}), ${Math.round(lo.lq*100)}%`:''}`:'no leads in this pull'}</span></div>`})()+
+   (()=>{const n=R.reduce((a,r)=>a+r.conv,0),ok=R.reduce((a,r)=>a+Math.round(r.conv*r.sf.sync),0),q=n?ok/n:0;return `<div class="tile${q&&q<.95?' warn':''}"><span class="k">Leads in Salesforce</span><span class="v">${n?Math.round(q*100)+'%':'–'}</span><span class="tf" title="Platform leads matched to a Salesforce lead or contact. The gap is usually leads merged into an existing record, not yet synced from Marketo, a sync error, or filtered (spam, test).">${n?`${ok.toLocaleString()} of ${n.toLocaleString()} platform leads matched`:'no leads in this pull'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
 
   // scorecard
-  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Share of paid leads that reached Salesforce with persona and region filled">Lead quality</th></tr></thead><tbody>';
+  let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Platform leads matched to a Salesforce lead or contact">In Salesforce</th></tr></thead><tbody>';
   let last='',T={spend:0,imp:0,clk:0,conv:0,opps:0,pipe:0,bud:0};
   R.forEach(r=>{
     if(r.p!==last){h+=`<tr class="grp"><td colspan="13">${r.p} <span class="note">${PARTNER[r.p]?esc(PARTNER[r.p])+' · ':''}utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
     const f=r.f||[],pace=r.spend/r.bud;
     for(const k in T)T[k]+=r[k];
-    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.lq<.9?' bad':''}">${Math.round(r.lq*100)}%</td></tr>`;
+    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(pace*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${r.conv}</td><td class="n${f.includes('cpa')?' bad':''}">${usd(r.cpa,2)}</td><td class="n${f.includes('cvr')?' bad':''}">${pct(r.cvr)}</td><td class="n">${r.opps}</td><td class="n">${usd(r.pipe)}</td><td class="n">${(r.pipe/r.spend).toFixed(1)}×</td><td class="n${r.sf.sync<.95?' bad':''}">${Math.round(r.sf.sync*100)}%</td></tr>`;
   });
-  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.lq,0)/T.conv*100)+'%':'–'}</td></tr>`;
+  if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.sf.sync,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
 
   // Salesforce breakdown: platform leads -> found in Salesforce -> MQL -> SQL -> opportunities, sourced vs influenced pipeline
