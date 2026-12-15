@@ -321,7 +321,7 @@ function parseTrk(text){const lines=String(text||'').replace(/\r/g,'').split('\n
  const d=lines[0].includes('\t')?'\t':',',split=x=>{if(d==='\t')return x.split('\t');const o=[];let c='',q=false;for(const ch of x){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
  const hd=split(lines[0]).map(x=>x.trim().toLowerCase().replace(/\s+/g,'_'));if(!hd.includes('utm_source')||!hd.includes('utm_campaign'))return null;
  const rows=lines.slice(1).map(x=>{const v=split(x),o={};hd.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.utm_source&&o.utm_campaign)
-  .map(o=>({campaign:o.campaign||o.campaign_name||'',utm_source:o.utm_source.toLowerCase(),utm_medium:(o.utm_medium||'').toLowerCase(),utm_campaign:o.utm_campaign,utm_content:o.utm_content||'',landing_page:o.landing_page||o.site_url||'',sfcid:o.sfdc_campaign_id||o.sfcid||'',sflsa:o.salesforce_campaign_name||o.sflsa||''}));
+  .map(o=>({campaign:o.campaign||o.campaign_name||'',utm_source:o.utm_source.toLowerCase(),utm_medium:(o.utm_medium||'').toLowerCase(),utm_campaign:o.utm_campaign,utm_content:o.utm_content||'',landing_page:o.landing_page||o.site_url||'',sfcid:o.sfdc_campaign_id||o.sfcid||'',sflsa:o.sf_lead_source_asset||o.sflsa||''}));
  return rows.length?rows:null}
 const trkRows=()=>NM().trk||[];
 const TRK_STOP=new Set(['with','from','into','your','that','this','ads','and','the','for','site','paid']);
