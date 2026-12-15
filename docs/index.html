@@ -869,8 +869,7 @@ $('#send').onclick=()=>{
 // run health (mock of output/run_health.json)
 const INC=[
  {src:'Reddit Ads',step:'Validate',what:`Reported $0 spend for ${SHORT(ADD(WK_B,-2))} and ${ADD(WK_B,-1).getDate()} while both campaigns show as active.`,auto:'Report ran; Reddit is marked as incomplete for those days.',fix:'Check billing in Reddit Ads. A declined card pauses delivery without pausing the campaigns.',st:'na'},
- {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'},
- {src:'Meta Ads',step:'Pre-flight',what:'Access token expires in 9 days.',auto:'Report ran normally.',fix:'Generate a new system user token in Business Manager and update META_ACCESS_TOKEN in GitHub secrets.',st:'na'}
+ {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'}
 ];
 const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){
