@@ -335,13 +335,23 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <label class="f" for="crm">CRM
           <select id="crm"><option value="Salesforce" selected>Salesforce</option><option value="HubSpot">HubSpot</option><option value="csv">CSV upload</option></select>
         </label>
-        <div class="row2" id="sf-fields">
-          <label class="f" for="sf-src">Salesforce field for utm_source<input type="text" id="sf-src" value="UTM_Source__c"></label>
-          <label class="f" for="sf-camp">Salesforce field for utm_campaign<input type="text" id="sf-camp" value="UTM_Campaign__c"></label>
-          <label class="f" for="sf-amt">Salesforce field for pipeline amount<input type="text" id="sf-amt" value="Amount"></label>
-          <label class="f" for="sf-date">Salesforce field for created date<input type="text" id="sf-date" value="CreatedDate"></label>
+        <div id="sf-fields">
+          <label class="f" for="sf-attr">How paid gets credit for pipeline<select id="sf-attr">
+            <option value="primary" selected>Primary Campaign Source (sourced)</option>
+            <option value="influence">Campaign Influence (influenced)</option>
+            <option value="opp">UTM fields on the Opportunity (fallback)</option></select></label>
+          <div class="row2" id="sf-camp-fields">
+            <label class="f" for="sf-c-camp">Campaign field for utm_campaign<input type="text" id="sf-c-camp" value="Name"></label>
+            <label class="f" for="sf-c-src">Campaign field for utm_source<input type="text" id="sf-c-src" value="UTM_Source__c"></label>
+          </div>
+          <div class="row2" id="sf-opp" hidden>
+            <label class="f" for="sf-src">Salesforce field for utm_source<input type="text" id="sf-src" value="UTM_Source__c"></label>
+            <label class="f" for="sf-camp">Salesforce field for utm_campaign<input type="text" id="sf-camp" value="UTM_Campaign__c"></label>
+            <label class="f" for="sf-amt">Salesforce field for pipeline amount<input type="text" id="sf-amt" value="Amount"></label>
+            <label class="f" for="sf-date">Salesforce field for created date<input type="text" id="sf-date" value="CreatedDate"></label>
+          </div>
         </div>
-        <span class="note" id="sf-note">These are Salesforce field names, not values: tell it which Opportunity fields hold each one. It pulls every paid campaign; filter which UTMs to pull below.</span>
+        <span class="note" id="sf-note"></span>
         <label class="drop" id="drop" for="file" hidden>
           <input type="file" id="file" accept=".csv,text/csv">
           <b>Drop a CRM export here</b><span class="note" id="file-note">CSV with date, utm_source, utm_campaign, amount</span>
@@ -941,6 +951,12 @@ document.querySelectorAll('#seg-tog button').forEach(b=>b.onclick=()=>{SEG=b.dat
 function planGap(){if(!PLAN_ON)return '';const miss=PLAN_ON.filter(k=>{const p=PLAN_MAP[k];return !p||!C.some(r=>r.p===p)}).map(k=>PLAN_NAME[k]||k);return miss.length?` No spend this week: ${miss.join(', ')}.`:''}
 $('#pull').onclick=()=>{doPull();showView('report');window.scrollTo({top:0,behavior:'smooth'})};
 $('#utm-campaign').addEventListener('keydown',e=>{if(e.key==='Enter')doPull()});
+// Salesforce attribution: Campaign route by default (UTMs usually sit on the Lead/Contact, not the Opportunity)
+function sfAttr(){const v=$('#sf-attr').value;$('#sf-camp-fields').hidden=v==='opp';$('#sf-opp').hidden=v!=='opp';
+  $('#sf-note').innerHTML=v==='primary'?'<b>Sourced</b>: each Opportunity counts for the Salesforce Campaign in its Primary Campaign Source. Each paid Campaign carries its utm_campaign (usually its name), so this needs no UTM fields on the Opportunity. These boxes take field names, not values.':
+   v==='influence'?'<b>Influenced</b>: reads Campaign Influence (your default model) and credits each paid Campaign with its revenue share. Needs Customizable Campaign Influence turned on. These boxes take field names, not values.':
+   'Fallback for orgs that copy UTMs onto the Opportunity. These are Salesforce field names, not values: tell it which Opportunity fields hold each one.'}
+$('#sf-attr').onchange=sfAttr;sfAttr();
 renderProjBar();$('#proj-sel').onchange=e=>switchProject(e.target.value);
 $('#reset').onclick=()=>{document.querySelectorAll('#src-pills input').forEach(i=>i.checked=true);$('#utm-campaign').value='';$('#utm-medium').value='';doPull()};
 render();
