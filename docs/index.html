@@ -1145,11 +1145,8 @@ function render(){
   const comp=ROWS.length?Math.round(all.pass/ROWS.length*100):0, hist=[...HISTORY,comp], mxH=Math.max(...hist,1);
   const live=new Set(ROWS.map(r=>r.p+'|'+r.c.toLowerCase())), offT=new Set(ROWS.filter(r=>!r.trk).map(r=>r.p+'|'+r.cid)).size, notLive=TRACKER.filter(t=>!live.has(t.platform+'|'+t.campaign.toLowerCase()));
   const newBad=ROWS.filter(r=>r.nw&&r.status!=='pass').length;
-  // Header: platforms actually in the scan, plus the landing-page domain only when one domain carries at least DOMAIN_SHARE of the URLs
-  {const DOMAIN_SHARE=0.8,host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch(e){return ''}};
-   const dc=new Map();ROWS.forEach(r=>{const h=host(r.url);if(h)dc.set(h,(dc.get(h)||0)+1)});const top=[...dc.entries()].sort((a,b)=>b[1]-a[1])[0];
-   const ps=Object.keys(PL).filter(k=>ROWS.some(r=>r.p===k)).map(k=>PL[k]);
-   $('#utm-eyebrow').textContent='Every live and paused ad'+(ps.length?' · '+ps.join(', '):'')+(top&&ROWS.length&&top[1]/ROWS.length>=DOMAIN_SHARE?' · '+top[0]:'')}
+  // Header: the platforms actually in the scan
+  {const ps=Object.keys(PL).filter(k=>ROWS.some(r=>r.p===k)).map(k=>PL[k]);$('#utm-eyebrow').textContent='Every live and paused ad'+(ps.length?' · '+ps.join(', '):'')}
   $('#utm-tiles').innerHTML=
     `<div class="tile"><span class="k">Tagging compliance</span><span class="v">${comp}%</span><span class="tf">${all.pass} of ${ROWS.length} URLs pass${FROM_FILE?'':` · <span class="${comp>=hist[hist.length-2]?'up':'dn'}">${comp>=hist[hist.length-2]?'+':''}${comp-hist[hist.length-2]} pts</span> vs last scan`}</span>${FROM_FILE?'':`<span class="spark" title="Last 6 weekly scans">${hist.map(v=>`<i style="height:${v/mxH*100}%"></i>`).join('')}</span>`}</div>`+
     `<div class="tile${risk?' warn':''}"><span class="k">Spend on mis-tagged URLs</span><span class="v">${spend?usd(risk):'–'}</span><span class="tf">${spend?Math.round(risk/spend*100)+'% of '+usd(spend)+' a week':'spend not in this file'}</span></div>`+
