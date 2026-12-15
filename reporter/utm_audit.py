@@ -714,15 +714,8 @@ def run_audit(settings, mock: bool = False, platforms: list[str] | None = None, 
     return result
 
 
-WHERE_TO_FIX = {
-    "google_ads": "Google Ads: Ad > Final URL, or the URL options (final URL suffix) on the ad, ad group, campaign or account",
-    "linkedin": "Campaign Manager: Ad > Destination URL (sponsored content needs a new ad with the clean URL)",
-    "meta": "Ads Manager: Ad > Tracking > URL parameters",
-    "dv360": "DV360: Creative > Landing page URL (exit event)",
-    "reddit": "Reddit Ads: Ad > Destination URL",
-}
 FIX_COLUMNS = ["Done", "Status", "Platform", "Campaign", "Ads", "New this week", "Weekly spend", "Problem",
-               "Current URL", "Clean URL (paste this)", "Where to change it", "Ad names"]
+               "Current URL", "Clean URL (paste this)", "Ad names"]
 
 
 def fix_list(result: AuditResult) -> pd.DataFrame:
@@ -749,7 +742,6 @@ def fix_list(result: AuditResult) -> pd.DataFrame:
         "Current URL": u["final_url"],
         "Clean URL (paste this)": [c if s == "fix" else (c + "  (check the page first)" if c else "")
                                    for c, s in zip(u["clean_url"], u["status"])],
-        "Where to change it": u["platform"].map(WHERE_TO_FIX).fillna(""),
         "Ad names": u.get("ad_names", ""),
     }).reset_index(drop=True)
 
