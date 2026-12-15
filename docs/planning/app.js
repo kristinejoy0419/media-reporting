@@ -23,6 +23,8 @@ const UNITS={
  yt_instream:{platform:'YouTube',name:'Skippable In-stream',variants:['16:9 · 1920×1080'],files:'Upload to YouTube (MP4/MOV)',max:'—',length:'15–30s recommended; skippable after 5s',copy:['Headline ≤40 chars (shown in-stream)','Long headline ≤90 chars (in-feed placements)','Description ≤90 chars','Companion banner auto-generated'],notes:'Logo and message inside the first 5 seconds.',lead:21},
  yt_shorts:{platform:'YouTube',name:'Shorts',variants:['9:16 · 1080×1920'],files:'Upload to YouTube',max:'—',length:'15–30s recommended (60s max)',copy:['Headline ≤40 chars'],notes:'Keep text clear of the bottom 20% and right edge (UI overlay).',lead:14},
  nl_sponsor:{platform:'Publisher',name:'Newsletter sponsorship',variants:['Hero image 600×300','Logo (PNG, transparent)'],files:'PNG, JPG',max:'Per media kit',length:'—',copy:['Headline ≤60 chars','Body 50–75 words','1 CTA with tracked URL'],notes:'Specs vary by publisher. Confirm against the media kit.',lead:10,verify:true},
+ pmax_assets:{platform:'Google Ads',name:'Performance Max asset group',variants:['1.91:1 · 1200×628','1:1 · 1200×1200','4:5 · 960×1200','Logo 1:1 · 1200×1200','Video 16:9, 1:1 or 9:16 (≥10s)'],files:'JPG, PNG; video via YouTube',max:'5 MB per image',length:'Video ≥10s',copy:['Up to 15 headlines ≤30 chars','Up to 5 long headlines ≤90 chars','Up to 5 descriptions ≤90 chars (one ≤60)','Business name ≤25 chars'],notes:'Add audience signals (customer match, site visitors) and brand exclusions; Google mixes the assets across Search, Display, YouTube, Gmail and Discover.',lead:10},
+ gdn_rda:{platform:'Google Ads',name:'Responsive display ad',variants:['1.91:1 · 1200×628','1:1 · 1200×1200','Logo 1:1 · 1200×1200','Logo 4:1 · 1200×300'],files:'JPG, PNG',max:'5 MB per image',length:'—',copy:['Up to 5 headlines ≤30 chars','Long headline ≤90 chars','Up to 5 descriptions ≤90 chars','Business name ≤25 chars'],notes:'Google assembles the sizes from your assets; keep text off the images.',lead:7},
  iab_display:{platform:'Programmatic / publisher',name:'IAB display set',variants:['300×250','728×90','970×250','300×600','320×50','160×600'],files:'JPG, PNG, GIF, HTML5',max:'150 KB initial load',length:'Animation ≤15s, max 3 loops',copy:['Headline ≤8 words','CTA ≤3 words'],notes:'1px border on white backgrounds. HTML5 needs clickTag.',lead:10},
  native_display:{platform:'Programmatic',name:'Native display',variants:['1.91:1 · 1200×627','1:1 · 1200×1200','Logo 1:1 ≥300×300'],files:'JPG, PNG',max:'1 MB',length:'—',copy:['Headline ≤50 chars','Body ≤90 chars','CTA ≤15 chars'],notes:'',lead:7},
  native_article:{platform:'Publisher',name:'Sponsored article',variants:['Header image 1200×675','Logo'],files:'DOCX copy + JPG/PNG',max:'—',length:'800–1,200 words',copy:['2–3 links with UTM','Customer quote with approval'],notes:'Publisher editorial review adds about a week.',lead:21},
@@ -51,12 +53,12 @@ const FORMATS=[
 const FMTNAME=Object.fromEntries(FORMATS.map(f=>[f.id,f.name]));
 // creative units grouped by platform for the inputs panel and the spec sheet
 const UNIT_GROUPS=[['Search',['gs_rsa','gs_ext','bd_search','nv_search']],['Display & programmatic',['iab_display','native_display','nv_gfa']],['LinkedIn',['li_image','li_video','li_doc','li_lgf','li_conv','li_tla']],
- ['Meta',['meta_feed_img','meta_feed_vid','meta_reels','meta_lgf']],['X',['x_image','x_video']],['Reddit',['rd_image']],['YouTube',['yt_instream','yt_shorts']],['Connected TV',['ctv_spot']],['WeChat',['wc_moments','wc_oa','wc_channels']],
+ ['Meta',['meta_feed_img','meta_feed_vid','meta_reels','meta_lgf']],['X',['x_image','x_video']],['Reddit',['rd_image']],['YouTube',['yt_instream','yt_shorts']],['Google Ads Display & PMax',['pmax_assets','gdn_rda']],['Connected TV',['ctv_spot']],['WeChat',['wc_moments','wc_oa','wc_channels']],
  ['Publishers & newsletters',['nl_sponsor','native_article']],['Creators & podcasts',['creator_post','podcast']],['Events',['event_pkg']]];
 const UNIT_GROUP=Object.fromEntries(UNIT_GROUPS.flatMap(([g,us])=>us.map(u=>[u,g])));
 const specSig=u=>{const U=UNITS[u];return [U.variants.join('|'),U.files,U.max,U.length,U.copy.join('|')].join('#')};
 const UNIT_META={li_image:['static','paid_social'],li_video:['video','paid_social'],li_tla:['social_post','paid_social'],li_doc:['document','paid_social'],li_lgf:['messaging','paid_social'],li_conv:['messaging','paid_messaging'],
- gs_rsa:['text','cpc'],gs_ext:['text','cpc'],meta_feed_img:['static','paid_social'],meta_feed_vid:['video','paid_social'],meta_reels:['video','paid_social'],meta_lgf:['messaging','paid_social'],x_image:['static','paid_social'],x_video:['video','paid_social'],rd_image:['static','paid_social'],yt_instream:['video','paid_video'],ctv_spot:['video','ctv'],yt_shorts:['video','paid_video'],
+ gs_rsa:['text','cpc'],gs_ext:['text','cpc'],meta_feed_img:['static','paid_social'],meta_feed_vid:['video','paid_social'],meta_reels:['video','paid_social'],meta_lgf:['messaging','paid_social'],x_image:['static','paid_social'],x_video:['video','paid_social'],rd_image:['static','paid_social'],yt_instream:['video','paid_video'],ctv_spot:['video','ctv'],pmax_assets:['display','cpc'],gdn_rda:['static','display'],yt_shorts:['video','paid_video'],
  nl_sponsor:['article','newsletter'],iab_display:['display','display'],native_display:['static','native'],native_article:['article','sponsored_content'],podcast:['audio','audio'],creator_post:['social_post','influencer'],
  event_pkg:['event','event'],wc_moments:['static','paid_social'],wc_oa:['display','display'],wc_channels:['video','paid_social'],bd_search:['text','cpc'],nv_search:['text','cpc'],nv_gfa:['static','display']};
 const TAGS={
@@ -75,7 +77,7 @@ const TAGS={
  baidu:{tag:'Baidu Tongji (百度统计) + Baidu Ads OCPC conversion tracking',events:'Page view, form submit',click:'bd_vid (auto) + UTMs',extra:'ICP-licensed, China-hosted landing page'},
  naver:{tag:'Naver Premium Log Analysis (wcs script) + Naver Ads conversion tracking',events:'Page view, sign-up start, form submit',click:'Naver auto parameters + UTMs',extra:'PIPA consent on Korean landing page'},
 };
-const UTM_SRC={linkedin:'linkedin',google:'google',meta:'meta',x:'x',reddit:'reddit',youtube:'youtube',ctv:'ctv_dsp',trade:'tradepress',creators:'creators',abm:'abm_dsp',events:'events',wechat:'wechat',baidu:'baidu',naver:'naver'};
+const UTM_SRC={linkedin:'linkedin',google:'google',gads:'google',meta:'meta',x:'x',reddit:'reddit',youtube:'youtube',ctv:'ctv_dsp',trade:'tradepress',creators:'creators',abm:'abm_dsp',events:'events',wechat:'wechat',baidu:'baidu',naver:'naver'};
 const TRADE_PUB={NA:'CFO Dive, CFO Brew, Accounting Today, TechCrunch',EMEA:'Sifted, Finextra, Accountancy Age',CN:'Caixin, 36Kr',JP:'Nikkei xTECH, ITmedia Business',KR:'Platum, Korea Economic Daily',SEA:'Tech in Asia, DealStreetAsia',LATAM:'Contxto, local finance and startup trades'};
 
 // ini = index of initiative (0 brand / 1 cross-sell / 2 data), min = first tier (0 lean, 1 standard, 2 full)
@@ -104,6 +106,9 @@ const CH=[
  {id:'youtube',name:'YouTube',group:'Online video',weight:9,markets:{exclude:['CN']},personas:['dm','tech','user'],pl:[
   {id:'yt_in',name:'Skippable in-stream · testimonial series',units:['yt_instream'],min:1,share:70,buy:'CPV',rate:0.05,stage:'Awareness',ini:0,tgt:'Custom segments: corporate card and expense software search terms, competitor channel viewers; customer match',kpi:'VTR ≥ 25%; CPV ≤ $0.06'},
   {id:'yt_sh',name:'Shorts · 15s cut-downs',units:['yt_shorts'],min:2,share:30,buy:'CPM',rate:8,stage:'Awareness',ini:0,tgt:'Same custom segments',kpi:'View rate; earned subs'}]},
+ {id:'gads',name:'Google Ads · Display & Performance Max',group:'Programmatic',weight:8,markets:{exclude:['CN']},personas:['dm','tech','user'],pub:()=>'Google Ads',pl:[
+  {id:'pmax',name:'Performance Max · demo and sign-up asset groups',units:['pmax_assets'],min:1,share:60,buy:'CPC',rate:6,stage:'Conversion',ini:1,tgt:'Audience signals: customer match, site visitors, custom segments from finance search terms; brand exclusions on',kpi:'Sign-ups and demos at target CPA; search-term insights'},
+  {id:'gdn',name:'Display · responsive display remarketing',units:['gdn_rda'],min:1,share:40,buy:'CPM',rate:4,stage:'Consideration',ini:0,tgt:'Remarketing lists (30-day site visitors, started sign-ups) + custom segments; placement exclusions',kpi:'Viewability ≥ 70%; return visits; view-through sign-ups'}]},
  {id:'ctv',name:'Connected TV & programmatic',group:'Programmatic',weight:8,markets:{exclude:['CN']},personas:['dm','user'],pub:()=>'DSP (e.g., The Trade Desk or DV360) · CTV apps',pl:[
   {id:'ctv_s',name:'CTV · 15s / 30s spots on streaming apps',units:['ctv_spot'],min:1,share:60,buy:'CPM',rate:35,stage:'Awareness',ini:0,tgt:'B2B decision-maker data segments (firmographics); household IP match to target accounts',kpi:'Completion rate ≥ 90%; site-visit lift'},
   {id:'ctv_p',name:'Programmatic prospecting · display & online video',units:['iab_display'],min:0,share:40,buy:'CPM',rate:12,stage:'Awareness',ini:0,tgt:'Contextual finance and business content; B2B data segments; lookalikes of customers',kpi:'Viewability ≥ 70%; site-visit lift'}]},
@@ -134,7 +139,7 @@ const CH=[
 for(const u in UNITS){UNITS[u].fmt=UNIT_META[u][0];UNITS[u].medium=UNIT_META[u][1]}
 // copy limits used to fit the ad copy column (h = headline, b = body / primary text, cta = button)
 const LIMS={meta_feed_img:{h:40,b:125},meta_feed_vid:{h:40,b:125},meta_reels:{b:72},meta_lgf:{h:60,b:160},li_image:{h:70,b:150},li_video:{h:70,b:150},li_tla:{b:3000},li_doc:{h:70,b:150},li_lgf:{h:60,b:160},li_conv:{b:500,cta:25},gs_rsa:{h:30,b:90},gs_ext:{h:25,b:35},
- x_image:{h:70,b:100},x_video:{b:100},rd_image:{h:150},yt_instream:{h:40,b:90},ctv_spot:{},yt_shorts:{h:40},nl_sponsor:{h:60,b:450},iab_display:{h:40,cta:15},native_display:{h:50,b:90,cta:15},native_article:{h:90},
+ x_image:{h:70,b:100},x_video:{b:100},rd_image:{h:150},yt_instream:{h:40,b:90},ctv_spot:{},yt_shorts:{h:40},pmax_assets:{h:30,b:90},gdn_rda:{h:30,b:90},nl_sponsor:{h:60,b:450},iab_display:{h:40,cta:15},native_display:{h:50,b:90,cta:15},native_article:{h:90},
  podcast:{},creator_post:{},event_pkg:{h:60,b:300},wc_moments:{b:40},wc_oa:{h:28,b:60},wc_channels:{b:40},bd_search:{h:25,b:80},nv_search:{h:15,b:45},nv_gfa:{h:25,b:45}};
 const CHMAP=Object.fromEntries(CH.map(c=>[c.id,c]));
 const PLMAP={};CH.forEach(c=>c.pl.forEach(p=>PLMAP[p.id]={...p,ch:c}));
@@ -161,9 +166,9 @@ Personas & where they learn:
 Markets: US first, with the UK, Canada and Mexico growing.
 
 Launch calendar: Q1-Mar Spend Platform 2027 brand campaign; Q2-Apr AP automation + bill pay launch; Q2-May spring finance leaders conference; Q2-Jun self-serve onboarding v2; Q3-Jul 2027 State of Business Spend report; Q3-Sep startup and VC conference; Q4-Oct travel and expense launch; Q4-Nov CFO summit; Q4-Dec year-end close campaign. Ongoing: customer video stories, CFO newsletter, ERP partner co-marketing, close and budgeting webinars.`;
-// New plans start with four channels checked: Google Search, LinkedIn, Meta and Reddit
-const EX_CH=['google','linkedin','meta','reddit'];
-function exampleState(){return{exCh4:true,exOne:true,
+// New plans start with four channels checked: Google Search, LinkedIn, Reddit and Google Ads Display & PMax
+const EX_CH=['google','linkedin','reddit','gads'];
+function exampleState(){return{exCh4:true,exCh5:true,exOne:true,
  name:EX_NAME,product:'Spend Platform (corporate cards, expense management, bill pay and business accounts)',brief:EXAMPLE_BRIEF,
  budgets:{lean:1500000,standard:2500000,full:4000000},start:'2026-12-01',end:'2027-12-31',
  markets:[
@@ -210,7 +215,7 @@ if(!S||!S.markets||isOldEx(S))S=exampleState();
 if(S.name===EX_NAME&&S.budgets&&+S.budgets.lean===400000&&+S.budgets.standard===900000&&+S.budgets.full===1600000)S.budgets={lean:1500000,standard:2500000,full:4000000};
 if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split={brand:0.46,ss:0.55,tl:0.10};
 if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
-let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh4&&S.channels){Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=true;EX_MIGRATED=true}
+let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh5&&S.channels){CH.forEach(c=>{if(!S.channels[c.id])S.channels[c.id]={on:false,weight:c.weight}});Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=S.exCh5=true;EX_MIGRATED=true}
 if(S.name===EX_NAME&&!S.exOne){const X=exampleState();S.initiatives=X.initiatives;S.moments=X.moments;S.exOne=true;EX_MIGRATED=true}
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
@@ -494,7 +499,7 @@ const TRAFFIC_DEF={bu:'',region:'',cc:'',crm:'',crmName:'',content:'ug',ctype:'r
 const trafficOf=()=>({...TRAFFIC_DEF,...(S.traffic||{})});
 const OBJ={CPM:['Brand awareness','Impressions / reach'],CPC:['Website traffic','Landing page clicks'],CPL:['Lead generation','Leads'],CPV:['Video views','Views (2s+ / ThruPlay)'],CPS:['Sponsored messaging','Sends / opens'],Flat:['Sponsorship (IO)','Delivery per IO']};
 const STG={Awareness:'aw',Consideration:'co',Conversion:'cv'};
-const CHC={linkedin:'soc-li',google:'sem-gg',meta:'soc-fb',x:'soc-x',reddit:'soc-rd',youtube:'vid-yt',ctv:'prg-ctv',trade:'pr-trd',creators:'cr-nl',abm:'prg-abm',events:'evt',wechat:'soc-wc',baidu:'sem-bd',naver:'sem-nv'};
+const CHC={linkedin:'soc-li',google:'sem-gg',gads:'prg-gg',meta:'soc-fb',x:'soc-x',reddit:'soc-rd',youtube:'vid-yt',ctv:'prg-ctv',trade:'pr-trd',creators:'cr-nl',abm:'prg-abm',events:'evt',wechat:'soc-wc',baidu:'sem-bd',naver:'sem-nv'};
 const FMTC={static:'img',video:'vid',carousel:'car',text:'txt',display:'dsp',native:'nat',messaging:'msg',audio:'aud',doc:'doc'};
 const DEF_EXCL='Competitor & partner lists; current employees; students & interns; existing customers / converters (CRM upload)';
 const DEVICES={search:'All (mobile bid adj.)',video:'All',display:'All',social:'All (mobile-first)'};
@@ -589,7 +594,7 @@ function totals(R){const t={imp:0,clk:0,views:0,leads:0};R.lines.forEach(l=>{if(
 // Full-funnel estimate across every buy: each line's bought unit plus benchmark ratios for the rest (flat-fee buys not estimated)
 const FUN={ctr:0.005,ctrCpc:0.05,viewRate:0.3,leadForm:0.10,openRate:0.4,sendCtr:0.03,lpv:0.8,eng:0.006,cvr:0.02};
 // Channel benchmarks (B2B, 2025 industry data): override FUN per channel. Sources are listed on the Flighting tab.
-const CHFUN={linkedin:{ctr:0.005,leadForm:0.10,cvr:0.025,lpv:0.75},google:{ctrCpc:0.06,cvr:0.03,lpv:0.85},meta:{ctr:0.008,leadForm:0.12,cvr:0.015},x:{ctr:0.004,cvr:0.01},reddit:{ctr:0.005,cvr:0.01},youtube:{ctr:0.004,viewRate:0.3,cvr:0.01},ctv:{ctr:0.001,vtv:0.003,cvr:0.01},
+const CHFUN={linkedin:{ctr:0.005,leadForm:0.10,cvr:0.025,lpv:0.75},google:{ctrCpc:0.06,cvr:0.03,lpv:0.85},gads:{ctr:0.004,ctrCpc:0.03,cvr:0.02,lpv:0.8},meta:{ctr:0.008,leadForm:0.12,cvr:0.015},x:{ctr:0.004,cvr:0.01},reddit:{ctr:0.005,cvr:0.01},youtube:{ctr:0.004,viewRate:0.3,cvr:0.01},ctv:{ctr:0.001,vtv:0.003,cvr:0.01},
  trade:{ctr:0.001,cvr:0.015},abm:{ctr:0.002,cvr:0.015},events:{ctr:0.005,cvr:0.02},wechat:{ctr:0.008,cvr:0.01},baidu:{ctrCpc:0.04,cvr:0.02},naver:{ctrCpc:0.04,ctr:0.003,cvr:0.02}};
 const funOf=id=>({...FUN,...(CHFUN[id]||{})});
 const BENCH_SRC=[['LinkedIn','CPM $30–90 · CTR 0.44–0.65% · CPC $6–10 ($10+ for software) · lead form completion 6–18% · CPL $75–250','https://www.clickminded.com/linkedin-ads-benchmarks/'],
@@ -629,7 +634,7 @@ function funnel(R){const o={imp:0,reach:0,clk:0,lpv:0,eng:0,views:0,sends:0,lead
 const GROWTH_DEF={acv:60000,opp:60,gm:80,life:4,agency:12,creative:40000,tools:15000,sdr:2,perSdr:150,goalType:'cust',goal:40};
 const gr=()=>({...GROWTH_DEF,...(S.growth||{})});
 // Diminishing returns: spend where a channel's results fall to ~63% of linear (planning estimate per flight)
-const SAT_CAP={linkedin:1500000,google:800000,meta:1000000,x:300000,reddit:300000,youtube:800000,ctv:800000,trade:300000,creators:200000,abm:600000,events:300000,wechat:300000,baidu:200000,naver:200000};
+const SAT_CAP={linkedin:1500000,google:800000,gads:600000,meta:1000000,x:300000,reddit:300000,youtube:800000,ctv:800000,trade:300000,creators:200000,abm:600000,events:300000,wechat:300000,baidu:200000,naver:200000};
 const satF=(id,x)=>{const c=SAT_CAP[id]||500000,r=x/c;return r>0?(1-Math.exp(-r))/r:1};
 function econ(R,o){const G=gr(),media=sum(R.lines.map(l=>l.budget)),fees=media*G.agency/100,total=media+fees+(+G.creative||0)+(+G.tools||0);
  const opps=o.sql*(+G.opp||0)/100,pipeline=opps*G.acv,rev=o.cust*G.acv,gp=rev*G.gm/100,cacM=o.cust?media/o.cust:0,cacF=o.cust?total/o.cust:0,ltv=G.acv*G.gm/100*G.life;
@@ -702,7 +707,7 @@ function renderGrowth(R){const G=gr(),o=funnel(R),E=econ(R,o),mo=outcomes(R),cap
 
  <div><h2 style="font-size:18px">Prove it's incremental</h2><div class="tscroll"><table><thead><tr><th>Method</th><th>How</th><th>Cost</th></tr></thead><tbody>
   ${hold?`<tr><td><strong>Geo holdout</strong></td><td>Pause paid media in ${esc(hold.name)} for 6–8 weeks mid-flight and compare its pipeline with forecast and with similar markets. The gap is what media actually caused.</td><td class="n">${money(hs*8/Math.max(4,flightWeeks()))} of ${esc(hold.name)} spend held back (${Math.round(hs/ht*100)}% of plan)</td></tr>`:`<tr><td><strong>Geo holdout</strong></td><td>Add a third market to run a geo holdout; with two markets, use a time-based on/off test instead.</td><td class="n">—</td></tr>`}
-  <tr><td><strong>Platform lift studies</strong></td><td>Ask LinkedIn and Meta reps for a conversion lift study, and run Google conversion lift where eligible. Each splits the audience into exposed and holdout groups.</td><td class="n">Usually free above a spend minimum</td></tr>
+  <tr><td><strong>Platform lift studies</strong></td><td>Ask your platform reps (LinkedIn, Google, Meta, Reddit) for a conversion lift study on the channels you run; the Measurement tab lists each one's minimum. Each splits the audience into exposed and holdout groups.</td><td class="n">Usually free above a spend minimum</td></tr>
   <tr><td><strong>Brand search watch</strong></td><td>Track branded search volume and direct traffic in markets with and without upper-funnel spend.</td><td class="n">Free</td></tr>
   <tr><td><strong>Self-reported attribution</strong></td><td>Add a required "How did you hear about us?" field to forms and demo bookings to catch dark social, podcasts and creators.</td><td class="n">Free</td></tr></tbody></table></div></div>
  </div>`}
@@ -1837,7 +1842,7 @@ $('#in-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;setStatu
  catch(err){runBusy(false);setStatus('#extract-status','Could not read that file: '+err.message,true)}e.target.value=''};
 
 const MKT_RULES=[['NA',/north america|\bus\b|\busa\b|united states|canada/i,'North America','EN'],['EMEA',/emea|europe|\buk\b|turkey|germany|france|middle east/i,'EMEA','EN'],['CN',/china|chinese|mainland/i,'China','ZH'],['JP',/japan/i,'Japan','JA'],['KR',/korea/i,'Korea','KO'],['SEA',/southeast asia|\bsea\b|vietnam|indonesia|thailand|philippines|singapore/i,'Southeast Asia','EN'],['LATAM',/latam|latin america|brazil|mexico/i,'LATAM','ES']];
-const CH_RULES={linkedin:/linkedin/i,meta:/\bmeta\b|facebook|instagram/i,google:/google search|paid search|\bsem\b|search ads|llm search|organic search/i,x:/\bx \(twitter\)|twitter|\bx\b/i,reddit:/reddit/i,youtube:/youtube|video series|video testimonial/i,ctv:/connected tv|\bctv\b|\bott\b|streaming tv|programmatic/i,trade:/cfo dive|cfo brew|accounting today|finextra|trade press|industry press|finance trades/i,creators:/podcast|newsletter|influencer|creator/i,abm:/abm|account[- ]based|target account/i,events:/\bgdc\b|chinajoy|conference|summit|event/i,wechat:/wechat|china/i,baidu:/baidu|china/i,naver:/naver|korea/i};
+const CH_RULES={linkedin:/linkedin/i,gads:/performance max|\bpmax\b|google display|\bgdn\b|google ads display/i,meta:/\bmeta\b|facebook|instagram/i,google:/google search|paid search|\bsem\b|search ads|llm search|organic search/i,x:/\bx \(twitter\)|twitter|\bx\b/i,reddit:/reddit/i,youtube:/youtube|video series|video testimonial/i,ctv:/connected tv|\bctv\b|\bott\b|streaming tv|programmatic/i,trade:/cfo dive|cfo brew|accounting today|finextra|trade press|industry press|finance trades/i,creators:/podcast|newsletter|influencer|creator/i,abm:/abm|account[- ]based|target account/i,events:/\bgdc\b|chinajoy|conference|summit|event/i,wechat:/wechat|china/i,baidu:/baidu|china/i,naver:/naver|korea/i};
 function applyExtract(x){
  const changes=[];
  if(x.campaignName){S.name=x.campaignName;changes.push('name')}
