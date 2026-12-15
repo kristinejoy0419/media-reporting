@@ -454,7 +454,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="pills" id="utm-status">
             <label class="pill"><input type="radio" name="ust" value="all" checked>All</label>
             <label class="pill"><input type="radio" name="ust" value="review">Needs review</label>
-            <label class="pill"><input type="radio" name="ust" value="fix">Auto-fix</label>
+            <label class="pill"><input type="radio" name="ust" value="fix">Fix ready</label>
             <label class="pill"><input type="radio" name="ust" value="pass">Pass</label>
           </div>
           <div class="pills" id="utm-plat">
@@ -948,7 +948,7 @@ function chips(r){
   for(const [k,v] of cl)if(!used[k]&&!orig.some(([ok])=>ok===k))out.push(`<span class="pc add">+ ${esc(k)}=${esc(v)}</span>`);
   return out.join('')||'<span class="note">No parameters</span>';
 }
-const STC={pass:['Pass','g'],fix:['Auto-fix','fl'],review:['Needs review','rv']};
+const STC={pass:['Pass','g'],fix:['Fix ready','fl'],review:['Needs review','rv']};
 function urow(r){
   const base=r.url.split('?')[0];
   return `<div class="urow"><div class="ut"><span class="chip ${STC[r.status][1]}">${STC[r.status][0]}</span><span class="lp">${esc(base)}</span><span class="ads">${r.ads} ad${r.ads>1?'s':''}${r.active!==r.ads?` · ${r.active} active`:''}${r.lvl?` · tags from ${esc(r.lvl)}`:''}</span></div>
@@ -968,7 +968,7 @@ function render(){
   $('#utm-tiles').innerHTML=
     `<div class="tile"><span class="k">URLs checked</span><span class="v">${ROWS.length}</span><span class="tf">${ads} ads · ${camps.size} campaigns</span></div>`+
     `<div class="tile"><span class="k">Pass</span><span class="v" style="color:var(--green)">${all.pass}</span><span class="tf">${ROWS.length?Math.round(all.pass/ROWS.length*100):0}% of URLs</span></div>`+
-    `<div class="tile${all.fix?' warn':''}"><span class="k">Auto-fix</span><span class="v">${all.fix}</span><span class="tf">clean URL ready to paste</span></div>`+
+    `<div class="tile${all.fix?' warn':''}"><span class="k">Fix ready</span><span class="v">${all.fix}</span><span class="tf">clean URL ready to paste</span></div>`+
     `<div class="tile${all.review?' warn':''}"><span class="k">Needs review</span><span class="v">${all.review}</span><span class="tf">a person decides</span></div>`+
     `<div class="tile${mixed?' warn':''}"><span class="k">Mixed utm_campaign</span><span class="v">${mixed}</span><span class="tf">campaigns with 2+ values</span></div>`;
   document.querySelector('[data-view=utm] .amt').textContent=`${ROWS.length} URLs · ${all.fix+all.review} to fix`;

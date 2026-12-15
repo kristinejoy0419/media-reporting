@@ -282,7 +282,7 @@ python -m reporter utm-audit --daily   # new ads only, posted to Slack
    row carries an estimate of the weekly spend behind it, so the costliest
    fixes go first.
 
-Each URL is **pass**, **auto-fix** (the clean URL fixes everything) or **needs
+Each URL is **pass**, **fix ready** (the clean URL fixes everything; someone pastes it into the platform, nothing is changed in the ad accounts) or **needs
 review** (a person decides: a broken page, a form, a missing Campaign).
 Results go to `output/utm_audit/` and, with Sheets or BigQuery set, to
 `utm_audit*` tabs. The Monday workflow runs the full audit after the report;

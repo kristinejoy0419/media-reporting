@@ -150,7 +150,7 @@ def _utm_audit(args) -> int:
     s = result.summary()
     print("Sources:   " + ", ".join(f"{k}={v}" for k, v in result.modes.items()))
     print(f"Checked:   {s['urls']} unique URLs across {s['ads']} ads ({s['new_ads']} new since the last scan)")
-    print(f"Result:    {s['compliance_pct']}% compliant: {s['pass']} pass, {s['fix']} auto-fixable, {s['review']} need review")
+    print(f"Result:    {s['compliance_pct']}% compliant: {s['pass']} pass, {s['fix']} fix ready, {s['review']} need review")
     if s["weekly_spend"]:
         print(f"Spend:     ${s['spend_at_risk']:,.0f} of ${s['weekly_spend']:,.0f} a week runs on URLs with problems")
     for _, r in result.urls[result.urls["status"] != "pass"].iterrows():
