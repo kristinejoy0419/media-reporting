@@ -863,9 +863,11 @@ $('#send').onclick=()=>{
 
 // run health (mock of output/run_health.json)
 const INC=[
- {src:'Meta Ads',step:'Pull',what:'Rate-limited twice (HTTP 429) while pulling insights.',auto:'Retried and succeeded on attempt 3.',st:'fx'},
- {src:'Claude',step:'Summary',what:'First draft used a figure not in the data ($15.2k).',auto:'Asked Claude to rewrite it; the rewrite checked out.',st:'fx'},
- {src:'LinkedIn Ads',step:'Pre-flight',what:'Refresh token expires in 21 days.',auto:'Report ran normally.',fix:'Re-authorize the LinkedIn app and update LINKEDIN_REFRESH_TOKEN in GitHub secrets.',st:'na'}
+ {src:'Reddit Ads',step:'Validate',what:`Reported $0 spend for ${SHORT(ADD(WK_B,-2))} and ${ADD(WK_B,-1).getDate()} while both campaigns show as active.`,auto:'Report ran; Reddit is marked as incomplete for those days.',fix:'Check billing in Reddit Ads. A declined card pauses delivery without pausing the campaigns.',st:'na'},
+ {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'},
+ {src:'Meta Ads',step:'Pre-flight',what:'Access token expires in 9 days.',auto:'Report ran normally.',fix:'Generate a new system user token in Business Manager and update META_ACCESS_TOKEN in GitHub secrets.',st:'na'},
+ {src:'DV360',step:'Pull',what:'Bid Manager report was still processing after 2 minutes.',auto:'Kept checking; the report finished on the 6th check.',st:'fx'},
+ {src:'Claude',step:'Summary',what:'First draft used a figure not in the data ($15.2k).',auto:'Asked Claude to rewrite it; the rewrite checked out.',st:'fx'}
 ];
 const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){

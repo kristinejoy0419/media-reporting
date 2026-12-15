@@ -129,3 +129,17 @@ def test_template_summary_has_all_sections(settings):
     text = TemplateSummarizer().summarize(payload)
     for section in ("## Headline", "## What changed", "## Likely reasons", "## Recommended next steps", "## Needs your context"):
         assert section in text
+
+
+def test_check_ads_flags_dark_days():
+    from datetime import date
+
+    import pandas as pd
+
+    from reporter.validate import check_ads
+
+    rows = [{"date": f"2026-12-{d:02d}", "platform": "reddit", "campaign_id": "1", "campaign_name": "c",
+             "spend": 0.0 if d in (11, 12) else 100.0, "impressions": 1000, "clicks": 10, "conversions": 1}
+            for d in range(7, 14)]
+    issues = check_ads("reddit", pd.DataFrame(rows), date(2026, 12, 7), date(2026, 12, 13), None, 0.02)
+    assert any("no spend on Dec 11, Dec 12" in str(i) for i in issues)
