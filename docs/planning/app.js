@@ -217,12 +217,12 @@ if(!S.split||(S.split.brand===0.3&&S.split.ss===0.55&&S.split.tl===0.1))S.split=
 if(!S.formats)S.formats=defaultFormats();if(!S.formats._video)S.formats._video={lengths:'15s, 30s'};if(S.landing==null)S.landing='https://example.com/';if(S.name===EX_NAME&&S.start==='2027-03-01')S.start='2026-12-01';if(!S.copy)S.copy=exampleCopy();if(S.copy.eyebrow==null&&S.copy.src===EX_NAME)S.copy.eyebrow=exampleCopy().eyebrow;if(S.copy.src==null&&S.name===EX_NAME)S.copy.src=S.name;
 if(!S.refreshMo){S.refresh={lean:1,standard:2,full:3};S.refreshMo=true}
 // The example plan ships with a sample UTM tracker (same columns as the tracker template) for its four channels
-const EX_TRK=[['Brand Search','google','cpc','fy26q4_na_brand_spend-platform'],['NB - Category','google','cpc','fy26q4_na_nb_spend-management'],['NB - Competitor Conquest','google','cpc','fy26q4_na_nb_competitor'],
- ['PMax - Demo Requests','google','cpc','fy26q4_na_pmax_demo'],['Display - Remarketing','google','display','fy26q4_na_remarketing_site-visitors'],
- ['LinkedIn ABM - Mid-Market','linkedin','paid_social','fy26q4_na_abm_mid-market-pipeline'],['Lead Gen - Gated Report','linkedin','paid_social','fy26q4_na_lead-gen_gated-report'],['Retargeting - Site Visitors','linkedin','paid_social','fy26q4_na_retargeting_site-visitors'],['Webinars - Close & Budgeting','linkedin','paid_social','fy26q4_na_webinar_close-budgeting'],
- ['Reddit - Founder Communities','reddit','paid_social','fy26q4_na_community_founders']].map(([campaign,utm_source,utm_medium,utm_campaign])=>({campaign,utm_source,utm_medium,utm_campaign,utm_content:'',landing_page:''}));
+const EX_TRK=[['Brand Search','google','cpc','mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_spend-platform_x_x'],['NB - Category','google','cpc','mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_spend-management_x_x'],['NB - Competitor Conquest','google','cpc','mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_competitor_x_x'],
+ ['PMax - Demo Requests','google','cpc','mkt_dd_all_amer_us_en_pu_dsp-pmax_acq_pr-rt_2026-12_demo_x_x'],['Display - Remarketing','google','display','mkt_dd_all_amer_us_en_co_dsp-gg_acq_w-rt_2026-12_site-visitors_x_x'],
+ ['LinkedIn ABM - Mid-Market','linkedin','paid_social','mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_mid-market-pipeline_x_x'],['Lead Gen - Gated Report','linkedin','paid_social','mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_gated-report_x_x'],['Retargeting - Site Visitors','linkedin','paid_social','mkt_abm_all_amer_us_en_pu_soc-li_acq_w-rt_2026-12_site-visitors_x_x'],['Webinars - Close & Budgeting','linkedin','paid_social','mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_close-budgeting_x_x'],
+ ['Reddit - Founder Communities','reddit','paid_social','mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_founders_x_x']].map(([campaign,utm_source,utm_medium,utm_campaign])=>({campaign,utm_source,utm_medium,utm_campaign,utm_content:'',landing_page:''}));
 let EX_MIGRATED=false;if(S.name===EX_NAME&&!S.exCh5&&S.channels){CH.forEach(c=>{if(!S.channels[c.id])S.channels[c.id]={on:false,weight:c.weight}});Object.keys(S.channels).forEach(k=>{S.channels[k].on=EX_CH.includes(k)});S.exCh4=S.exCh5=true;EX_MIGRATED=true}
-if(S.name===EX_NAME&&!S.exTrk){S.naming=S.naming||{on:false,fyStart:1,region:'na'};S.naming.trk=EX_TRK;S.naming.trkFrom='the sample tracker';S.exTrk=true;EX_MIGRATED=true}
+if(S.name===EX_NAME&&S.exTrk!==2){S.naming=S.naming||{on:false,fyStart:1,region:'na'};S.naming.trk=EX_TRK;S.naming.trkFrom='the sample tracker';S.exTrk=2;EX_MIGRATED=true}
 if(S.name===EX_NAME&&!S.exOne){const X=exampleState();S.initiatives=X.initiatives;S.moments=X.moments;S.exOne=true;EX_MIGRATED=true}
 let UI={tier:1,tab:'summary',group:'channel',mvp:'master'};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(LSKEY+'-ui')||'{}'))}catch(e){}
@@ -297,7 +297,7 @@ function unitsFor(p,m){const a=typeof p.units==='function'?p.units(m):p.units;re
 function rateOf(p){const r=S.rates[p.id];return r!=null&&r!==''&&!isNaN(r)?+r:p.rate}
 // placements map to the initiative whose funnel stage matches theirs (falls back to the library's suggestion, then the first)
 
-// UTM naming convention (matches the UTM taxonomy tracker): fy27q4_region_program_product
+// UTM names come from the uploaded UTM tracker (the template builds funding_bu_sku_region_country_language_funnel_channel-platform_type_targeting_yyyy-mm_specifics_costcenter_initiative)
 const NM=()=>S.naming||(S.naming={on:true,fyStart:1,region:'na'});
 // The old naming-convention builder is retired: utm_campaign now comes from the uploaded UTM tracker
 const nmOn=()=>false;
@@ -321,7 +321,7 @@ function parseTrk(text){const lines=String(text||'').replace(/\r/g,'').split('\n
  const d=lines[0].includes('\t')?'\t':',',split=x=>{if(d==='\t')return x.split('\t');const o=[];let c='',q=false;for(const ch of x){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
  const hd=split(lines[0]).map(x=>x.trim().toLowerCase().replace(/\s+/g,'_'));if(!hd.includes('utm_source')||!hd.includes('utm_campaign'))return null;
  const rows=lines.slice(1).map(x=>{const v=split(x),o={};hd.forEach((k,i)=>o[k]=(v[i]||'').trim());return o}).filter(o=>o.utm_source&&o.utm_campaign)
-  .map(o=>({campaign:o.campaign||o.campaign_name||'',utm_source:o.utm_source.toLowerCase(),utm_medium:(o.utm_medium||'').toLowerCase(),utm_campaign:o.utm_campaign,utm_content:o.utm_content||'',landing_page:o.landing_page||''}));
+  .map(o=>({campaign:o.campaign||o.campaign_name||'',utm_source:o.utm_source.toLowerCase(),utm_medium:(o.utm_medium||'').toLowerCase(),utm_campaign:o.utm_campaign,utm_content:o.utm_content||'',landing_page:o.landing_page||o.site_url||'',sfcid:o.sfdc_campaign_id||o.sfcid||'',sflsa:o.sflsa||''}));
  return rows.length?rows:null}
 const trkRows=()=>NM().trk||[];
 const TRK_STOP=new Set(['with','from','into','your','that','this','ads','and','the','for','site','paid']);
@@ -537,9 +537,9 @@ function utmTable(R){
  const TR=trafficOf(),days=Math.max(1,(parseD(S.end)-parseD(S.start))/864e5+1),yymm=String(S.start||'').slice(0,7);
  const idByKey=Object.fromEntries(R.masters.map(m=>[m.key,m])),TP=testPlan(R);
  const hasTrk=trkRows().length>0;
- const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id),tk=trkFor(l);const camp=FX.utm_campaign||(tk&&tk.utm_campaign)||(hasTrk?'':camp0),src=FX.utm_source||(tk&&tk.utm_source)||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(tk&&tk.utm_medium)||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||(tk&&tk.utm_content?slugU(tk.utm_content):'')||slugU(l.id+'_'+l.p.id),term=FX.utm_term||slugU(l.m.id+'_'+l.lang);
+ const rows=R.lines.map(l=>{const tt=testOfLine(TP,l.id),tk=trkFor(l);const camp=FX.utm_campaign||(tk&&tk.utm_campaign)||(hasTrk?'':camp0),src=FX.utm_source||(tk&&tk.utm_source)||UTM_SRC[l.c.id]||slugU(l.channel),med=FX.utm_medium||(tk&&tk.utm_medium)||(TR.med==='cpc'&&!/^Flat$/.test(l.p.buy)?'cpc':UNITS[l.units[0]].medium),cont=FX.utm_content||(tk&&tk.utm_content?tk.utm_content.trim().toLowerCase().replace(/\s+/g,'-'):'')||slugU(l.id+'_'+l.p.id),term=FX.utm_term||(tk?'':slugU(l.m.id+'_'+l.lang));
   const lp=tk&&tk.landing_page?(/^https?:/i.test(tk.landing_page)?tk.landing_page:'https://'+tk.landing_page.replace(/^\/+/,'')):base;
-  const q=`utm_source=${encodeURIComponent(src)}&utm_medium=${encodeURIComponent(med)}&utm_campaign=${encodeURIComponent(camp)}&utm_content=${encodeURIComponent(cont)}&utm_term=${encodeURIComponent(term)}`+B.extra.map(([k,v])=>'&'+encodeURIComponent(k)+'='+encodeURIComponent(v)).join('');
+  const ec=v=>encodeURIComponent(v).replace(/%3A/gi,':');const q=`utm_source=${ec(src)}&utm_medium=${ec(med)}&utm_campaign=${ec(camp)}&utm_content=${ec(cont)}`+(term?`&utm_term=${ec(term)}`:'')+(tk&&tk.sfcid?`&sfcid=${ec(tk.sfcid)}`:'')+(tk&&tk.sflsa?`&sflsa=${ec(tk.sflsa)}`:'')+B.extra.map(([k,v])=>'&'+encodeURIComponent(k)+'='+encodeURIComponent(v)).join('');
   const lim={};l.units.forEach(u=>{const L=LIMS[u]||{};for(const k in L)lim[k]=Math.min(lim[k]??1e9,L[k])});
   const lm=l.bomIds.map(id=>R.masters.find(m=>m.id===id)).filter(m=>m&&m.ad.rows.length),oi=lm[0];
   const cu=l.units.find(u=>(LIMS[u]||{}).b||(LIMS[u]||{}).h)||l.units[0],pa=platformAd(cu,{ini:Math.max(0,iniIdx(l.p)),concepts:l.concepts,langs:[l.lang]});

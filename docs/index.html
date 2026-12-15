@@ -448,7 +448,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           <div class="note">Upload the sheet your team builds links from. Every live URL is matched to it by platform and campaign, and the tracker's values win over guesses.</div>
           <div class="tmpl"><div><b>1. Fill in the UTM template</b><span class="note">Google Sheet with pulldowns for source, medium, fiscal year, quarter and region. It builds utm_campaign and the tracking URL for you.</span></div><a class="btn sm dark" href="https://docs.google.com/spreadsheets/d/1sMrQ85_oa0Eun2Swjn7gl6NgKkU0iMigCXuqIIIQw4o/copy" target="_blank" rel="noopener">Make a copy ↗</a></div>
           <div class="note step2"><b>2. Download it as CSV</b> (File → Download → CSV from the UTM tracker tab) and drop it below.</div>
-          <label class="drop" for="trk-file"><input type="file" id="trk-file" accept=".csv,.tsv,.txt,text/csv"><b>Drop your UTM tracker (CSV)</b><span class="note" id="trk-note">Columns: campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page</span></label>
+          <label class="drop" for="trk-file"><input type="file" id="trk-file" accept=".csv,.tsv,.txt,text/csv"><b>Drop your UTM tracker (CSV)</b><span class="note" id="trk-note">Columns from the UTM template: utm_source, utm_medium, utm_campaign, utm_content, landing_page (campaign optional)</span></label>
           <details class="paste"><summary class="note">…or paste rows from Google Sheets</summary>
             <textarea id="trk-paste" rows="4" spellcheck="false" placeholder="campaign	utm_source	utm_medium	utm_campaign	utm_content	landing_page"></textarea>
             <div class="btns"><button class="btn sm dark" id="trk-apply">Use pasted rows</button><button class="btn sm" id="trk-template">Copy template</button><button class="btn sm" id="trk-reset">Back to sample</button></div>
@@ -460,9 +460,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <summary>Naming rules <span class="hint">editable</span></summary>
         <div class="sec">
           <div class="rules" id="rules"></div>
-          <label class="f" for="r-pattern">utm_campaign pattern <span class="faint">regex</span><input type="text" id="r-pattern" spellcheck="false"></label>
-          <div class="note" id="r-pattern-ex"></div>
-          <div class="note">Values are lowercased, spaces become <b>_</b>, and anything outside a–z, 0–9, _ . - is stripped. A rules CSV (<code>parameter,allowed_values</code>) can be dropped in the tracker box too.</div>
+          <label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="r-naming" checked style="width:auto"> Check the naming convention position by position</label>
+          <div class="note" id="r-naming-ex"></div>
+          <div class="note">Values are lowercased, spaces become <b>_</b>, and anything outside a–z, 0–9, _ . : - is stripped. A rules CSV (<code>parameter,allowed_values</code>) can be dropped in the tracker box too.</div>
         </div>
       </details>
       <details open>
@@ -1039,7 +1039,7 @@ $('#send').onclick=()=>{
 // run health (mock of output/run_health.json)
 const INC=[
  {src:'Reddit Ads',step:'Validate',what:`Reported $0 spend for ${SHORT(ADD(WK_B,-2))} and ${ADD(WK_B,-1).getDate()} while both campaigns show as active.`,auto:'Report ran; Reddit is marked as incomplete for those days.',fix:'Check billing in Reddit Ads. A declined card pauses delivery without pausing the campaigns.',st:'na'},
- {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign fy27q4_na_webinr_ai-agents, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'}
+ {src:'Salesforce',step:'Join',what:'9 new opportunities have utm_campaign mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-agents-webinr_x_x, which matches no ad campaign.',auto:'Pipeline for them is counted as unattributed.',fix:'Correct the typo in the webinar links (webinr → webinar) and check the UTM audit tab.',st:'na'}
 ];
 const HLAB={fx:['Recovered in run','g'],na:['Needs attention','fl'],done:['Resolved','g']};
 function renderHealth(){
@@ -1065,34 +1065,53 @@ showCheer();$('#cheer-new').onclick=nextCheer;$('#spider').onclick=nextCheer;
 // ---- UTM audit: same rules as reporter/utm_audit.py, plus the approved tracker, landing page checks and spend ----
 (()=>{
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const PATTERN0='fy\\d{2}q[1-4]_(na|emea|apac|global)_[a-z0-9-]+(_[a-z0-9-]+)*';
+// Naming convention, the same one the UTM tracker template builds (and settings.yaml campaign_naming / content_naming).
+// Each position is one field; "a-b" is two fields joined by a hyphen; "x" means not applicable.
+const NAMING0={on:true,
+  camp:{fields:['funding_source','business_unit','sku','region','country','language','funnel','channel-platform','type','targeting','yyyy-mm','specifics','cost_center','initiative'],
+    values:{business_unit:["dd", "abm"],region:["amer", "emea", "apac", "latam", "dach", "global"],language:["en", "zh", "fr", "de", "ja", "ko", "es", "pt"],funnel:["aw", "co", "pu"],channel:["dsp", "soc", "ntv", "sem", "spv", "vid"],platform:["gg", "pmax", "ds", "yt", "bn", "li", "fb", "rd", "dv", "6s", "g2", "tr", "db", "tw", "sc", "td"],targeting:["br-pr", "br-rt", "br-rlsa", "l-rt", "nb-pr", "nb-rt", "nb-rlsa", "pr", "pr-rt", "rt", "w-rt", "tal", "tal-11", "tal-1f", "tal-1m", "ev-list", "lg-pred", "lg-rt", "lg-acc"]}},
+  cont:{fields:['content_type','creative_type','image_and_size','segment','copy_variation','device','region','funnel'],
+    values:{creative_type:["s-sgl", "s-car", "s-img", "d-img", "html5", "gif", "vid-6", "vid-10", "vid-15", "vid-30", "yt-vid", "doc-ad", "cva", "msg-ad", "txt", "d-txt", "native-dsp"],device:["all", "ctv", "des", "mob", "tab"],region:["amer", "emea", "apac", "latam", "dach", "global"],funnel:["aw", "co", "pu"]}}};
 const TAX={
   required:['utm_source','utm_medium','utm_campaign'], optional:['utm_id','utm_content','utm_term'],
   sources:{google_ads:['google'],linkedin:['linkedin'],meta:['meta','facebook','instagram'],dv360:['dv360'],reddit:['reddit']},
   mediums:{google_ads:['cpc','paid_search'],linkedin:['paid_social'],meta:['paid_social'],dv360:['display','video'],reddit:['paid_social']},
   synonyms:{utm_source:{dbm:'dv360',display_video_360:'dv360','reddit.com':'reddit',fb:'facebook','facebook.com':'facebook',ig:'instagram',adwords:'google',google_ads:'google',googleads:'google',li:'linkedin','lnkd.in':'linkedin','linkedin.com':'linkedin'},
             utm_medium:{paidsocial:'paid_social','paid-social':'paid_social',social_paid:'paid_social','social-paid':'paid_social',ppc:'cpc',paid_search:'cpc',paidsearch:'cpc',programmatic:'display',banner:'display',olv:'video'}},
-  paid:['paid_social','paidsocial','paid','cpc','ppc','sponsored','display','video','programmatic'], pattern:PATTERN0
+  paid:['paid_social','paidsocial','paid','cpc','ppc','sponsored','display','video','programmatic'], naming:JSON.parse(JSON.stringify(NAMING0))
 };
 const KNOWN=[...new Set([...TAX.required,...TAX.optional])];
 const PL={google_ads:'Google Ads',linkedin:'LinkedIn',meta:'Meta',dv360:'DV360',reddit:'Reddit'}, PC={google_ads:'g',linkedin:'l',meta:'m',dv360:'d',reddit:'r'};
 const OWN={google_ads:'Paid search',linkedin:'ABM & LinkedIn',meta:'Paid social',dv360:'Programmatic',reddit:'Paid social'};
 
-const LABEL={no_url:'No landing page URL',bad_url:'Not a full URL',http:'http instead of https',key_format:'Uppercase parameter name',misspelled_key:'Misspelled parameter',unknown_key:'Parameter not in taxonomy',duplicate_key:'Parameter repeated',value_format:'Value needs cleaning',empty_value:'Empty value',missing:'Missing required parameter',wrong_source:'Wrong utm_source for the platform',wrong_medium:'Wrong utm_medium for the platform',not_paid:'Would count as organic',campaign_pattern:'Breaks the naming pattern',utm_id_mismatch:'utm_id isn’t the campaign ID',tracker_mismatch:'Differs from the tracker',not_in_tracker:'Campaign not in the tracker',wrong_page:'Different page than approved',macro_name:'Macro sends the raw campaign name',page_404:'Landing page is broken',redirect_drops:'Redirect drops the UTMs'};
-const REVIEW_CODES=['unknown_key','campaign_pattern','no_url','bad_url','not_in_tracker','wrong_page','page_404','redirect_drops'];
+const LABEL={campaign_naming:'utm_campaign doesn’t follow the naming convention',content_naming:'utm_content doesn’t follow the naming convention',no_url:'No landing page URL',bad_url:'Not a full URL',http:'http instead of https',key_format:'Uppercase parameter name',misspelled_key:'Misspelled parameter',unknown_key:'Parameter not in taxonomy',duplicate_key:'Parameter repeated',value_format:'Value needs cleaning',empty_value:'Empty value',missing:'Missing required parameter',wrong_source:'Wrong utm_source for the platform',wrong_medium:'Wrong utm_medium for the platform',not_paid:'Would count as organic',campaign_pattern:'Breaks the naming pattern',utm_id_mismatch:'utm_id isn’t the campaign ID',tracker_mismatch:'Differs from the tracker',not_in_tracker:'Campaign not in the tracker',wrong_page:'Different page than approved',macro_name:'Macro sends the raw campaign name',page_404:'Landing page is broken',redirect_drops:'Redirect drops the UTMs'};
+const REVIEW_CODES=['unknown_key','campaign_naming','content_naming','no_url','bad_url','not_in_tracker','wrong_page','page_404','redirect_drops'];
 const isMacro=v=>/\{\{?[^{}]+\}?\}/.test(v||'');
 function sanitize(k,v){
   if(isMacro(v))return v.trim();
-  let s=v.trim().toLowerCase().replace(/[\s_\-]*\s[\s_\-]*|[_\-]{2,}/g,'_').replace(/[\/\\|+&=?#,;:]+/g,'_').replace(/[^a-z0-9_.\-]/g,'').replace(/_{2,}/g,'_').replace(/^[_.\-]+|[_.\-]+$/g,'');
+  let s=v.trim().toLowerCase().replace(/[\s_\-]*\s[\s_\-]*|[_\-]{2,}/g,'_').replace(/[\/\\|+&=?#,;]+/g,'_').replace(/[^a-z0-9_.:\-]/g,'').replace(/_{2,}/g,'_').replace(/^[_.\-]+|[_.\-]+$/g,'');
   return (TAX.synonyms[k]||{})[s]||s;
 }
 function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 function typo(k){k=k.replace(/[-\s]/g,'_');if(KNOWN.includes(k))return k;let best=null;for(const c of KNOWN){const dd=lev(k,c);if(dd<=2&&Math.abs(c.length-k.length)<=2&&(!best||dd<best[1]))best=[c,dd]}return best&&best[0]}
-const enc=v=>encodeURIComponent(v).replace(/%7B/g,'{').replace(/%7D/g,'}');
+const enc=v=>encodeURIComponent(v).replace(/%7B/g,'{').replace(/%7D/g,'}').replace(/%3A/gi,':');
 function parseQ(q){return q?q.split('&').filter(Boolean).map(p=>{const i=p.indexOf('=');const dec=s=>{try{return decodeURIComponent(s.replace(/\+/g,' '))}catch(e){return s}};return i<0?[dec(p),'']:[dec(p.slice(0,i)),dec(p.slice(i+1))]}):[]}
 function splitUrl(u){const m=/^([a-z][a-z0-9+.\-]*):\/\/([^\/?#]+)([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/i.exec(String(u||'').trim());return m&&{scheme:m[1].toLowerCase(),host:m[2],path:m[3]||'',query:m[4]||'',frag:m[5]}}
 function landing(u){const p=splitUrl(u||'');if(!p){return String(u||'').toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').split(/[?#]/)[0].replace(/\/$/,'')}return p.host.toLowerCase().replace(/^www\./,'')+(p.path.replace(/\/$/,'')||'')}
-const okPattern=v=>!TAX.pattern||(()=>{try{return new RegExp('^(?:'+TAX.pattern+')$').test(v)}catch(e){return true}})();
+function namingIssues(v,spec,label){
+  if(!TAX.naming.on||!v||isMacro(v))return[];
+  const parts=v.split('_'),F=spec.fields;
+  if(parts.length!==F.length)return[`${label} has ${parts.length} parts, the naming convention has ${F.length}`];
+  const out=[];
+  F.forEach((name,i)=>{const names=name.split('-'),part=parts[i];
+    const vals=names.length>1?[part.slice(0,part.indexOf('-')<0?part.length:part.indexOf('-')),part.indexOf('-')<0?null:part.slice(part.indexOf('-')+1)]:[part];
+    if(vals.some(x=>x==null)){out.push(`position ${i+1} (${name}) is '${part}', expected ${name}`);return}
+    names.forEach((n,j)=>{const x=vals[j];if(x==='x')return;
+      if(n==='yyyy'&&!/^20\d{2}$/.test(x))out.push(`position ${i+1} (${name}) year '${x}' isn’t yyyy`);
+      else if(n==='mm'&&!/^(0[1-9]|1[0-2])$/.test(x))out.push(`position ${i+1} (${name}) month '${x}' isn’t mm`);
+      else if(spec.values[n]&&!spec.values[n].includes(x))out.push(`position ${i+1} (${n}) '${x}' isn’t in your list`)})});
+  return out}
+const okPattern=v=>namingIssues(v,TAX.naming.camp,'utm_campaign').length===0;
 
 // Sample landing page checks (the live tool requests each unique page once per run).
 const LP_HEALTH={'box.com/events/ai-agents-live':['page_404','Landing page returns 404: the event page moved, so this spend goes nowhere']};
@@ -1143,8 +1162,9 @@ function check(url,plat,camp,cid,trk,useTrk){
   const pv=before.utm_medium||'';
   if(pv&&!isMacro(pv)&&!TAX.paid.includes(pv))add('not_paid',`utm_medium='${pv}' reads as organic, so its pipeline is left out of paid reporting`,TAX.paid.includes(vals.utm_medium));
   const cv=vals.utm_campaign||'';
-  if(cv&&!isMacro(cv)&&!okPattern(cv))add('campaign_pattern',`utm_campaign='${cv}' doesn’t follow the naming pattern`,false);
-  if(!trk&&/\{\{\s*campaign\.name\s*\}\}/i.test(cv)&&camp&&!okPattern(camp))add('macro_name',`${cv} sends '${camp}' as typed, which breaks the naming pattern`,false);
+  namingIssues(cv,TAX.naming.camp,'utm_campaign').forEach(m=>add('campaign_naming',m,false));
+  namingIssues(vals.utm_content||'',TAX.naming.cont,'utm_content').forEach(m=>add('content_naming',m,false));
+  if(!trk&&/\{\{\s*campaign\.name\s*\}\}/i.test(cv)&&camp&&!okPattern(camp))add('macro_name',`${cv} sends '${camp}' as typed, which breaks the naming convention`,false);
   const uid=vals.utm_id||'';if(uid&&!isMacro(uid)&&cid&&uid!==String(cid)){add('utm_id_mismatch',`utm_id='${uid}' but the campaign ID is ${cid}`,true);put('utm_id',String(cid))}
   const h=LP_HEALTH[landing(url)];if(h)add(h[0],h[1],false);
   const ord=k=>{const i=KNOWN.indexOf(k);return i<0?99:i};
@@ -1158,44 +1178,44 @@ const withSuffix=(u,s)=>{s=(s||'').trim().replace(/^[?&]+/,'');if(!u||!s)return 
 const B='https://www.box.com', G=c=>`utm_source=google&utm_medium=cpc&utm_campaign=${c}&utm_id={campaignid}`;
 const AD=(p,cid,c,id,n,st,url,spend,suf='',lvl='',nw=false)=>({p,cid,c,id,n,st,url,spend,suf,lvl,nw});
 const SAMPLE=[
- ...[1,2,3,4].map(i=>AD('google_ads','2101','Brand - Box','g'+i,'RSA brand '+i,'ENABLED',B+'/home',4600,G('fy27q4_na_brand'),'campaign')),
- ...['Content management','Content management','Secure file sharing'].map((g,i)=>AD('google_ads','2102','NB - Content Cloud','g1'+i,`RSA ${g.toLowerCase()} ${i+1}`,'ENABLED',B+'/platform',2900,G('fy27q4_na_nb-content-cloud'),'campaign')),
+ ...[1,2,3,4].map(i=>AD('google_ads','2101','Brand - Box','g'+i,'RSA brand '+i,'ENABLED',B+'/home',4600,G('mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_brand_x_x'),'campaign')),
+ ...['Content management','Content management','Secure file sharing'].map((g,i)=>AD('google_ads','2102','NB - Content Cloud','g1'+i,`RSA ${g.toLowerCase()} ${i+1}`,'ENABLED',B+'/platform',2900,G('mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_content-cloud_x_x'),'campaign')),
  AD('google_ads','2102','NB - Content Cloud','g14','RSA enterprise file sync','ENABLED',B+'/platform',300,'utm_source=Google&utm_medium=CPC&utm_campaign=NB Content Cloud','ad',true),
- ...[1,2].map(i=>AD('google_ads','2103','NB - Competitor SharePoint','g2'+i,'RSA vs SharePoint '+i,'ENABLED',B+'/compare/box-vs-sharepoint',3300,G('fy27q4_na_nb-competitor_sharepoint'),'campaign')),
- ...['Box AI - IT leaders','Box AI - Ops leaders'].map((g,i)=>AD('google_ads','2104','PMax - Box AI Trial','ag'+i,'Asset group: '+g,'ENABLED',B+'/ai',5200,G('fy27q4_na_pmax_box-ai-trial'),'campaign')),
- ...[1,2,3,4,5,6].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv&utm_content=case-study-${i}`,3100)),
- AD('linkedin','5305','Conversation Ads _test-t01','l51','Conversation ad: FinServ CFO','ACTIVE',B+'/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv_test-t01&utm_content=conversation-ad',2160),
- ...[1,2,3].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE',`https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_global_box-ai_thought-leadership&utm_content=ceo-post-${i}`,1000)),
- AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',300),
- AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l32','AI readiness guide, document ad','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_lead-gen_ai-readiness-ebook',2200),
- ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_webinar_ai-agents-live',200)),
- ...[1,2].map(i=>AD('meta','9401','Retargeting - Pricing Visitors','m1'+i,'Plans comparison '+i,'ACTIVE',B+'/pricing',1600,'utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q4_na_retargeting_pricing','ad URL parameters')),
- ...[1,2,3].map(i=>AD('meta','9402','Prospecting - Box Sign','m2'+i,'Box Sign video '+i,'ACTIVE',B+'/esignature',600,'utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q4_na_prospecting_box-sign','ad URL parameters')),
- AD('meta','9403','Box AI - Lookalike','m31','Box AI agents reel','ACTIVE',B+'/ai',2400,'utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q4_na_box-ai_lookalike','ad URL parameters'),
- ...[1,2].map(i=>AD('dv360','7501','Programmatic - F500 ABM Display','d1'+i,`ABM display ${i===1?'300x250':'728x90'}`,'ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_campaign=fy27q4_na_programmatic_f500-abm',2700)),
- AD('dv360','7501','Programmatic - F500 ABM Display','d13','ABM display 160x600','ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_content=160x600&utm_campaign=fy27q4_na_programmatic_f500-abm',800,'','',true),
- AD('dv360','7502','CTV - Box AI Brand','d21','Box AI 30s spot','ACTIVE',B+'/ai?utm_source=dv360&utm_medium=video&utm_campaign=fy27q4_na_ctv_box-ai-brand',6100),
- ...[1,2,3].map(i=>AD('reddit','8601','Reddit - r/sysadmin Box AI','r1'+i,'Promoted post: AI agents for IT '+i,'ACTIVE',B+`/ai?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_sysadmin-box-ai&utm_content=post-${i}`,500)),
- AD('reddit','8602','Reddit - r/ITManagers Shield','r21','Promoted post: ransomware playbook','ACTIVE',B+'/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q4_na_reddit_itmanagers-shield',1100,'','',true)
+ ...[1,2].map(i=>AD('google_ads','2103','NB - Competitor SharePoint','g2'+i,'RSA vs SharePoint '+i,'ENABLED',B+'/compare/box-vs-sharepoint',3300,G('mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_competitor-sharepoint_x_x'),'campaign')),
+ ...['Box AI - IT leaders','Box AI - Ops leaders'].map((g,i)=>AD('google_ads','2104','PMax - Box AI Trial','ag'+i,'Asset group: '+g,'ENABLED',B+'/ai',5200,G('mkt_dd_all_amer_us_en_pu_dsp-pmax_acq_pr-rt_2026-12_box-ai-trial_x_x'),'campaign')),
+ ...[1,2,3,4,5,6].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_f500-finserv_x_x&utm_content=g-cs_s-sgl_nm:finserv-case-study-${i}-sz:1200x628_f500-finserv_a_all_amer_co`,3100)),
+ AD('linkedin','5305','Conversation Ads _test-t01','l51','Conversation ad: FinServ CFO','ACTIVE',B+'/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_f500-finserv_x_test-t01&utm_content=g-report_cva_nm:cfo-convo-sz:x_f500-finserv_a_all_amer_co',2160),
+ ...[1,2,3].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE',`https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_global_x_en_aw_soc-li_acq_pr_2026-12_box-ai-thought-leadership_x_x&utm_content=ungated_s-sgl_nm:ceo-post-${i}-sz:1200x628_it-leaders_a_all_global_aw`,1000)),
+ AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-readiness-ebook_x_x',300),
+ AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l32','AI readiness guide, document ad','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-readiness-ebook_x_x',2200),
+ ...[1,2].map(i=>AD('linkedin','5304','Webinar - AI Agents Live','l4'+i,'Speaker card '+i,'ACTIVE',B+'/events/ai-agents-live?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-agents-live_x_x',200)),
+ ...[1,2].map(i=>AD('meta','9401','Retargeting - Pricing Visitors','m1'+i,'Plans comparison '+i,'ACTIVE',B+'/pricing',1600,'utm_source=meta&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-12_pricing_x_x','ad URL parameters')),
+ ...[1,2,3].map(i=>AD('meta','9402','Prospecting - Box Sign','m2'+i,'Box Sign video '+i,'ACTIVE',B+'/esignature',600,'utm_source=meta&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_box-sign_x_x','ad URL parameters')),
+ AD('meta','9403','Box AI - Lookalike','m31','Box AI agents reel','ACTIVE',B+'/ai',2400,'utm_source=meta&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_box-ai-lookalike_x_x','ad URL parameters'),
+ ...[1,2].map(i=>AD('dv360','7501','Programmatic - F500 ABM Display','d1'+i,`ABM display ${i===1?'300x250':'728x90'}`,'ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_campaign=mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_f500-abm_x_x',2700)),
+ AD('dv360','7501','Programmatic - F500 ABM Display','d13','ABM display 160x600','ACTIVE',B+'/enterprise?utm_source=dv360&utm_medium=display&utm_content=ungated_html5_nm:abm-display-sz:160x600_f500_a_all_amer_aw&utm_campaign=mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_f500-abm_x_x',800,'','',true),
+ AD('dv360','7502','CTV - Box AI Brand','d21','Box AI 30s spot','ACTIVE',B+'/ai?utm_source=dv360&utm_medium=video&utm_campaign=mkt_dd_all_amer_us_en_aw_vid-dv_acq_pr_2026-12_box-ai-brand_x_x',6100),
+ ...[1,2,3].map(i=>AD('reddit','8601','Reddit - r/sysadmin Box AI','r1'+i,'Promoted post: AI agents for IT '+i,'ACTIVE',B+`/ai?utm_source=reddit&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_sysadmin-box-ai_x_x&utm_content=ungated_s-img_nm:ai-agents-post-${i}-sz:1080x1080_sysadmin_a_all_amer_co`,500)),
+ AD('reddit','8602','Reddit - r/ITManagers Shield','r21','Promoted post: ransomware playbook','ACTIVE',B+'/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_itmanagers-shield_x_x',1100,'','',true)
 ];
 const TRK_SAMPLE=`campaign,utm_source,utm_medium,utm_campaign,utm_content,landing_page
-Brand - Box,google,cpc,fy27q4_na_brand,,box.com/home
-NB - Content Cloud,google,cpc,fy27q4_na_nb-content-cloud,,box.com/platform
-NB - Competitor SharePoint,google,cpc,fy27q4_na_nb-competitor_sharepoint,,box.com/compare/box-vs-sharepoint
-PMax - Box AI Trial,google,cpc,fy27q4_na_pmax_box-ai-trial,,box.com/ai
-ABM - F500 Financial Services,linkedin,paid_social,fy27q4_na_abm_f500-finserv,,box.com/industries/financial-services
-Conversation Ads _test-t01,linkedin,paid_social,fy27q4_na_abm_f500-finserv_test-t01,,box.com/industries/financial-services
-ABM - Healthcare Payers,linkedin,paid_social,fy27q4_na_abm_healthcare-payers,,box.com/industries/healthcare
-Box AI - Thought Leadership,linkedin,paid_social,fy27q4_global_box-ai_thought-leadership,,blog.box.com/box-ai-agents-enterprise
-Lead Gen - AI Readiness Ebook,linkedin,paid_social,fy27q4_na_lead-gen_ai-readiness-ebook,,box.com/resources/ai-readiness-guide
-Webinar - AI Agents Live,linkedin,paid_social,fy27q4_na_webinar_ai-agents-live,,box.com/events/ai-agents-live
-Retargeting - Pricing Visitors,meta,paid_social,fy27q4_na_retargeting_pricing,,box.com/pricing
-Prospecting - Box Sign,meta,paid_social,fy27q4_na_prospecting_box-sign,,box.com/esignature
-Box AI - Lookalike,meta,paid_social,fy27q4_na_box-ai_lookalike,,box.com/ai
-Programmatic - F500 ABM Display,dv360,display,fy27q4_na_programmatic_f500-abm,,box.com/enterprise
-CTV - Box AI Brand,dv360,video,fy27q4_na_ctv_box-ai-brand,,box.com/ai
-Reddit - r/sysadmin Box AI,reddit,paid_social,fy27q4_na_reddit_sysadmin-box-ai,,box.com/ai
-Reddit - r/ITManagers Shield,reddit,paid_social,fy27q4_na_reddit_itmanagers-shield,,box.com/shield`;
+Brand - Box,google,cpc,mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-12_brand_x_x,,box.com/home
+NB - Content Cloud,google,cpc,mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_content-cloud_x_x,,box.com/platform
+NB - Competitor SharePoint,google,cpc,mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-12_competitor-sharepoint_x_x,,box.com/compare/box-vs-sharepoint
+PMax - Box AI Trial,google,cpc,mkt_dd_all_amer_us_en_pu_dsp-pmax_acq_pr-rt_2026-12_box-ai-trial_x_x,,box.com/ai
+ABM - F500 Financial Services,linkedin,paid_social,mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_f500-finserv_x_x,,box.com/industries/financial-services
+Conversation Ads _test-t01,linkedin,paid_social,mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_f500-finserv_x_test-t01,,box.com/industries/financial-services
+ABM - Healthcare Payers,linkedin,paid_social,mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_healthcare-payers_x_x,,box.com/industries/healthcare
+Box AI - Thought Leadership,linkedin,paid_social,mkt_dd_all_global_x_en_aw_soc-li_acq_pr_2026-12_box-ai-thought-leadership_x_x,,blog.box.com/box-ai-agents-enterprise
+Lead Gen - AI Readiness Ebook,linkedin,paid_social,mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-readiness-ebook_x_x,,box.com/resources/ai-readiness-guide
+Webinar - AI Agents Live,linkedin,paid_social,mkt_dd_all_amer_us_en_co_soc-li_acq_pr_2026-12_ai-agents-live_x_x,,box.com/events/ai-agents-live
+Retargeting - Pricing Visitors,meta,paid_social,mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-12_pricing_x_x,,box.com/pricing
+Prospecting - Box Sign,meta,paid_social,mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_box-sign_x_x,,box.com/esignature
+Box AI - Lookalike,meta,paid_social,mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-12_box-ai-lookalike_x_x,,box.com/ai
+Programmatic - F500 ABM Display,dv360,display,mkt_abm_all_amer_us_en_aw_dsp-dv_acq_tal_2026-12_f500-abm_x_x,,box.com/enterprise
+CTV - Box AI Brand,dv360,video,mkt_dd_all_amer_us_en_aw_vid-dv_acq_pr_2026-12_box-ai-brand_x_x,,box.com/ai
+Reddit - r/sysadmin Box AI,reddit,paid_social,mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_sysadmin-box-ai_x_x,,box.com/ai
+Reddit - r/ITManagers Shield,reddit,paid_social,mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-12_itmanagers-shield_x_x,,box.com/shield`;
 const HISTORY=[81,83,82,85,86]; // compliance % for the 5 earlier weekly scans (sample)
 
 // ---- tracker parsing ----
@@ -1210,20 +1230,20 @@ function parseCsv(text){
 const normPlat=s=>{s=String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');return s.startsWith('google')||s==='adwords'?'google_ads':s.startsWith('linked')?'linkedin':['meta','facebook','fb','instagram'].includes(s)?'meta':s.startsWith('dv')||s.startsWith('displayvideo')?'dv360':s.startsWith('reddit')?'reddit':s};
 // No platform column: the platform comes from utm_source (taxonomy first, then common names)
 const srcPlat=v=>{v=String(v||'').trim().toLowerCase();if(!v)return '';for(const k in TAX.sources)if(TAX.sources[k].includes(v))return k;return v==='youtube'?'google_ads':normPlat(v)};
-let TRACKER=[], TRK_NAME='Sample tracker (Box, FY27 Q4)';
+let TRACKER=[], TRK_NAME='Sample tracker (Box, Dec 2026)';
 function loadTracker(text,name){
   const rows=parseCsv(text);if(rows.length<2)throw new Error('empty');
   const h=rows[0].map(x=>x.trim().toLowerCase().replace(/\s+/g,'_'));
   if(h.includes('parameter')){ // rules CSV: platform,parameter,allowed_values
     for(const r of rows.slice(1)){const o=Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()]));const pl=normPlat(o.platform),vals=(o.allowed_values||'').split(/[|;,]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
-      if(o.parameter==='utm_source'&&PL[pl])TAX.sources[pl]=vals;else if(o.parameter==='utm_medium'&&PL[pl])TAX.mediums[pl]=vals;else if(/pattern/.test(o.parameter))TAX.pattern=o.allowed_values}
+      if(o.parameter==='utm_source'&&PL[pl])TAX.sources[pl]=vals;else if(o.parameter==='utm_medium'&&PL[pl])TAX.mediums[pl]=vals;}
     renderRules();return 'rules';
   }
   const col=k=>{const e=h.indexOf(k);return e>=0?e:h.findIndex(x=>(k.startsWith('utm_')&&x===k.replace('utm_','')&&!h.includes('campaign'))||(k==='campaign'&&x==='campaign_name')||(k==='landing_page'&&(x==='url'||x==='destination_url')))};
   const idx=Object.fromEntries(['platform','campaign','utm_source','utm_medium','utm_campaign','utm_content','landing_page'].map(k=>[k,col(k)]));
-  if(idx.campaign<0||idx.utm_campaign<0)throw new Error('needs campaign and utm_campaign columns');
+  if(idx.utm_campaign<0)throw new Error('needs a utm_campaign column');
   TRACKER=rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=idx[k]<0?'':(r[idx[k]]||'').trim();o.platform=o.platform?normPlat(o.platform):srcPlat(o.utm_source);
-    for(const k of ['utm_source','utm_medium','utm_campaign','utm_content'])o[k]=o[k]?sanitize(k,o[k]):'';return o}).filter(o=>o.campaign);
+    for(const k of ['utm_source','utm_medium','utm_campaign','utm_content'])o[k]=o[k]?sanitize(k,o[k]):'';if(!o.campaign)o.campaign=o.utm_campaign;return o}).filter(o=>o.campaign);
   TRK_NAME=name;return 'tracker';
 }
 const trkFor=(p,c)=>TRACKER.find(t=>(!t.platform||t.platform===p)&&t.campaign.toLowerCase()===String(c).toLowerCase());
@@ -1327,8 +1347,8 @@ function tester(){
 }
 function renderRules(){
   $('#rules').innerHTML='<b>Platform</b><b>utm_source</b><b>utm_medium</b>'+Object.keys(PL).map(p=>`<span>${PL[p]}</span><input type="text" data-r="sources" data-p="${p}" value="${esc(TAX.sources[p].join(', '))}" aria-label="${PL[p]} utm_source"><input type="text" data-r="mediums" data-p="${p}" value="${esc(TAX.mediums[p].join(', '))}" aria-label="${PL[p]} utm_medium">`).join('');
-  $('#r-pattern').value=TAX.pattern;
-  $('#r-pattern-ex').textContent=TAX.pattern?'Example that passes: fy27q4_na_abm_f500-finserv (fiscal quarter, region, program, detail)':'No pattern: any clean value passes.';
+  $('#r-naming').checked=TAX.naming.on;
+  $('#r-naming-ex').innerHTML=TAX.naming.on?'<b>utm_campaign</b> '+esc(TAX.naming.camp.fields.join('_'))+'<br><b>utm_content</b> '+esc(TAX.naming.cont.fields.join('_').replace('image_and_size','nm:image-sz:size'))+'<br>Codes come from the Lists tab of your UTM template; x means not applicable.':'Naming convention off: any clean value passes.';
 }
 function trkSummary(){
   const n=TRACKER.length, pl=new Set(TRACKER.map(t=>t.platform)).size;
@@ -1344,7 +1364,7 @@ document.querySelectorAll('#utm-group button').forEach(b=>b.onclick=()=>{GROUP=b
 $('#utm-q').addEventListener('input',render);
 ['#t-plat','#t-camp','#t-url'].forEach(id=>$(id).addEventListener('input',tester));
 $('#rules').addEventListener('change',e=>{const i=e.target.closest('input[data-r]');if(!i)return;TAX[i.dataset.r][i.dataset.p]=i.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);rebuild()});
-$('#r-pattern').addEventListener('change',()=>{TAX.pattern=$('#r-pattern').value.trim();renderRules();rebuild()});
+$('#r-naming').addEventListener('change',()=>{TAX.naming.on=$('#r-naming').checked;renderRules();rebuild()});
 $('#utm-rescan').onclick=()=>toast('Re-scan queued: every ad’s URL and landing page is checked again (mockup)');
 $('#utm-export').onclick=()=>{
   const rows=ROWS.filter(r=>r.status!=='pass'),q=s=>'"'+String(s).replace(/"/g,'""')+'"';
@@ -1354,7 +1374,7 @@ function useTracker(text,name){try{const kind=loadTracker(text,name);rebuild();$
 $('#trk-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>useTracker(String(rd.result),f.name);rd.readAsText(f)};
 $('#trk-apply').onclick=()=>{const t=$('#trk-paste').value.trim();if(t)useTracker(t,'Pasted rows')};
 $('#trk-template').onclick=()=>copy(TRK_SAMPLE.split('\n').slice(0,3).join('\n'),'Template copied: paste it into a new sheet');
-$('#trk-reset').onclick=()=>{TAX.pattern=PATTERN0;loadTracker(TRK_SAMPLE,'Sample tracker (Box, FY27 Q4)');renderRules();rebuild();$('#trk-note').textContent='Columns: campaign, utm_source, utm_medium, utm_campaign, utm_content, landing_page'};
+$('#trk-reset').onclick=()=>{TAX.naming=JSON.parse(JSON.stringify(NAMING0));loadTracker(TRK_SAMPLE,'Sample tracker (Box, Dec 2026)');renderRules();rebuild();$('#trk-note').textContent='Columns from the UTM template: utm_source, utm_medium, utm_campaign, utm_content, landing_page (campaign optional)'};
 $('#utm-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{try{const isJson=/^\s*[\[{]/.test(rd.result);const j=isJson?JSON.parse(rd.result):{};const ads=isJson?fromFile(j):fromCsvAudit(rd.result);if(!ads.length)throw new Error('no urls');SOURCE=ads;FROM_FILE=true;rebuild();
     $('#utm-file-note').textContent=`${f.name}: ${ads.length} URLs from ${j.generated_at||'a run'}`;toast('Audit loaded')}
@@ -1363,18 +1383,18 @@ loadTracker(TRK_SAMPLE,TRK_NAME);renderRules();rebuild();
 $('#utm-slack').onclick=()=>{const n=ROWS.filter(r=>r.status!=='pass').length;toast(n?`Mockup: posts ${n} fixes to Slack with a link to the UTM fixes Google Sheet`:'Nothing to fix')};
 // ---- UTM repository: every URL the audit has seen, kept after ads stop (sample history) ----
 const REPO_HIST=[ // ended campaigns from earlier quarters (sample)
- ['google_ads','NB - Box Hubs Launch','https://www.box.com/hubs?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_nb-box-hubs',4,18400,-150,-92],
- ['google_ads','Brand - Box','https://www.box.com/home?utm_source=google&utm_medium=cpc&utm_campaign=fy27q3_na_brand',4,41200,-150,-61],
- ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=speaker-lineup',3,22600,-130,-78],
- ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_global_event_boxworks-2026&utm_content=agenda-carousel',2,9800,-130,-78],
- ['linkedin','ABM - Public Sector FedRAMP','https://www.box.com/industries/government?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q3_na_abm_public-sector-fedramp',3,14100,-120,-70],
- ['meta','Retargeting - Box AI Webinar','https://www.box.com/events/box-ai-webinar?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q3_na_retargeting_box-ai-webinar',2,5200,-110,-84],
- ['dv360','CTV - Content Cloud Brand','https://www.box.com/platform?utm_source=dv360&utm_medium=video&utm_campaign=fy27q3_na_ctv_content-cloud-brand',1,31500,-140,-66],
- ['reddit','Reddit - r/sysadmin Box Shield','https://www.box.com/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=fy27q3_na_reddit_sysadmin-box-shield',2,6300,-100,-64],
- ['google_ads','NB - Competitor Dropbox','https://www.box.com/compare/box-vs-dropbox?utm_source=google&utm_medium=cpc&utm_campaign=fy27q2_na_nb-competitor_dropbox',3,27900,-230,-155],
- ['linkedin','Lead Gen - State of AI Report','https://www.box.com/resources/state-of-ai?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q2_emea_lead-gen_state-of-ai-report',2,16700,-220,-160],
- ['meta','Prospecting - Box Notes','https://www.box.com/notes?utm_source=meta&utm_medium=paid_social&utm_campaign=fy27q2_na_prospecting_box-notes',3,8900,-210,-170],
- ['linkedin','ABM - Healthcare Payers','https://www.box.com/industries/healthcare?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_healthcare-payers',2,3400,-40,-21,'Paused']
+ ['google_ads','NB - Box Hubs Launch','https://www.box.com/hubs?utm_source=google&utm_medium=cpc&utm_campaign=mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-09_box-hubs_x_x',4,18400,-150,-92],
+ ['google_ads','Brand - Box','https://www.box.com/home?utm_source=google&utm_medium=cpc&utm_campaign=mkt_dd_all_amer_us_en_pu_sem-gg_acq_br-pr_2026-09_brand_x_x',4,41200,-150,-61],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_global_x_en_aw_soc-li_ant_pr_2026-09_boxworks-2026_x_x&utm_content=g-lwebinar_s-sgl_nm:speaker-lineup-sz:1200x628_webinar_a_all_amer_co',3,22600,-130,-78],
+ ['linkedin','BoxWorks 2026 Registration','https://www.box.com/boxworks?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_global_x_en_aw_soc-li_ant_pr_2026-09_boxworks-2026_x_x&utm_content=g-lwebinar_s-car_nm:agenda-sz:1080x1080_webinar-lal_a_all_amer_co',2,9800,-130,-78],
+ ['linkedin','ABM - Public Sector FedRAMP','https://www.box.com/industries/government?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-09_public-sector-fedramp_x_x',3,14100,-120,-70],
+ ['meta','Retargeting - Box AI Webinar','https://www.box.com/events/box-ai-webinar?utm_source=meta&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_pu_soc-fb_acq_w-rt_2026-09_box-ai-webinar_x_x',2,5200,-110,-84],
+ ['dv360','CTV - Content Cloud Brand','https://www.box.com/platform?utm_source=dv360&utm_medium=video&utm_campaign=mkt_dd_all_amer_us_en_aw_vid-dv_acq_pr_2026-09_content-cloud-brand_x_x',1,31500,-140,-66],
+ ['reddit','Reddit - r/sysadmin Box Shield','https://www.box.com/shield?utm_source=reddit&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_co_soc-rd_acq_pr_2026-09_sysadmin-box-shield_x_x',2,6300,-100,-64],
+ ['google_ads','NB - Competitor Dropbox','https://www.box.com/compare/box-vs-dropbox?utm_source=google&utm_medium=cpc&utm_campaign=mkt_dd_all_amer_us_en_co_sem-gg_acq_nb-pr_2026-06_competitor-dropbox_x_x',3,27900,-230,-155],
+ ['linkedin','Lead Gen - State of AI Report','https://www.box.com/resources/state-of-ai?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_dd_all_emea_uk_en_co_soc-li_acq_pr_2026-06_state-of-ai-report_x_x',2,16700,-220,-160],
+ ['meta','Prospecting - Box Notes','https://www.box.com/notes?utm_source=meta&utm_medium=paid_social&utm_campaign=mkt_dd_all_amer_us_en_aw_soc-fb_acq_pr_2026-06_box-notes_x_x',3,8900,-210,-170],
+ ['linkedin','ABM - Healthcare Payers','https://www.box.com/industries/healthcare?utm_source=linkedin&utm_medium=paid_social&utm_campaign=mkt_abm_all_amer_us_en_co_soc-li_acq_tal-1f_2026-12_healthcare-payers_x_x',2,3400,-40,-21,'Paused']
 ];
 const qparams=u=>{const o={};const i=u.indexOf('?');if(i<0)return o;u.slice(i+1).split('#')[0].split('&').forEach(kv=>{const j=kv.indexOf('=');const k=decodeURIComponent(j<0?kv:kv.slice(0,j)).toLowerCase();if(k.startsWith('utm_'))o[k]=decodeURIComponent((j<0?'':kv.slice(j+1)).replace(/\+/g,' '))});return o};
 function repoRows(){const m=new Map();
