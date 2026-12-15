@@ -46,7 +46,7 @@ header.top .sub{color:#5f574e;max-width:70ch;font-size:13.5px;margin-top:8px}
 .hero-cta .arr{transition:transform .15s}
 .hero-cta:hover{background:#8c2f44}.hero-cta:hover .arr{transform:translateX(3px)}
 .hero-cta:focus-visible{outline:2px solid #8c2f44;outline-offset:2px}
-.hero-cta+.meta{margin-top:14px}
+.conn-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:16px}.conn-line>b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5a3d2b;margin-right:4px}#conn-pills{display:contents}#conn-pills span{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:#5a3d2b;color:#fff}#conn-pills .none{background:transparent;color:#5a3d2b;border:1px dashed var(--hero-line)}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .meta span{font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.72);border:1px solid var(--hero-line);color:#5a3d2b}
 .hero-side{display:flex;align-items:flex-end;gap:6px;max-width:420px}
@@ -280,8 +280,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
       <div class="eyebrow">Ad platforms + CRM → rules → Claude summary</div>
       <h1>Paid Media Hub</h1>
       <div class="sub">Paid media performance for any date range, what got flagged, and a Claude-written draft for you to review and send.</div>
-      <a class="hero-cta" href="https://kristinejoy0419.github.io/paid-media-demo/" target="_blank" rel="noopener">Let's look at reporting <span class="arr" aria-hidden="true">→</span></a>
-      <div class="meta"><span id="range-chip"></span><span>Google Ads · LinkedIn · Meta</span><span id="crm-chip">CRM: Salesforce</span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
+      <div class="conn-line"><b>Connected platforms</b><span id="conn-pills"></span></div>
+      <div class="meta"><span id="range-chip"></span><span id="crm-chip">CRM: Salesforce</span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
     </div>
     <div class="hero-side">
       <div class="cheer" aria-live="polite"><span id="cheer-t"></span><button class="cheer-new" id="cheer-new" title="Another one" aria-label="Show another line">↻</button><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i></div>
@@ -823,6 +823,8 @@ const CONNS=[
 ];
 const CONN_ON=CONNS.map(()=>true);
 function renderConns(){
+  {const ads=CONNS.map((k,i)=>[k,i]).filter(([k,i])=>CONN_ON[i]&&/Ads$|Salesforce/.test(k.n)).map(([k])=>k.n==='Google Ads'?k.n:k.n.replace(/ Ads$/,''));
+   $('#conn-pills').innerHTML=ads.length?ads.map(n=>`<span>${n}</span>`).join(''):'<span class="none">None yet. Connect in Setup & automation</span>'}
   $('#conns').innerHTML=CONNS.map((k,i)=>`<div class="conn${CONN_ON[i]?'':' off'}"><div class="ct"><b>${k.n}</b><span class="chip ${CONN_ON[i]?'g':'over'}">${CONN_ON[i]?'Connected':'Not connected'}</span></div><div class="note">${k.how}</div><div class="ca">${k.acct}</div><div class="cs"><span class="faint">Access:</span> ${k.scope}</div><button class="btn sm" data-i="${i}">${CONN_ON[i]?'Reconnect':'Sign in'}</button></div>`).join('');
   const n=CONN_ON.filter(Boolean).length;
   $('#conn-count').textContent=`${n} of ${CONNS.length} connected`;$('#conn-count').className='chip '+(n===CONNS.length?'g':'fl');
