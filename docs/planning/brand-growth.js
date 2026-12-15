@@ -135,75 +135,132 @@ function bgPacing(R){const months=R.months,by={brand:months.map(()=>0),self:mont
  R.lines.forEach(l=>{const c=(chSide[l.c.id]=chSide[l.c.id]||{brand:0,self:0,pipe:0,t:0});c[l.side]+=l.budget;c.t+=l.budget});
  R.flightRows.forEach(fr=>{const c=chSide[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>SIDES.forEach(k=>by[k][i]+=v*c[k]/c.t))});
  return {months,by}}
-function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by}=bgPacing(R),A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
+const GSIDES=['ss','ent','res'],GSIDENAME={ss:'Self-serve',ent:'Enterprise',res:'Test reserve'};
+function govPacing(R){const months=R.months,by={ss:months.map(()=>0),ent:months.map(()=>0),res:months.map(()=>0)},ch={},reg={};
+ R.lines.forEach(l=>{const m=S.markets.find(x=>x.id===l.m?.id)||l.m,ss=ssOf(m),c=(ch[l.c.id]=ch[l.c.id]||{ss:0,ent:0,t:0});c.ss+=l.budget*ss;c.ent+=l.budget*(1-ss);c.t+=l.budget;
+  const r=(reg[m?.name||'—']=reg[m?.name||'—']||{ss:0,ent:0,pct:ss});r.ss+=l.budget*ss;r.ent+=l.budget*(1-ss)});
+ R.flightRows.forEach(fr=>{const c=ch[fr.c.id];if(!c||!c.t)return;fr.months.forEach((v,i)=>['ss','ent'].forEach(k=>by[k][i]+=v*c[k]/c.t))});
+ // the test & learn reserve is its own line: money leaves it only when a test is approved at readout
+ const res=R.split.reserve||0,rel=relOf(R),idx=Object.fromEntries(months.map((m,i)=>[m,i]));let released=0;
+ rel.forEach(x=>{if(x.status==='Proposed')return;const i=idx[x.mo];if(i==null)return;const a=Math.max(0,+x.amt||0);by.res[i]+=a;released+=a});
+ return {months,by,reg,res,rel,released,held:Math.max(0,res-released)}}
+const REL_ST=['Proposed','Approved','Graduated','Stopped'];
+function relOf(R){S.bg=S.bg||{};const T=TIERS[R.tier],L=(S.bg.rel=S.bg.rel||{});if(!L[T]){
+  L[T]=[]}
+ return L[T]}
+function renderGov(R){const B=bgOf(),T=TIERS[R.tier],{months,by,reg,res,rel,released,held}=govPacing(R),SIDES=GSIDES,SIDENAME=GSIDENAME,A=(S.bg?.act||{})[T]||{},ch=bgChannels(R);
  const act=(mo,k)=>{const v=A[mo]?.[k];return v==null||v===''?null:+v};
  const rows=[],tot={plan:0,act:0,land:0};
- months.forEach((mo,i)=>{const plan=sum(SIDES.map(k=>by[k][i]));const cells=SIDES.map(k=>{const a=act(mo,k);return `<td class="n"><span class="sub2">${money(by[k][i])}</span><input class="rate bg-act" type="number" min="0" step="1000" data-mo="${mo}" data-k="${k}" value="${a==null?'':a}" placeholder="actual" aria-label="${SIDENAME[k]} actual ${monthLabel(mo)}"></td>`});
-  const as=SIDES.map(k=>act(mo,k)),has=as.some(x=>x!=null),aSum=sum(as.map((x,j)=>x==null?by[SIDES[j]][i]:x)),v=has&&plan?(aSum-plan)/plan:null;
+ // quarterly view: months roll up into fiscal quarters (fiscal year start from the naming convention, default January)
+ const Q=[];months.forEach((mo,i)=>{const k=fyq(mo)||mo;let q=Q.find(x=>x.k===k);if(!q)Q.push(q={k,ms:[],by:{ss:0,ent:0,res:0}});q.ms.push(mo);SIDES.forEach(s=>q.by[s]+=by[s][i])});
+ const qLabel=q=>{const m=/^fy(\d\d)q(\d)$/.exec(q.k);const rng=monthLabel(q.ms[0]).split(' ')[0]+(q.ms.length>1?'–'+monthLabel(q.ms[q.ms.length-1]).split(' ')[0]:'');return m?`Q${m[2]} FY${m[1]} <span class="sub2">${rng}</span>`:esc(q.k)};
+ Q.forEach(q=>{const mo=q.k,plan=sum(SIDES.map(k=>q.by[k]));const cells=SIDES.map(k=>{const a=act(mo,k);return `<td class="n"><span class="sub2">${money(q.by[k])}</span><input class="rate bg-act" type="number" min="0" step="1000" data-mo="${mo}" data-k="${k}" value="${a==null?'':a}" placeholder="actual" aria-label="${SIDENAME[k]} actual ${mo}"></td>`});
+  const as=SIDES.map(k=>act(mo,k)),has=as.some(x=>x!=null),aSum=sum(as.map((x,j)=>x==null?q.by[SIDES[j]]:x)),v=has&&plan?(aSum-plan)/plan:null;
   tot.plan+=plan;tot.land+=has?aSum:plan;if(has)tot.act+=aSum;
-  rows.push(`<tr><td>${monthLabel(mo)}</td>${cells.join('')}<td class="n">${money(plan)}</td><td class="n">${v==null?'<span class="sub2">—</span>':`<span class="chip ${Math.abs(v)*100>B.tol?'over':'aw'}">${v>=0?'+':'−'}${Math.abs(Math.round(v*100))}%</span>`}</td></tr>`)});
- const media=R.split.media,landVar=media?(tot.land-media)/media:0;
+  rows.push(`<tr><td>${qLabel(q)}</td>${cells.join('')}<td class="n">${money(plan)}</td><td class="n">${v==null?'<span class="sub2">—</span>':`<span class="chip ${Math.abs(v)*100>B.tol?'over':'aw'}">${v>=0?'+':'−'}${Math.abs(Math.round(v*100))}%</span>`}</td></tr>`)});
+ tot.land+=held;const media=R.split.media+(R.split.reserve||0),landVar=media?(tot.land-media)/media:0;
  const gi=(k,l,u,step)=>`<label class="bg-f">${l}<span><input class="rate bg-in" type="number" min="0" step="${step}" data-k="${k}" data-scale="1" value="${B[k]}">${u}</span></label>`;
- const RIGHTS=[['Move money between placements in a channel','Channel owner','Weekly','Inside the channel budget'],['Move money between channels on the same side','Head of Growth Marketing','Monthly','Up to 15% of the side'],['Release the test & learn reserve','Head of Growth Marketing with the test owner','Per test readout','A winning test cell scales into its channel'],['Change the Brand vs Growth Split','Head of Paid Media with Brand and Finance','Quarterly','After an MMM refresh or brand lift readout'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside tolerance']];
+ const RIGHTS=[['Move money between campaigns inside a channel','Channel manager','Weekly','Inside that channel’s budget'],['Move money between channels within self-serve or enterprise','Director of Paid Media','Monthly','Up to 15% of that side’s budget'],['Release the test & learn reserve','Director of Paid Media with the test owner','At each test readout','Only approved tests; logged in Test reserve releases'],['Change the self-serve vs enterprise split by region','Director of Paid Media with Sales and Finance','Quarterly','At the business review, on pipeline and New ARR vs plan'],['Change the total budget','CMO with Finance','Quarterly / annual plan','Forecast to land outside the pacing tolerance']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
- ${head(vname(R),'Budget Governance',`Monthly pacing for Brand and Growth against the plan, a forecast to land, the guardrails that trigger a change, and who can move money. Type actuals as they land (from Finance or the platforms); months without actuals forecast at plan.`)}
+ ${head(vname(R),'Budget Governance',`Quarterly pacing for self-serve and enterprise against the plan (split per region in the left rail), a forecast to land, the guardrails that trigger a change, and who can move money. Type each quarter's actuals as they land (from Finance or the platforms); quarters without actuals forecast at plan.`)}
  <div class="tiles">
-  <div class="tile"><span class="v">${money(media)}</span><span class="k">Media plan (after ${money(R.split.reserve)} reserve)</span></div>
-  <div class="tile"><span class="v">${money(tot.act)}</span><span class="k">Spent so far (months with actuals)</span></div>
+  <div class="tile"><span class="v">${money(media)}</span><span class="k">Total budget · ${money(R.split.media)} media + ${money(res)} test reserve (${media?Math.round(res/media*100):0}%)</span></div>
+  <div class="tile"><span class="v">${money(tot.act)}</span><span class="k">Spent so far (quarters with actuals)</span></div>
   <div class="tile ${Math.abs(landVar)*100>B.tol?'warn':''}"><span class="v">${money(tot.land)}</span><span class="k">Forecast to land · ${Math.round(landVar*100)===0?'on plan':(landVar>0?'+':'−')+Math.abs(Math.round(landVar*100))+'% vs plan'}</span></div>
  </div>
- ${tbl([['Month'],['Brand',1],['Self-Serve',1],['Pipeline',1],['Plan',1],['Variance',1]],rows,`<tr><td><strong>Total</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k]))}</td>`).join('')}<td class="n">${money(tot.plan)}</td><td></td></tr>`)}
+ ${tbl([['Region'],['Region budget',1],['Self-serve',1],['Enterprise',1]],Object.entries(reg).map(([n,r])=>`<tr><td>${esc(n)}</td><td class="n">${money(r.ss+r.ent)}</td><td class="n">${money(r.ss)}</td><td class="n">${money(r.ent)}</td></tr>`).concat([`<tr><td>Test reserve (all regions)</td><td class="n">${money(res)}</td><td class="n">—</td><td class="n">—</td></tr>`,`<tr class="tot"><td><strong>Total = 100%</strong></td><td class="n"><strong>${money(R.split.media+res)}</strong></td><td class="n"><strong>${money(Object.values(reg).reduce((a,r)=>a+r.ss,0))}</strong></td><td class="n"><strong>${money(Object.values(reg).reduce((a,r)=>a+r.ent,0))}</strong></td></tr>`]))}
+ ${tbl([['Quarter'],['Self-serve',1],['Enterprise',1],['Test reserve released',1],['Plan',1],['Variance',1]],rows,`<tr><td>Reserve not yet released</td><td></td><td></td><td class="n">${money(held)}</td><td class="n">${money(held)}</td><td></td></tr><tr><td><strong>Total = 100%</strong></td>${SIDES.map(k=>`<td class="n">${money(sum(by[k])+(k==='res'?held:0))}</td>`).join('')}<td class="n">${money(tot.plan+held)}</td><td></td></tr>`)}
+ <div><h3 style="font-size:15px;margin-bottom:6px">Test reserve releases</h3>
+  <p class="note">Money leaves the ${money(res)} reserve only when a test is approved at its readout. Proposed tests don't count yet; a Graduated winner moves into its channel's regular budget. Tag each test's campaigns with its code (for example <code>_test-t01</code>) so Reporting and the UTM repository can split test spend out.</p>
+  ${tbl([['Code'],['Test'],['Amount',1],['Released in'],['Status'],['']],rel.map((x,i)=>`<tr><td><code>_test-${esc(x.code)}</code></td><td><input class="rel-in" data-i="${i}" data-k="name" value="${esc(x.name)}" style="width:100%"></td><td class="n"><input class="rate rel-in" type="number" min="0" step="1000" data-i="${i}" data-k="amt" value="${x.amt}"></td><td><select class="rel-in" data-i="${i}" data-k="mo">${months.map(m=>`<option value="${m}" ${m===x.mo?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></td><td><select class="rel-in" data-i="${i}" data-k="status">${REL_ST.map(o=>`<option ${o===x.status?'selected':''}>${o}</option>`).join('')}</select></td><td><button class="x rel-x" data-i="${i}" aria-label="Remove test">×</button></td></tr>`),`<tr><td></td><td><strong>Released ${money(released)} · held ${money(held)}</strong></td><td class="n"><strong>${money(res)}</strong></td><td></td><td></td><td></td></tr>`)}
+  <div class="btns"><button class="btn sm" type="button" id="rel-add">Add test</button></div>
+  ${released>res?`<p class="note" style="color:var(--over,#b5525c)">Releases are ${money(released-res)} over the reserve. Trim a test or raise the reserve.</p>`:''}</div>
  <div class="btns"><button class="btn sm ghost" type="button" id="bg-act-clear">Clear actuals for this version</button></div>
  <div><h3 style="font-size:15px;margin-bottom:6px">Guardrails</h3><div class="bg-fields">${gi('tol','Pacing tolerance ±','%',1)}${gi('scaleAt','Scale when next $ returns ≥','×',0.1)}${gi('trimAt','Trim when next $ returns <','×',0.1)}${gi('ltvTarget','3-year contribution per $ target','×',0.5)}</div>
- <p class="note">Common practice: review pacing weekly, act when a side is more than ±10% off plan two weeks running, and keep 10–15% of the budget for tests.</p></div>
+ <p class="note">Common practice: review pacing weekly, act when self-serve or enterprise is more than ±10% off plan two weeks running, and keep 10–15% of the budget for tests.</p></div>
  <div><h3 style="font-size:15px;margin-bottom:6px">Scale, hold or trim</h3>
  ${tbl([['Channel'],['Spend',1],['Next $ returns',1],['Call'],['Action']],ch.map(o=>`<tr><td>${esc(o.c.name)}</td><td class="n">${money(o.spend)}</td><td class="n">${x1(o.marg)}</td><td>${callChip(o.call)}</td><td>${o.call==='scale'?'Add budget in 10–20% steps from the reserve or a Trim channel; recheck after two weeks.':o.call==='trim'?'Cut 10–20%, restructure (audiences, creative, bids) and retest before cutting further.':o.call==='brand'?'Hold to the brand plan; judge on lift study and branded search.':'Keep pacing; optimize inside the channel.'}</td></tr>`))}</div>
  <div><h3 style="font-size:15px;margin-bottom:6px">Who can move money</h3>${tbl([['Decision'],['Owner'],['Cadence'],['Limit or trigger']],RIGHTS.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
  </div>`}
 
 /* ---------- Measurement ---------- */
-function renderMeas(R){const B=bgOf(),ch=bgChannels(R);
- const METHODS=[['Platform reporting / MTA','Which ad, audience and creative drove a click or signup','Daily','Bids, budgets inside a campaign, creative rotation','Over-credits retargeting and brand search; can’t see brand or CTV'],
-  ['Marketing mix model (MMM)','How much each channel adds at the margin, and where returns flatten','Quarterly refresh on weekly data','The split across channels and between Brand and Growth','Reads slowly; needs 2+ years of weekly data and lift tests to calibrate'],
-  ['Brand lift study','Aided awareness, ad recall and consideration among exposed vs control','Per campaign (platform studies on YouTube, LinkedIn, Meta)','Whether brand media is moving Brand’s KPIs','Doesn’t tie to revenue on its own'],
-  ['Geo holdout','What paid media adds to signups, pipeline and branded search in test vs control markets','2–3 per year','Keep, scale or cut a channel; validate the brand → demand link','Needs enough markets and 4–8 weeks'],
-  ['Conversion lift (platform)','Incremental conversions from one platform','Per test','A channel’s incrementality read','Platform-run; check its design']];
- const tri=ch.map(o=>{const lr=B.lift[o.c.id],plat=o.signups+o.sql,mmm=Math.round((B.incr[o.c.id]??0.5)*100);
-  const next=o.brandShare>=0.6?'Brand lift study + geo holdout on branded search':o.c.id==='google'?'Geo holdout on non-brand search':['linkedin','meta'].includes(o.c.id)?'Platform conversion lift test':'Geo holdout';
-  return `<tr><td>${esc(o.c.name)}</td><td class="n">${compact(plat)}</td><td class="n">${mmm}%</td><td class="n">${lr==null||lr===''?'<span class="sub2">not run</span>':esc(lr)+'%'}</td><td>${esc(next)}</td></tr>`});
- const DATA=['Offline conversion import: send approved accounts, activations and SQLs back to Google, LinkedIn and Meta','Server-side conversion APIs (Meta CAPI, LinkedIn CAPI, Google enhanced conversions)','One UTM and campaign naming standard across agency and in-house buys (the Tagging tab)','Self-serve product events (application, approval, first spend) in the warehouse, joined to campaign data','Weekly spend and outcome history by channel and market for the MMM','A standing holdout or dark market for brand media'];
+function renderMeas(R){const B=bgOf(),ch=bgChannels(R).filter(o=>o.spend>0),media=sum(ch.map(o=>o.spend))||1;
+ // Every row here is triggered by something in the plan: the channels you switched on, their spend, the regions and the plan length.
+ const PL={google:'Google Ads Conversion Lift',meta:'Meta Conversion Lift',linkedin:'LinkedIn Conversion Lift',reddit:'Reddit Conversion Lift'};
+ const BL={youtube:'YouTube Brand Lift',linkedin:'LinkedIn Brand Lift',meta:'Meta Brand Lift',reddit:'Reddit Brand Lift'};
+ const UPPER=['youtube','ctv'];
+ const names=a=>a.map(o=>esc(o.c.name)).join(', '),sh=a=>Math.round(sum(a.map(o=>o.spend))/media*100)+'% of media';
+ const mk=S.markets.filter(m=>m.on&&+m.weight>0),top=mk.slice().sort((x,y)=>y.weight-x.weight)[0],nMo=R.months.length;
+ const withPL=ch.filter(o=>PL[o.c.id]),upper=ch.filter(o=>UPPER.includes(o.c.id)),noPL=ch.filter(o=>!PL[o.c.id]);
+ const rows=[];
+ if(ch.length)rows.push(['Platform reporting','Every channel in the plan reports its own results',names(ch),'Daily','Bids, budgets and creative inside a campaign','Each platform takes credit for the same deal, so these add up to more than Salesforce shows']);
+ if(withPL.length)rows.push(['Conversion lift (platform)',`${names(withPL)} ${withPL.length>1?'offer':'offers'} a built-in lift test (${sh(withPL)})`,withPL.map(o=>esc(PL[o.c.id])).join(', '),'One per channel per half · 2–4 weeks','That channel’s incremental share (replaces the assumed one below)','Each platform has a spend and conversion minimum (see below); check the conversions come from Salesforce, not the pixel']);
+ if(upper.length)rows.push(['Brand lift study',`${names(upper)} ${upper.length>1?'are':'is'} upper-funnel video (${sh(upper)}), which rarely gets the click`,[...upper.map(o=>BL[o.c.id]||`${o.c.name}: a DSP or third-party study`)].map(esc).join(', '),'Per flight','Whether video is moving awareness and consideration in target accounts','Has a spend minimum (see below); doesn’t tie to pipeline on its own, so pair it with a geo holdout']);
+ if(noPL.length)rows.push(['Geo holdout',`${names(noPL)} ${noPL.length>1?'have':'has'} no platform lift test (${sh(noPL)})`,`Matched markets (states or DMAs) inside ${esc(top?.name||'your largest region')}`,'2–3 a year · 4–8 weeks each','Keep, scale or cut those channels; whether they lift branded search and Salesforce pipeline','Needs enough matched markets; hold out 10–20% of them']);
+ if(ch.length>=4&&nMo>=12)rows.push(['Marketing mix model (MMM)',`${ch.length} channels over ${nMo} months is enough to model once history builds up`,'All channels, weekly spend vs Salesforce pipeline','Quarterly, after ~2 years of weekly data','The mix across channels and the self-serve vs enterprise split','Not yet: calibrate it with the lift and holdout reads above']);
+ const triF=()=>ch.map(o=>{const lr=B.lift[o.c.id],has=lr!=null&&lr!=='',plat=o.signups+o.sql,def=Math.round((B.incr[o.c.id]??0.5)*100);
+  const next=has?'Read in · retest in 6–12 months':PL[o.c.id]?(okOf(o.c.id,'cl')===false?'Geo holdout (below the '+PL[o.c.id]+' minimum)':PL[o.c.id]):UPPER.includes(o.c.id)?(BL[o.c.id]?(okOf(o.c.id,'bl')===false?'Geo holdout (below the '+BL[o.c.id]+' minimum)':BL[o.c.id]+' + geo holdout'):'Brand lift + geo holdout'):'Geo holdout';
+  return `<tr><td>${esc(o.c.name)}</td><td class="n">${money(o.spend)}</td><td class="n">${compact(plat)}</td><td class="n"><input class="rate bg-lift" type="number" min="0" max="100" step="1" data-id="${o.c.id}" value="${has?esc(lr):''}" placeholder="—" aria-label="Lift read for ${esc(o.c.name)}">%</td><td class="n">${has?`<strong>${esc(lr)}%</strong> <span class="sub2">measured</span>`:`<span class="sub2">${def}% assumed</span>`}</td><td>${esc(next)}</td></tr>`});
+ // Published minimums for each platform study (US figures; checked Dec 2026). win = days of spend that count toward the minimum.
+ const MIN=[
+  {id:'google',k:'cl',study:'Google Ads Conversion Lift',win:28,spend:5000,conv:1000,req:'$5,000 campaign budget and 1,000+ observed conversions on the account; set up with your Google rep'},
+  {id:'meta',k:'cl',study:'Meta Conversion Lift',win:28,spend:5000,conv:500,req:'$5,000+ over at least 28 days and 500+ conversions in a campaign from the past year; Conversions API recommended'},
+  {id:'linkedin',k:'cl',study:'LinkedIn Conversion Lift',win:90,spend:80000,req:'About $80,000 recommended over 30–90 days; Conversions API recommended'},
+  {id:'reddit',k:'cl',study:'Reddit Conversion Lift',win:null,req:'Managed (rep-led) accounts in the US, UK, Canada, Germany or Australia; Reddit Pixel or Conversions API; no published spend minimum'},
+  {id:'youtube',k:'bl',study:'YouTube Brand Lift',win:10,spend:10000,req:'$10,000 in 10 days for one question in the US ($20,000 for two, $60,000 for three); set up with your Google rep'},
+  {id:'linkedin',k:'bl',study:'LinkedIn Brand Lift',win:90,spend:90000,req:'About $90,000 over the test (3–90 days) for one metric, plus about $45,000 per extra metric'},
+  {id:'meta',k:'bl',study:'Meta Brand Lift',win:90,spend:175000,req:'$175,000 campaign minimum in the US, plus $120,000 account spend in the last 90 days'},
+  {id:'reddit',k:'bl',study:'Reddit Brand Lift',win:null,req:'Managed (rep-led) accounts in the US, UK, Canada, Germany or Australia; no published spend minimum'},
+  {id:'ctv',k:'bl',study:'CTV brand lift (DSP or third party)',win:null,req:'Set by the DSP or vendor; ask for their minimum before you plan the flight'}];
+ const days=Math.max(1,nMo*30.4),byId=Object.fromEntries(ch.map(o=>[o.c.id,o]));
+ const elig=MIN.filter(m=>byId[m.id]&&(m.k==='cl'||UPPER.includes(m.id))).map(m=>{const o=byId[m.id],perDay=o.spend/days,inWin=m.win?perDay*m.win:null,yrConv=(o.signups+o.sql)/nMo*12;
+  let ok=null,why='';if(m.spend!=null){ok=inWin>=m.spend;why=ok?`${money(inWin)} in ${m.win} days clears it`:`${money(inWin)} in ${m.win} days; short by ${money(m.spend-inWin)}`}
+  if(m.conv!=null){const c=yrConv>=m.conv;why+=` · about ${compact(yrConv)} conversions a year ${c?'clears':'is under'} ${compact(m.conv)}`;ok=ok&&c}
+  if(m.spend==null)why='Check with your rep';return {...m,o,ok,why}});
+ const okOf=(id,k)=>{const e=elig.find(x=>x.id===id&&x.k===k);return e?e.ok:null};
+ const capi=ch.filter(o=>['google','meta','linkedin','reddit'].includes(o.c.id)).map(o=>o.c.name);
+ const ssOn=mk.some(m=>ssOf(m)>0);
+ const DATA=[capi.length&&`Send Salesforce stages (MQL, SQL, opportunity) back to ${capi.join(', ')} through offline conversions or their conversion APIs, so lift tests and bidding read pipeline, not form fills`,
+  'One UTM and campaign naming standard across every buy (UTM builder in the rail, checked by the UTM audit)',
+  ssOn&&'Self-serve product events (sign-up, activation, first payment) joined to campaign data, since self-serve deals don’t pass through Salesforce opportunities',
+  rows.some(r=>r[0]==='Geo holdout')&&`A list of matched markets inside ${top?.name||'your largest region'} to hold out`,
+  rows.some(r=>r[0].startsWith('Marketing mix'))&&'Weekly spend and pipeline history by channel and region, kept from day one for the MMM'].filter(Boolean);
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
- ${head(vname(R),'Measurement','How the reads fit together: platform data steers the day to day, the MMM sets the mix, and lift tests and geo holdouts keep both honest. Each read decides a different kind of call.')}
- ${tbl([['Method'],['Answers'],['Cadence'],['Decides'],['Watch out for']],METHODS.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td>${r.slice(1).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}
- <div><h3 style="font-size:15px;margin-bottom:6px">Triangulation by channel</h3>${tbl([['Channel'],['Platform-reported conversions',1],['MMM read',1],['Lift read',1],['Next calibration test']],tri)}
- <p class="note" style="margin-top:6px">Edit MMM and lift reads on Channel Incrementality. Test budgets come from the test &amp; learn reserve.</p></div>
- <div><h3 style="font-size:15px;margin-bottom:6px">Data foundations</h3><ul class="assump">${DATA.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
+ ${head(vname(R),'Measurement',`Which reads this plan needs and why. Each method shows up only when something in your plan calls for it: the channels you turned on, their share of spend, your regions and the plan length. Type a lift read below once a test reads out and every tab uses it instead of the assumed share.`)}
+ ${rows.length?tbl([['Method'],['Why it’s in your plan'],['Run it on'],['Cadence'],['Decides'],['Watch out for']],rows.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td>${r.slice(1).map(x=>`<td>${x}</td>`).join('')}</tr>`)):'<p class="note">Turn on channels in the rail to see which reads this plan needs.</p>'}
+ ${elig.length?`<div><h3 style="font-size:15px;margin-bottom:6px">Lift study minimums vs your plan</h3>${tbl([['Study'],['What the platform requires'],['Your plan'],['Status']],elig.map(e=>`<tr><td><strong>${esc(e.study)}</strong></td><td>${esc(e.req)}</td><td>${esc(e.why)}</td><td>${e.ok==null?'<span class="chip co">Ask rep</span>':e.ok?'<span class="chip aw">Meets</span>':'<span class="chip over">Below minimum</span>'}</td></tr>`))}
+ <p class="note" style="margin-top:6px">Your plan’s spend is spread evenly across the flight, so a study that’s below its minimum can still work if you concentrate spend into one flight, or fold that channel into a geo holdout instead. Minimums are US figures from each platform’s published requirements (Dec 2026); they change, so confirm with your rep before you book.</p></div>`:''}
+ <div><h3 style="font-size:15px;margin-bottom:6px">Lift reads by channel</h3>${tbl([['Channel'],['Spend',1],['Platform-reported conversions',1],['Lift read',1],['Incremental share used',1],['Next test']],triF())}
+ <p class="note" style="margin-top:6px">Until a test reads out, each channel uses an assumed incremental share (a conservative default), shown in grey. Type the measured share in Lift read and it replaces the assumption across the planner. Test budgets come from the test &amp; learn reserve on Budget Governance.</p></div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Data you’ll need</h3><ul class="assump">${DATA.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
  </div>`}
 
 /* ---------- Operating Rhythm ---------- */
-function renderRhythm(R){const months=R.months;
- const FORUMS=[['Daily','Platform check','Channel owners (in-house and agency)','Pacing, delivery, disapprovals, anomalies','Bid and budget moves inside a campaign'],
-  ['Weekly','Growth performance review','Head of Growth Marketing, channel owners, Marketing Ops','Spend vs pace, cost per incremental signup and SQL, test status','Moves between placements; test launches and stops'],
-  ['Weekly','Creative review','Paid media, Brand, Creative','Creative performance by concept, hook and format; fatigue signals','Refresh, retire or scale concepts; briefs for the next round'],
-  ['Monthly','Budget and pacing review','Head of Paid Media, Finance, Marketing Ops','Actuals vs plan by side, forecast to land, scale / hold / trim calls','Moves between channels; release of the test reserve'],
-  ['Monthly','Insights readout','Paid media, Data, Brand, Growth','Attribution and journey data, test results, funnel stalls','What to restructure and what to scale'],
-  ['Quarterly','Business review','CMO, Finance, Brand, Sales, Head of Paid Media','MMM refresh, lift results, LTV cohorts, pipeline and revenue','Next quarter’s Brand vs Growth Split, total budget and test roadmap']];
- const q=mo=>['01','04','07','10'].includes(mo.slice(5));
- const cal=months.map(mo=>{const ev=[];ev.push('Pacing review with Finance');if(q(mo))ev.push('Quarterly business review · MMM refresh');ev.push('Insights readout');
+function renderRhythm(R){const months=R.months,ch=bgChannels(R).filter(o=>o.spend>0),ids=new Set(ch.map(o=>o.c.id)),res=R.split.reserve||0,rel=relOf(R).filter(x=>x.status!=='Stopped');
+ const has=a=>a.filter(i=>ids.has(i)),nm=a=>ch.filter(o=>a.includes(o.c.id)).map(o=>o.c.name).join(', ');
+ // Forums: who meets, on what, to decide what. Rows tie to the plan (test readouts only when a reserve is set, creative review only when there are channels to brief).
+ const FORUMS=[['Daily','Platform check','Channel managers','Delivery, pacing, disapprovals, broken links (the daily UTM watch alert)','Bid, budget and creative moves inside a campaign'],
+  ['Weekly','Performance review','Director of Paid Media, channel managers','The weekly report: spend vs plan, cost per lead and SQL, pipeline created in Salesforce, self-serve sign-ups, flags','Moves between campaigns inside a channel; what to fix this week'],
+  ['Weekly','Creative review','Paid media, Brand','Results by concept, hook and format; fatigue (rising frequency, falling CTR)','Refresh, retire or scale concepts; briefs for the next round'],
+  ['Monthly','Budget and pacing review','Director of Paid Media, Finance','Spend vs plan for self-serve and enterprise by region, forecast to land, scale / hold / trim calls','Moves between channels within self-serve or enterprise'],
+  ['Monthly','Pipeline readout','Paid media, Marketing Ops, Sales / Revenue Ops','Salesforce pipeline and opportunities by campaign, lead → SQL → opportunity conversion, routing and campaign-tagging issues','What to restructure; handoff and data fixes'],
+  ...(res>0?[['Per test','Test readout','Director of Paid Media, test owner','Result vs control or holdout, sample size, cost','Graduate, stop or extend; release money from the test reserve']]:[]),
+  ['Quarterly','Business review','CMO, Finance, Sales leadership, Director of Paid Media','Pipeline and New ARR vs plan, CAC and payback, lift test reads','Next quarter’s budget, self-serve vs enterprise split by region, test roadmap']];
+ const qStart=mo=>{const s=+(NM().fyStart||1),m=+mo.slice(5,7);return ((m-s+12)%12)%3===0};
+ const cal=months.map(mo=>{const ev=['Budget and pacing review','Pipeline readout'];if(qStart(mo))ev.unshift('Quarterly business review ('+(fyq(mo)||'')+')');
+  rel.filter(x=>x.mo===mo).forEach(x=>ev.push(`Test readout: _test-${x.code} ${x.name}`));
   S.moments.filter(m=>m.month===mo&&m.name).forEach(m=>ev.push(`${m.type==='event'?'Event':'Launch'}: ${m.name}`));return `<tr><td>${monthLabel(mo)}</td><td>${ev.map(esc).join(' · ')}</td></tr>`});
- const INHOUSE=[['Phase 1 · first 90 days','Audit agency buys, fees and data access; own the ad accounts, pixels and naming standard','Agency still buys; in-house team shadows'],
-  ['Phase 2 · months 4–6','Bring paid search and paid social (LinkedIn, Meta) in-house','Agency keeps programmatic and CTV'],
-  ['Phase 3 · months 7–9','Buy programmatic and CTV through a DSP with a managed-service partner','Agency moves to strategy and production support'],
-  ['Phase 4 · months 10–12','In-house center of excellence runs Brand and Growth buying; agency on project retainers only','Review fees saved against team cost']];
- const AI=[['Brief to plan','The hub reads the GTM brief and drafts budgets, channels and copy','Paid media lead reviews and edits'],['Ad copy and variants','AI drafts headlines and body copy to each platform’s limits','Brand reviews voice and claims'],['Pacing alerts','Rules flag sides off pace and channels to scale or trim','Owner decides the move'],['Test readouts','AI summarizes results and significance','Analyst checks the design'],['Trafficking','Tagging sheet with names, UTMs and pixels generated per line','Ad ops QA before launch']];
- const ROLES=[['Head of Paid Media','Strategy, Brand vs Growth Split, budget with Finance, team'],['Growth Marketing Manager · Search','Google and Microsoft search, self-serve signups'],['Growth Marketing Manager · Social','LinkedIn and Meta, pipeline and signups'],['Brand Media Manager','YouTube, CTV, programmatic, brand lift'],['Marketing Analyst','Pacing, MMM inputs, test design and readouts'],['Ad Ops (shared with Marketing Ops)','Trafficking, tagging, QA']];
+ // Team: one manager per group of channels that is actually in the plan
+ const G=[['Paid Search Manager',['google'],'search budgets, keywords, self-serve sign-ups'],['Paid Social Manager',['linkedin','meta','reddit','x'],'audiences, lead forms, social pipeline'],['Video & Programmatic Manager',['youtube','ctv','abm'],'DSP and video buys, brand lift and geo holdouts'],['Partnerships Manager',['trade','creators','events'],'sponsorships, newsletters, creators, event packages']];
+ const ROLES=[['Director of Paid Media','Strategy, budget and pacing with Finance, self-serve vs enterprise split, test reserve, team'],...G.filter(g=>has(g[1]).length).map(g=>[g[0],nm(g[1])+': '+g[2]]),
+  ['Marketing Ops','Salesforce campaigns and attribution, UTM standard and audit, lead routing'],['Marketing Analyst','Weekly report, pacing, test design and readouts']];
+ const AI=[['Brief to plan','Fill from text drafts budgets, channels and dates from a GTM brief','Director of Paid Media reviews'],['Ad copy','Draft copy with Claude writes headlines and body copy to each platform’s limits','Brand reviews voice and claims'],['UTMs','UTM builder appends tags to your base for every line; the UTM audit checks what’s live','Ad managers fix anything flagged'],['Weekly report','Summarizes the week and drafts the email, with flags for anything off plan','Director of Paid Media edits before sending']];
  return `<div class="panel" style="display:flex;flex-direction:column;gap:16px">
- ${head(vname(R),'Operating Rhythm','The forums that run this plan, a calendar for the flight, the move from agency to an in-house center of excellence, the team and the steps where AI does the first draft.')}
+ ${head(vname(R),'Operating Rhythm','The meetings that run this plan, a calendar for the flight, the team for the channels you picked and the steps where the hub does the first draft.')}
  ${tbl([['Cadence'],['Forum'],['Who'],['Inputs'],['Decides']],FORUMS.map(r=>`<tr>${r.map((x,i)=>`<td>${i===1?'<strong>'+esc(x)+'</strong>':esc(x)}</td>`).join('')}</tr>`))}
  <div><h3 style="font-size:15px;margin-bottom:6px">Flight calendar</h3>${tbl([['Month'],['Reviews, readouts and moments']],cal)}</div>
- <div class="cols"><div><h3 style="font-size:15px;margin-bottom:6px">Agency to in-house</h3>${tbl([['Phase'],['What moves'],['Agency role']],INHOUSE.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
- <div><h3 style="font-size:15px;margin-bottom:6px">Team and owners</h3>${tbl([['Role'],['Owns']],ROLES.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div></div>
- <div><h3 style="font-size:15px;margin-bottom:6px">AI-assisted workflows</h3>${tbl([['Step'],['What AI does'],['Human check']],AI.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Team and owners</h3>${tbl([['Role'],['Owns']],ROLES.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
+ <div><h3 style="font-size:15px;margin-bottom:6px">Where the hub drafts first</h3>${tbl([['Step'],['What it does'],['Human check']],AI.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`))}</div>
  </div>`}
 
 /* ---------- Plan Checks ---------- */
@@ -250,8 +307,12 @@ const BG_WIRE={
   v.querySelectorAll('.bg-lift').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};S.bg.lift={...(S.bg.lift||{})};if(el.value==='')delete S.bg.lift[el.dataset.id];else S.bg.lift[el.dataset.id]=Math.min(100,Math.max(0,+el.value));changed()})},
  gov(){bgWireCommon();const v=$('#view'),T=TIERS[UI.tier];
   v.querySelectorAll('.bg-act').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};const A=((S.bg.act=S.bg.act||{})[T]=S.bg.act[T]||{}),m=(A[el.dataset.mo]=A[el.dataset.mo]||{});if(el.value==='')delete m[el.dataset.k];else m[el.dataset.k]=Math.max(0,+el.value);changed()});
-  const c=$('#bg-act-clear');if(c)c.onclick=()=>{if(S.bg?.act)delete S.bg.act[T];changed()}},
- journey:bgWireCommon,meas:bgWireCommon,rhythm:bgWireCommon,checks:bgWireCommon};
+  const c=$('#bg-act-clear');if(c)c.onclick=()=>{if(S.bg?.act)delete S.bg.act[T];changed()};
+  const L=()=>((S.bg=S.bg||{}).rel=S.bg.rel||{})[T]||[];
+  v.querySelectorAll('.rel-in').forEach(el=>el.onchange=()=>{const x=L()[+el.dataset.i];if(!x)return;x[el.dataset.k]=el.dataset.k==='amt'?Math.max(0,+el.value||0):el.value;changed()});
+  v.querySelectorAll('.rel-x').forEach(el=>el.onclick=()=>{L().splice(+el.dataset.i,1);changed()});
+  const ad=$('#rel-add');if(ad)ad.onclick=()=>{const l=L(),n=l.reduce((m,x)=>Math.max(m,+String(x.code).replace(/\D/g,'')||0),0)+1;l.push({code:'t'+String(n).padStart(2,'0'),name:'New test',amt:0,mo:compute(UI.tier).months[0],status:'Proposed'});changed()}},
+ journey:bgWireCommon,meas(){bgWireCommon();$('#view').querySelectorAll('.bg-lift').forEach(el=>el.onchange=()=>{S.bg=S.bg||{};S.bg.lift={...(S.bg.lift||{})};if(el.value==='')delete S.bg.lift[el.dataset.id];else S.bg.lift[el.dataset.id]=Math.min(100,Math.max(0,+el.value));changed()})},rhythm:bgWireCommon,checks:bgWireCommon};
 
 /* ---------- Section 2 card ---------- */
 function bgSyncSplit(R){const sp=splitOf(),b=document.getElementById('sp-brand');if(!b)return;

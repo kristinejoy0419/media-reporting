@@ -100,9 +100,11 @@ summary:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px so
 textarea{font:inherit;font-size:12px;line-height:1.55;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 /* output */
 .out{min-width:0;display:flex;flex-direction:column;gap:14px}
+#tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:560px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .tile .k{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .tile .v{font-family:var(--f-display);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
@@ -281,9 +283,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
 <div class="wrap">
   <header class="top">
     <div>
-      <div class="eyebrow">Ad platforms + CRM → rules → Claude summary</div>
+      <div class="eyebrow">Plan → Launch → Track → Report</div>
       <h1>Paid Media Hub</h1>
-      <div class="sub">Paid media performance for any date range, what got flagged, and a Claude-written draft for you to review and send.</div>
+      <div class="sub">Build the plan, check every link is tagged right, and get a weekly read on what’s working, with a summary ready to send.</div>
       <div class="conn-line"><b>Connected platforms</b><span id="conn-pills"></span></div>
       <div class="meta"><span id="range-chip"></span><span id="crm-chip" hidden></span><span id="health-chip">Last run: needs attention</span><span>Sample data</span></div>
     </div>
@@ -296,8 +298,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
   <div class="topbar">
   <nav class="views" role="tablist" aria-label="Views">
     <button role="tab" aria-selected="false" data-view="plan">Planning<span class="amt">BOM, flighting, buys</span></button>
-    <button role="tab" aria-selected="true" data-view="report">Reporting<span class="amt" id="view-range"></span></button>
     <button role="tab" aria-selected="false" data-view="setup">Setup &amp; automation<span class="amt">9 connected · Mondays 7 AM</span></button>
+    <button role="tab" aria-selected="true" data-view="report">Reporting<span class="amt" id="view-range"></span></button>
     <button role="tab" aria-selected="false" data-view="utm">UTM audit<span class="amt">URLs</span></button>
     <button role="tab" aria-selected="false" data-view="repo">UTM repository<span class="amt" id="repo-amt">All UTMs we've run</span></button>
   </nav>
@@ -490,7 +492,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     <main class="out">
       <div class="panel">
         <div class="ph">
-          <div><div class="eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit · box.com</div><h2 id="utm-head">UTM audit</h2></div>
+          <div><div class="eyebrow" id="utm-eyebrow">Every live and paused ad · Google Ads, LinkedIn, Meta, DV360, Reddit</div><h2 id="utm-head">UTM audit</h2></div>
           <div class="btns"><button class="btn" id="utm-rescan">Re-scan ads</button><button class="btn" id="utm-export">Copy fixes (CSV)</button><button class="btn dark" id="utm-slack">Send fix list to Slack</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=0" target="_blank" rel="noopener">Fix list in Google Sheets ↗</a></div>
         </div>
         <p class="note intro">Each ad's landing page, with the tracking the platform adds on top (Google Ads final URL suffix, Meta URL parameters), checked against your naming rules and your approved tracker, then followed through the page, the form, the pixel and Salesforce. Identical URLs are grouped, landing pages are checked for errors, and every problem comes with a clean URL to paste back. Sample data.</p>
@@ -527,7 +529,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
     <div class="panel repo">
       <div class="ph">
         <div><div class="eyebrow">Every tagged URL the audit has seen · kept after the ad stops running</div><h2>UTM repository</h2></div>
-        <div class="btns"><button class="btn" id="repo-export">Copy rows for Sheets</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
+        <div class="btns"><a class="btn" href="https://docs.google.com/spreadsheets/d/1oBKhbKv5KPSAF7_phg1tAUmlKW6rOa5fzC3gaGwUrfg/edit#gid=2" target="_blank" rel="noopener">Open in Google Sheets ↗</a></div>
       </div>
       <p class="note intro">Each scan adds any new URL and updates when it was last seen, so ended campaigns stay searchable. Rows are one landing page + UTM set per campaign; the full URL is what the ads sent people to.</p>
       <div class="rfilters">
@@ -537,6 +539,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <select id="repo-med" aria-label="utm_medium"><option value="">Any medium</option></select>
         <select id="repo-fq" aria-label="Fiscal quarter"><option value="">Any quarter</option></select>
         <select id="repo-reg" aria-label="Region"><option value="">Any region</option></select>
+        <select id="repo-test" aria-label="Tests"><option value="">All campaigns</option><option value="only">Tests only (_test)</option><option value="ex">Exclude tests</option></select>
         <select id="repo-st" aria-label="Status"><option value="">Live and ended</option><option>Live</option><option>Paused</option><option>Ended</option></select>
       </div>
       <div class="rcount note" id="repo-count"></div>
@@ -578,7 +581,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="sec">
           <ol class="steps">
             <li><span class="ic">✓</span><span><b>Pulled platform data</b><span class="note">9 campaigns from 3 ad accounts</span></span></li>
-            <li><span class="ic">✓</span><span><b>Joined CRM pipeline</b><span class="note">42 Salesforce opportunities matched by UTM campaign</span></span></li>
+            <li><span class="ic">✓</span><span><b>Joined CRM pipeline</b><span class="note">16 Salesforce opportunities matched by UTM campaign</span></span></li>
             <li><span class="ic">✓</span><span><b>Ran rules</b><span class="note">4 flags across 3 campaigns</span></span></li>
             <li><span class="ic">✓</span><span><b>Claude drafted the summary</b><span class="note">Gmail draft created</span></span></li>
             <li class="now" id="step-review"><span class="ic">5</span><span><b>Your review</b><span class="note">Edit the draft, add context, then send</span></span></li>
@@ -607,7 +610,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ctx note" id="draft-note" hidden>This draft covers the full pull. Claude rewrites it for your UTM selection on the next run.
         </div>
         <div class="draft">
-          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$14,913</b> (+11% vs average), with <b>211 conversions</b> (−13%) and <b>$971,095</b> in new pipeline (+22%). Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPA more than doubled.</p></div>
+          <div class="blk full"><p class="lead" contenteditable="true">Spend was <b>$82,688</b> (+11% vs average), including $2,160 of test reserve spend (<code>_test-t01</code>), with <b>1,154 conversions</b> (−13%) and <b>$331,904</b> in new pipeline (+22%), about 4× spend. Four issues were flagged for review, and the biggest is LinkedIn's ebook lead gen form, where CPA more than doubled.</p></div>
           <div class="blk full">
             <div class="fh"><h3>Flagged this week</h3><span class="chip over" id="flag-hint">4 open</span></div>
             <div class="flaggrid" id="flags"></div>
@@ -617,7 +620,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
             <ul contenteditable="true">
               <li><b>Lead Gen Forms - Ebook</b> (LinkedIn): CPA rose 112% to $119.29 against a 6-week average of $56.40, and conversion rate fell 52% to 5.54%.</li>
               <li><b>Search - Non-Brand</b> (Google Ads): CPA rose 83% to $142.73 against $78.06.</li>
-              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $3,028 against $1,750.</li>
+              <li><b>Prospecting - Lookalike 1%</b> (Meta): spent 173% of its weekly budget, $16,352 against $9,450.</li>
             </ul>
           </div>
           <div class="blk">
@@ -638,7 +641,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
           </div>
           <div class="blk">
             <h3>Wins</h3>
-            <div class="win" contenteditable="true"><b>Webinar Promo - Q4</b> (Meta) generated $71,443 in pipeline, about 5× its weekly average of $13,820, on $488 of spend.</div>
+            <div class="win" contenteditable="true"><b>Webinar Promo - Q4</b> (Meta) generated $23,719 in pipeline, about 5× its weekly average of $4,590, on $2,633 of spend.</div>
           </div>
           <div class="blk full ctx">
             <h3>Needs your context</h3>
@@ -683,20 +686,21 @@ const WK_B=ADD(TODAY,-(TODAY.getDay()===0?7:TODAY.getDay())), WK_A=ADD(WK_B,-6);
 const YEST=ADD(TODAY,-1), QSTART=new Date(TODAY.getFullYear(),Math.floor(TODAY.getMonth()/3)*3,1,12);
 const nextDow=dow=>{let x=ADD(TODAY,1);while(x.getDay()!==dow)x=ADD(x,1);return x};
 const C=[
- {p:'Google Ads',c:'PMax - Demo Requests',spend:1987.39,imp:41754,clk:646,conv:24,opps:2,pipe:35208,bud:2100,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
- {p:'Google Ads',c:'Search - Brand',spend:1012.07,imp:6010,clk:487,conv:48,opps:13,pipe:294444,bud:1050,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
- {p:'Google Ads',c:'Search - Non-Brand',spend:2711.93,imp:8320,clk:289,conv:19,opps:8,pipe:183142,bud:2800,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
- {p:'LinkedIn',c:'ABM - Enterprise Tier 1',spend:2443.56,imp:43000,clk:259,conv:3,opps:2,pipe:106725,bud:2450,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
- {p:'LinkedIn',c:'Lead Gen Forms - Ebook',spend:1789.40,imp:38484,clk:271,conv:15,opps:3,pipe:86705,bud:1866.67,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
- {p:'LinkedIn',c:'Thought Leadership - Retargeting',spend:800.05,imp:16757,clk:151,conv:2,opps:2,pipe:73113,bud:840,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
- {p:'Meta',c:'Prospecting - Lookalike 1%',spend:3028.06,imp:156150,clk:1925,conv:52,opps:5,pipe:65514,bud:1750,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
- {p:'Meta',c:'Retargeting - Site Visitors',spend:652.47,imp:27917,clk:561,conv:25,opps:3,pipe:54802,bud:700,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
- {p:'Meta',c:'Webinar Promo - Q4',spend:487.62,imp:23288,clk:344,conv:23,opps:4,pipe:71443,bud:560,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
+ {p:'Google Ads',c:'PMax - Demo Requests',spend:10731.91,imp:225472,clk:3488,conv:130,opps:1,pipe:11689,bud:11340.0,cpa:82.81,cpab:60.64,cvr:.0372,cvrb:.0508},
+ {p:'Google Ads',c:'Search - Brand',spend:5465.18,imp:32454,clk:2630,conv:259,opps:4,pipe:97755,bud:5670.0,cpa:21.08,cpab:18.22,cvr:.0986,cvrb:.1146},
+ {p:'Google Ads',c:'Search - Non-Brand',spend:14644.42,imp:44928,clk:1561,conv:103,opps:3,pipe:60803,bud:15120.0,cpa:142.73,cpab:78.06,cvr:.0657,cvrb:.0788,f:['cpa']},
+ {p:'LinkedIn',c:'ABM - Enterprise Tier 1',spend:13195.22,imp:232200,clk:1399,conv:16,opps:1,pipe:35433,bud:13230.0,cpa:814.52,cpab:213.76,cvr:.0116,cvrb:.0445},
+ {p:'LinkedIn',c:'Lead Gen Forms - Ebook',spend:9662.76,imp:207814,clk:1463,conv:81,opps:1,pipe:28786,bud:10080.02,cpa:119.29,cpab:56.40,cvr:.0554,cvrb:.1145,f:['cpa','cvr']},
+ {p:'LinkedIn',c:'Thought Leadership - Retargeting',spend:4320.27,imp:90488,clk:815,conv:11,opps:1,pipe:24274,bud:4536.0,cpa:400.03,cpab:209.39,cvr:.0132,cvrb:.0256},
+ {p:'Meta',c:'Prospecting - Lookalike 1%',spend:16351.52,imp:843210,clk:10395,conv:281,opps:2,pipe:21751,bud:9450.0,cpa:58.23,cpab:56.27,cvr:.0270,cvrb:.0284,f:['pace']},
+ {p:'Meta',c:'Retargeting - Site Visitors',spend:3523.34,imp:150752,clk:3029,conv:135,opps:1,pipe:18194,bud:3780.0,cpa:26.10,cpab:27.46,cvr:.0446,cvrb:.0431},
+ {p:'LinkedIn',c:'Conversation Ads _test-t01',spend:2160,imp:30000,clk:240,conv:14,opps:1,pipe:9500,bud:2200,cpa:154.29,cpab:154.29,cvr:.0583,cvrb:.0583},
+ {p:'Meta',c:'Webinar Promo - Q4',spend:2633.15,imp:125755,clk:1858,conv:124,opps:1,pipe:23719,bud:3024.0,cpa:21.20,cpab:23.89,cvr:.0669,cvrb:.0582}
 ];
 const FLAGS=[
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'CPA spike',big:'+112%',d:'$119.29 vs a 6-week average of $56.40',act:'Submit a test lead and confirm the form and Insight Tag both fire.',own:'@marketing-ops',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'},
  {c:'Search - Non-Brand',p:'Google Ads',rule:'CPA spike',big:'+83%',d:'$142.73 vs a 6-week average of $78.06',act:'Check auction insights and the search terms report. Add negatives or lower bids on terms with no conversions.',own:'@paid-search',url:'https://ads.google.com/',where:'Google Ads'},
- {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$3,028 spent vs a $1,750 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $250 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
+ {c:'Prospecting - Lookalike 1%',p:'Meta',rule:'Overspend',big:'173%',d:'$16,352 spent vs a $9,450 weekly budget',act:'Open the change history, find the budget edit, and reset the cap to $1,350 a day.',own:'@paid-social',url:'https://adsmanager.facebook.com/',where:'Ads Manager'},
  {c:'Lead Gen Forms - Ebook',p:'LinkedIn',rule:'Conversion rate drop',big:'−52%',d:'5.54% vs a 6-week average of 11.45%',act:'Compare form opens to submits before and after '+SHORT(WK_A)+'. If the form changed, roll it back.',own:'@web-team',url:'https://www.linkedin.com/campaignmanager/',where:'Campaign Manager'}
 ];
 const PCHIP={'Google Ads':'g','LinkedIn':'l','Meta':'m'};
@@ -782,10 +786,11 @@ function render(){
   const fl=FLAGS.filter(f=>names.has(f.c));
   const d=(full,txt)=>FILTERED?`<span class="tf">${txt}</span>`:full;
   $('#tiles').innerHTML=
-   `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of 9 campaigns')}</div>`+
-   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this UTM pull')}</div>`+
-   `<div class="tile"><span class="k">Blended CPA</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: $70.68')}</div>`+
+   `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.length+' campaigns')}</div>`+
+   `<div class="tile"><span class="k">Conversions</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this UTM pull')}</div>`+
+   `<div class="tile"><span class="k">Blended CPA</span><span class="v">${cv?usd(sp/cv,2):'–'}</span>${d('<span class="tf"><span class="dn">+28%</span> vs '+CMP+'</span>','all campaigns: '+usd(sum(C,'spend')/sum(C,'conv'),2))}</div>`+
    `<div class="tile"><span class="k">New pipeline</span><span class="v">${usd(Math.round(pi/1000))}K</span><span class="tf">${FILTERED?'':'<span class="up">+22%</span> · '}${op} opps</span></div>`+
+   (()=>{const T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');return `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test · ${sp?Math.round(ts/sp*100):0}% of spend`:'no _test campaigns'}</span></div>`})()+
    `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
   renderFlags(fl);
   $('#draft-note').hidden=!FILTERED;
@@ -1021,6 +1026,7 @@ const SAMPLE=[
  ...[1,2].map(i=>AD('google_ads','2103','NB - Competitor SharePoint','g2'+i,'RSA vs SharePoint '+i,'ENABLED',B+'/compare/box-vs-sharepoint',3300,G('fy27q4_na_nb-competitor_sharepoint'),'campaign')),
  ...['Box AI - IT leaders','Box AI - Ops leaders'].map((g,i)=>AD('google_ads','2104','PMax - Box AI Trial','ag'+i,'Asset group: '+g,'ENABLED',B+'/ai',5200,G('fy27q4_na_pmax_box-ai-trial'),'campaign')),
  ...[1,2,3,4,5,6].map(i=>AD('linkedin','5301','ABM - F500 Financial Services','l1'+i,'FinServ case study '+i,'ACTIVE',B+`/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv&utm_content=case-study-${i}`,3100)),
+ AD('linkedin','5305','Conversation Ads _test-t01','l51','Conversation ad: FinServ CFO','ACTIVE',B+'/industries/financial-services?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_abm_f500-finserv_test-t01&utm_content=conversation-ad',2160),
  ...[1,2,3].map(i=>AD('linkedin','5302','Box AI - Thought Leadership','l2'+i,'CEO post on AI agents '+i,'ACTIVE',`https://blog.box.com/box-ai-agents-enterprise?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_global_box-ai_thought-leadership&utm_content=ceo-post-${i}`,1000)),
  AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l31','AI readiness guide, single image','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campain=fy27q4_na_lead-gen_ai-readiness-ebook',700),
  AD('linkedin','5303','Lead Gen - AI Readiness Ebook','l32','AI readiness guide, document ad','ACTIVE',B+'/resources/ai-readiness-guide?utm_source=linkedin&utm_medium=paid_social&utm_campaign=fy27q4_na_lead-gen_ai-readiness-ebook',2200),
@@ -1040,6 +1046,7 @@ google_ads,NB - Content Cloud,google,cpc,fy27q4_na_nb-content-cloud,,box.com/pla
 google_ads,NB - Competitor SharePoint,google,cpc,fy27q4_na_nb-competitor_sharepoint,,box.com/compare/box-vs-sharepoint
 google_ads,PMax - Box AI Trial,google,cpc,fy27q4_na_pmax_box-ai-trial,,box.com/ai
 linkedin,ABM - F500 Financial Services,linkedin,paid_social,fy27q4_na_abm_f500-finserv,,box.com/industries/financial-services
+linkedin,Conversation Ads _test-t01,linkedin,paid_social,fy27q4_na_abm_f500-finserv_test-t01,,box.com/industries/financial-services
 linkedin,ABM - Healthcare Payers,linkedin,paid_social,fy27q4_na_abm_healthcare-payers,,box.com/industries/healthcare
 linkedin,Box AI - Thought Leadership,linkedin,paid_social,fy27q4_global_box-ai_thought-leadership,,blog.box.com/box-ai-agents-enterprise
 linkedin,Lead Gen - AI Readiness Ebook,linkedin,paid_social,fy27q4_na_lead-gen_ai-readiness-ebook,,box.com/resources/ai-readiness-guide
@@ -1138,6 +1145,8 @@ function render(){
   const comp=ROWS.length?Math.round(all.pass/ROWS.length*100):0, hist=[...HISTORY,comp], mxH=Math.max(...hist,1);
   const live=new Set(ROWS.map(r=>r.p+'|'+r.c.toLowerCase())), offT=new Set(ROWS.filter(r=>!r.trk).map(r=>r.p+'|'+r.cid)).size, notLive=TRACKER.filter(t=>!live.has(t.platform+'|'+t.campaign.toLowerCase()));
   const newBad=ROWS.filter(r=>r.nw&&r.status!=='pass').length;
+  // Header: the platforms actually in the scan
+  {const ps=Object.keys(PL).filter(k=>ROWS.some(r=>r.p===k)).map(k=>PL[k]);$('#utm-eyebrow').textContent='Every live and paused ad'+(ps.length?' · '+ps.join(', '):'')}
   $('#utm-tiles').innerHTML=
     `<div class="tile"><span class="k">Tagging compliance</span><span class="v">${comp}%</span><span class="tf">${all.pass} of ${ROWS.length} URLs pass${FROM_FILE?'':` · <span class="${comp>=hist[hist.length-2]?'up':'dn'}">${comp>=hist[hist.length-2]?'+':''}${comp-hist[hist.length-2]} pts</span> vs last scan`}</span>${FROM_FILE?'':`<span class="spark" title="Last 6 weekly scans">${hist.map(v=>`<i style="height:${v/mxH*100}%"></i>`).join('')}</span>`}</div>`+
     `<div class="tile${risk?' warn':''}"><span class="k">Spend on mis-tagged URLs</span><span class="v">${spend?usd(risk):'–'}</span><span class="tf">${spend?Math.round(risk/spend*100)+'% of '+usd(spend)+' a week':'spend not in this file'}</span></div>`+
@@ -1237,19 +1246,16 @@ const REPO=repoRows();let REPO_SORT={k:'last',d:-1};
 (()=>{const opts=(id,vals,lab)=>{const s=$(id);[...new Set(vals)].filter(Boolean).sort().forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=lab?lab(v):v;s.appendChild(o)})};
  opts('#repo-plat',REPO.map(r=>r.plat),v=>PL[v]);opts('#repo-src',REPO.map(r=>r.utm_source));opts('#repo-med',REPO.map(r=>r.utm_medium));opts('#repo-fq',REPO.map(r=>r.fq).sort().reverse());opts('#repo-reg',REPO.map(r=>r.reg));
  const fq=$('#repo-fq');[...fq.options].slice(1).sort((a,b)=>b.value.localeCompare(a.value)).forEach(o=>fq.appendChild(o));
- ['#repo-q','#repo-plat','#repo-src','#repo-med','#repo-fq','#repo-reg','#repo-st'].forEach(id=>$(id).addEventListener('input',renderRepo));
+ ['#repo-q','#repo-plat','#repo-src','#repo-med','#repo-fq','#repo-reg','#repo-st','#repo-test'].forEach(id=>$(id).addEventListener('input',renderRepo));
  document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;REPO_SORT=REPO_SORT.k===k?{k,d:-REPO_SORT.d}:{k,d:['spend','ads','first','last'].includes(k)?-1:1};renderRepo()});
- $('#repo-export').onclick=()=>{const cols=['status','plat','c','utm_campaign','utm_source','utm_medium','utm_content','utm_term','lp','url','first','last','ads','spend','audit'],HEAD=['Status','Platform','Campaign','utm_campaign','utm_source','utm_medium','utm_content','utm_term','Landing page','URL','First seen','Last seen','Ads','Weekly spend (last seen)','Audit result'];
-  const R=repoFiltered(),tsv=[HEAD.join('\t')].concat(R.map(r=>cols.map(c=>{const v=c==='plat'?PL[r.plat]:c==='spend'?Math.round(r.spend):c==='audit'?auditOf(r):r[c];return (v instanceof Date?ISO(v):String(v??'')).replace(/[\t\n]/g,' ')}).join('\t'))).join('\n'),b=$('#repo-export');
-  (navigator.clipboard?.writeText(tsv)||Promise.reject()).then(()=>{toast(`Copied ${R.length} rows. Paste into Google Sheets.`)},()=>toast('Copy was blocked here'))};
  $('#repo-amt').textContent=`${REPO.length} URLs · ${new Set(REPO.map(r=>r.utm_campaign)).size} campaigns`})();
 function repoFiltered(){const q=$('#repo-q').value.trim().toLowerCase(),f={plat:$('#repo-plat').value,utm_source:$('#repo-src').value,utm_medium:$('#repo-med').value,fq:$('#repo-fq').value,reg:$('#repo-reg').value,status:$('#repo-st').value};
- return REPO.filter(r=>Object.entries(f).every(([k,v])=>!v||r[k]===v)&&(!q||[r.c,r.utm_campaign,r.utm_content,r.utm_term,r.lp,r.url].join(' ').toLowerCase().includes(q)))
+ const tf=$('#repo-test').value,isT=r=>/_test/i.test(r.utm_campaign+' '+r.c);return REPO.filter(r=>(!tf||(tf==='only'?isT(r):!isT(r)))&&Object.entries(f).every(([k,v])=>!v||r[k]===v)&&(!q||[r.c,r.utm_campaign,r.utm_content,r.utm_term,r.lp,r.url].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>{const k=REPO_SORT.k,x=a[k],y=b[k];return (x instanceof Date?x-y:typeof x==='number'?x-y:String(x||'').localeCompare(String(y||'')))*REPO_SORT.d})}
 function auditOf(r){if(r.hist)return 'Pass';const x=ROWS.find(y=>y.p===r.plat&&y.url===r.url);return x?{pass:'Pass',fix:'Fix ready',review:'Needs review'}[x.status]||x.status:'Pass'}
 function renderRepo(){const R=repoFiltered(),fmt=d=>SHORT(d)+(d.getFullYear()!==TODAY.getFullYear()?' '+d.getFullYear():''),$$=n=>'$'+Math.round(n).toLocaleString();
  $('#repo-count').textContent=`${R.length} of ${REPO.length} URLs · ${$$(R.reduce((s,r)=>s+r.spend,0))} weekly spend when last seen`;
- $('#repo-t tbody').innerHTML=R.map((r,i)=>`<tr><td><span class="rst ${r.status}">${r.status}</span></td><td>${PL[r.plat]}</td><td class="mono" title="${esc(r.c)}">${esc(r.utm_campaign)}</td><td class="mono">${esc(r.utm_source||'')}</td><td class="mono">${esc(r.utm_medium||'')}</td><td class="mono">${esc(r.utm_content||'—')}</td><td>${esc(r.lp)}</td><td>${fmt(r.first)}</td><td>${r.status==='Live'?'Yesterday':fmt(r.last)}</td><td class="n">${r.ads}</td><td class="n">${$$(r.spend)}</td><td>${auditOf(r)}</td><td><button class="cp" data-u="${i}">Copy</button></td></tr>`).join('')||'<tr><td colspan="13" class="note">No URLs match these filters.</td></tr>';
+ $('#repo-t tbody').innerHTML=R.map((r,i)=>`<tr><td><span class="rst ${r.status}">${r.status}</span>${/_test/i.test(r.utm_campaign)?' <span class="rst Paused">Test</span>':''}</td><td>${PL[r.plat]}</td><td class="mono" title="${esc(r.c)}">${esc(r.utm_campaign)}</td><td class="mono">${esc(r.utm_source||'')}</td><td class="mono">${esc(r.utm_medium||'')}</td><td class="mono">${esc(r.utm_content||'—')}</td><td>${esc(r.lp)}</td><td>${fmt(r.first)}</td><td>${r.status==='Live'?'Yesterday':fmt(r.last)}</td><td class="n">${r.ads}</td><td class="n">${$$(r.spend)}</td><td>${auditOf(r)}</td><td><button class="cp" data-u="${i}">Copy</button></td></tr>`).join('')||'<tr><td colspan="13" class="note">No URLs match these filters.</td></tr>';
  $('#repo-t tbody').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b)return;const u=R[+b.dataset.u].url;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>{b.textContent='Copied ✓'},()=>toast(u))};
  document.querySelectorAll('#repo-t th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===REPO_SORT.k?(REPO_SORT.d>0?'ascending':'descending'):'none'))}
 renderRepo();

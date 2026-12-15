@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <link rel="stylesheet" href="styles.css">
 <script>try{if(window.self!==window.top)document.documentElement.classList.add("embed")}catch(e){document.documentElement.classList.add("embed")}</script>
-<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}.nm-up{display:flex;gap:8px;align-items:center;margin:6px 0}.nm-prev{margin-top:8px;border-top:1px solid var(--line,#e6dccf);padding-top:8px}.nm-prev h5{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a7f72)}.nm-prev .u{font-size:11.5px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}.nm-prev .u b{display:block;font-size:11px}.nm-prev .u .add{color:var(--rose,#b5525c)}.nm-prev .acts{display:flex;gap:6px;align-items:center}</style>
+<style>.nm-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;cursor:pointer}.nm-chk input{margin-top:3px}.nm-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nm-out{grid-column:1/-1;font-size:12px;background:var(--cream-2,#f3ece2);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}#d-nm code{font-size:12px}.nm-up{display:flex;gap:8px;align-items:center;margin:6px 0}.nm-prev{margin-top:8px;border-top:1px solid var(--line,#e6dccf);padding-top:8px}.nm-prev h5{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8a7f72)}.nm-prev .u{font-size:11.5px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}.nm-prev .u b{display:block;font-size:11px}.nm-prev .u .add{color:var(--rose,#b5525c)}.nm-prev .acts{display:flex;gap:6px;align-items:center}.li.sse{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;font-size:12.5px}.li.sse .n{text-align:right;font-variant-numeric:tabular-nums}.li.sse input{width:100%}</style>
 <style>.embed header.top{display:none}.embed .wrap{padding-top:0}.embed body{background:transparent}</style>
 </head>
 <body>
@@ -31,21 +31,6 @@
   <div class="layout">
     <!-- ============ INPUTS ============ -->
     <aside class="rail" aria-label="Inputs">
-      <details open id="d-nm">
-        <summary>UTM builder <span class="hint">start from your base</span></summary>
-        <div class="sec">
-          <label class="f">Your UTM base<input type="text" id="nm-base" placeholder="https://www.box.com/ai?utm_id=fy27q1-ai"></label>
-          <div class="nm-up"><label class="btn ghost sm" for="nm-file">Upload base (.csv or .txt)</label><input type="file" id="nm-file" accept=".csv,.txt,text/csv,text/plain" hidden><span class="note" id="nm-file-note"></span></div>
-          <div class="note">Paste the landing page, with any UTMs you've already locked in (utm_campaign, utm_id…). Those stay as you wrote them; the builder appends the rest for every line in the plan.</div>
-          <label class="nm-chk"><input type="checkbox" id="nm-on"> Name campaigns with the UTM naming convention</label>
-          <div class="row2" id="nm-opts">
-            <label class="f">Region<select id="nm-region"><option>na</option><option>emea</option><option>apac</option><option>latam</option><option>global</option></select></label>
-            <label class="f">Fiscal year starts<select id="nm-fy"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
-          </div>
-          <div class="note" id="nm-rule">utm_campaign follows <code>fy27q4_region_program_product</code> from the UTM tracker. Turn it off for free-form names.</div>
-          <div id="nm-prev"></div>
-        </div>
-      </details>
       <details open id="d-proj">
         <summary>Projects <span class="hint" id="pj-hint">saved in this browser</span></summary>
         <div class="sec">
@@ -97,6 +82,10 @@
             <label class="f">Flight start<input type="date" id="in-start"></label>
             <label class="f">Flight end<input type="date" id="in-end"></label>
           </div>
+          <div class="row2">
+            <label class="f">Test &amp; learn reserve %<input type="number" id="in-tl" min="0" max="50" step="1"></label>
+            <div class="note" style="align-self:end">Held back from every version as its own line, released per test in Budget Governance. Media is the rest.</div>
+          </div>
           <section class="bg-split" aria-label="Brand vs Growth Split" hidden>
             <div class="bg-eyebrow">Brand vs Growth Split <em>applies to every version</em></div>
             <div class="bg-sl"><label for="sp-brand">Brand Share of Media</label><input type="range" id="sp-brand" min="10" max="60" step="1"><output id="sp-brand-o" for="sp-brand"></output></div>
@@ -125,6 +114,15 @@
           <div class="bud-tot" id="mkt-tot"></div>
           <div class="btns"><button class="btn sm" id="add-mkt">Add market</button></div>
           <div class="note">Budget follows the version selected on the right. Type a % or a $ amount and the other fills in; the remaining markets rebalance to keep the total.</div>
+        </div>
+      </details>
+
+      <details open id="d-sse">
+        <summary>Self-serve vs enterprise <span class="hint">by region</span></summary>
+        <div class="sec">
+          <div class="list" id="sse-list"></div>
+          <div class="bud-tot" id="sse-tot"></div>
+          <div class="note">Fills in from the regions above. The test &amp; learn reserve (10%) comes off the top as its own line; each region's media then splits into self-serve and enterprise. Together they add to 100% of the budget, and Budget Governance paces against them.</div>
         </div>
       </details>
 
@@ -200,6 +198,21 @@
           <div class="btns"><button class="btn sm primary" id="btn-copy">Draft copy with Claude</button></div>
           <div class="status" id="copy-status" role="status"></div>
           <div class="note">One line per option. Each BOM master uses the copy for the initiative that carries most of its budget, and picks lines that fit its character limits. Write a mix of short and long lines so search and display have options.</div>
+        </div>
+      </details>
+      <details open id="d-nm">
+        <summary>UTM builder <span class="hint">start from your base</span></summary>
+        <div class="sec">
+          <label class="f">Your UTM base<input type="text" id="nm-base" placeholder="https://www.box.com/ai?utm_id=fy27q1-ai"></label>
+          <div class="nm-up"><label class="btn ghost sm" for="nm-file">Upload base (.csv or .txt)</label><input type="file" id="nm-file" accept=".csv,.txt,text/csv,text/plain" hidden><span class="note" id="nm-file-note"></span></div>
+          <div class="note">Paste the landing page, with any UTMs you've already locked in (utm_campaign, utm_id…). Those stay as you wrote them; the builder appends the rest for every line in the plan.</div>
+          <label class="nm-chk"><input type="checkbox" id="nm-on"> Name campaigns with the UTM naming convention</label>
+          <div class="row2" id="nm-opts">
+            <label class="f">Region<select id="nm-region"><option>na</option><option>emea</option><option>apac</option><option>latam</option><option>global</option></select></label>
+            <label class="f">Fiscal year starts<select id="nm-fy"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
+          </div>
+          <div class="note" id="nm-rule">utm_campaign follows <code>fy27q4_region_program_product</code> from the UTM tracker. Turn it off for free-form names.</div>
+          <div id="nm-prev"></div>
         </div>
       </details>
     </aside>
