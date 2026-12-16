@@ -670,7 +670,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;ba
         <div class="ph"><div><div class="eyebrow">All campaigns</div><h2>Campaign scorecard</h2></div><span class="note">Red cells tripped a rule</span></div>
         <div class="tscroll"><table id="score"></table></div>
         <div class="sfbox">
-          <div class="ph"><div><div class="eyebrow" id="sf-eyebrow">From Marketo + Salesforce</div><h3 style="margin:0">Salesforce breakdown</h3></div><span class="note" id="sf-sub">Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign</span></div>
+          <div class="ph"><div><div class="eyebrow" id="sf-eyebrow">From Marketo + Salesforce</div><h3 style="margin:0" id="sf-h">Salesforce breakdown</h3></div><span class="note" id="sf-sub">Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign</span></div>
           <div class="tscroll"><table id="sf-tbl"></table></div>
           <p class="note" id="sf-method"></p>
         </div>
@@ -732,6 +732,11 @@ const FLAGS=[
 const PCHIP={'Google Search':'g','Google Ads · Display & PMax':'g','LinkedIn':'l','Meta (Facebook + Instagram)':'m','YouTube':'g','Connected TV & programmatic':'d','ABM programmatic':'d','Reddit':'r','X (Twitter)':'l','Trade & endemic press':'fl','Newsletters, podcasts & creators':'fl'};
 const PCOL={'Google Search':'var(--green)','Google Ads · Display & PMax':'#4f8a5b','LinkedIn':'var(--accent)','Meta (Facebook + Instagram)':'var(--rose)','YouTube':'#7aa37a','Connected TV & programmatic':'#2c4f7c','ABM programmatic':'#6d87ad','Reddit':'#b2461a','X (Twitter)':'#5a3d2b','Trade & endemic press':'#b08a3e','Newsletters, podcasts & creators':'#c9a96a'};
 const $=s=>document.querySelector(s);
+// self-serve funnel (sample): visitors and content engagement from site analytics, trials from product sign-ups, matched by utm_campaign.
+// [content engagement rate, trial-to-paid rate] per self-serve campaign; trials ended = this week's 14-day trial cohort ending
+let SEG='all';
+const SSR={'Display - Site remarketing':[.52,.17],'Search - Non-Brand':[.44,.24],'Prospecting - Lookalike 1%':[.31,.14],'Retargeting - Site Visitors':[.55,.26],'Webinar Promo - Q4':[.61,.21],'Programmatic prospecting':[.28,.12],'Promoted - finance communities':[.38,.15],'Promoted video - proof points':[.34,.13],'Podcast host-read':[.47,.2]};
+const SSF=r=>{const x=SSR[r.c]||[.4,.18],vis=Math.round(r.clk*.93),eng=Math.round(vis*x[0]),tri=r.conv,paid=Math.round(tri*x[1]);return {vis,eng,tri,paid,out:tri-paid}};
 const usd=(n,d=0)=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=n=>(n*100).toFixed(1)+'%';
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -848,7 +853,7 @@ function applyRange(){
   document.querySelectorAll('.cmpc').forEach(x=>x.hidden=CMP!=='custom range');
   const [ca,cb]=cmpRange(a);CMPR=fmtRange(ISO(ca),ISO(cb));
   $('#rules-cmp').textContent='vs '+(CMP==='6-wk avg'?'6-week avg':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
-  $('#cpa-h').textContent='CPL vs '+(CMP==='6-wk avg'?'6-week average':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
+  $('#cpa-h').textContent=(SEG==='ss'?'Cost per trial vs ':'CPL vs ')+(CMP==='6-wk avg'?'6-week average':CMP==='custom range'?CMPR:CMPL().replace('the ',''));
   if(CMP==='custom range'&&ISO(cb)>=a){$('#range-note').hidden=false;$('#range-note').textContent='The comparison range has to end before the report starts. Pick an earlier Compare to date.';return}
   if(ca>cb){$('#range-note').hidden=false;$('#range-note').textContent='The comparison start is after its end. Pick an earlier Compare from date.';return}
   $('#range-chip').textContent=r;$('#setup-range').textContent=r;$('#view-range').textContent=r.replace(/, \d{4}$/,'');
@@ -884,6 +889,18 @@ function render(){
   const sp=sum(R,'spend'),cv=sum(R,'conv'),pi=sum(R,'pipe'),op=sum(R,'opps');
   const fl=FLAGS.filter(f=>names.has(f.c));
   const d=(full,txt)=>FILTERED?`<span class="tf">${txt}</span>`:full;
+  const SSV=SEG==='ss';
+  if(SSV){const F=R.map(SSF),t=k=>F.reduce((a,x)=>a+x[k],0),vi=t('vis'),en=t('eng'),tr=t('tri'),pd=t('paid'),ou=t('out'),T=R.filter(r=>/_test/i.test(r.c)),ts=sum(T,'spend');
+   $('#tiles').innerHTML=
+   `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span><span class="tf">${R.length} self-serve campaign${R.length===1?'':'s'}</span></div>`+
+   `<div class="tile"><span class="k">Total visitors</span><span class="v">${vi.toLocaleString()}</span><span class="tf">${vi?usd(sp/vi,2)+' per visitor':'no visits in this pull'}</span></div>`+
+   `<div class="tile"><span class="k">Content engagement</span><span class="v">${en.toLocaleString()}</span><span class="tf">${vi?Math.round(en/vi*100)+'% of visitors engaged':'–'}</span></div>`+
+   `<div class="tile"><span class="k">Trial sign-ups</span><span class="v">${tr.toLocaleString()}</span><span class="tf">${tr?usd(sp/tr,2)+' per trial · '+(vi?(tr/vi*100).toFixed(1)+'% of visitors':''):'no trials in this pull'}</span></div>`+
+   `<div class="tile"><span class="k">Trial conversions</span><span class="v">${pd.toLocaleString()}</span><span class="tf">${tr?Math.round(pd/tr*100)+'% of trials ended this week · '+(pd?usd(sp/pd)+' per paid customer':''):'–'}</span></div>`+
+   `<div class="tile${tr&&ou/tr>.85?' warn':''}"><span class="k">Fell out of trial</span><span class="v">${ou.toLocaleString()}</span><span class="tf">${tr?Math.round(ou/tr*100)+'% ended without buying':'–'}</span></div>`+
+   `<div class="tile"><span class="k">Test spend</span><span class="v">${usd(ts)}</span><span class="tf">${T.length?`${T.length} campaign${T.length>1?'s':''} tagged _test`:'no _test campaigns'}</span></div>`+
+   `<div class="tile${fl.length?' warn':''}"><span class="k">Flags</span><span class="v">${fl.length}</span><span class="tf">${fl.length?'all high severity':'nothing flagged'}</span></div>`;
+  } else
   $('#tiles').innerHTML=
    `<div class="tile"><span class="k">Spend</span><span class="v">${usd(sp)}</span>${d('<span class="tf"><span class="fl">+11%</span> vs '+CMP+'</span>',R.length+' of '+C.filter(r=>!PLAN_PLATS||PLAN_PLATS.has(r.p)).length+' campaigns')}</div>`+
    `<div class="tile"><span class="k">Total leads</span><span class="v">${cv.toLocaleString()}</span>${d('<span class="tf"><span class="dn">−13%</span> vs '+CMP+'</span>','in this pull')}</div>`+
@@ -904,6 +921,15 @@ function render(){
      return `<li><b>${esc(c)}</b> (${esc(p)}): ${parts.join(', and ')}.</li>`}).join('')||'<li>Nothing moved past the alert thresholds this week.</li>'}
 
   // scorecard
+  if(SSV){let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Visitors</th><th class="n">Engaged</th><th class="n">Trials</th><th class="n">Cost per trial</th><th class="n">Converted</th><th class="n">Fell out</th></tr></thead><tbody>';
+   let last='',T={spend:0,imp:0,clk:0,bud:0,vis:0,eng:0,tri:0,paid:0,out:0};
+   R.forEach(r=>{
+    if(r.p!==last){h+=`<tr class="grp"><td colspan="12">${r.p} <span class="note">${PARTNER[r.p]?esc(PARTNER[r.p])+' · ':''}utm_source=${UTM[r.p].src}</span></td></tr>`;last=r.p}
+    const f=r.f||[],x=SSF(r),o={...r,...x};for(const k in T)T[k]+=o[k];
+    h+=`<tr><td>${esc(r.c)}</td><td class="m">${esc(r.uc||r.c)}</td><td class="n">${usd(r.spend)}</td><td class="n${f.includes('pace')?' bad':''}">${Math.round(r.spend/r.bud*100)}%</td><td class="n">${r.imp.toLocaleString()}</td><td class="n">${pct(r.clk/r.imp)}</td><td class="n">${x.vis.toLocaleString()}</td><td class="n">${x.eng.toLocaleString()}</td><td class="n">${x.tri}</td><td class="n${f.includes('cpa')?' bad':''}">${x.tri?usd(r.spend/x.tri,2):'–'}</td><td class="n">${x.paid}</td><td class="n">${x.out}</td></tr>`});
+   if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.vis.toLocaleString()}</td><td class="n">${T.eng.toLocaleString()}</td><td class="n">${T.tri}</td><td class="n">${T.tri?usd(T.spend/T.tri,2):'–'}</td><td class="n">${T.paid}</td><td class="n">${T.out}</td></tr>`;
+   $('#score').innerHTML=h+'</tbody>';
+  } else {
   let h='<thead><tr><th>Campaign</th><th>utm_campaign</th><th class="n">Spend</th><th class="n">Pacing</th><th class="n">Impr.</th><th class="n">CTR</th><th class="n">Leads</th><th class="n">CPL</th><th class="n">CVR</th><th class="n">Opps</th><th class="n">Pipeline</th><th class="n">Pipe ROAS</th><th class="n" title="Platform leads matched to a Salesforce lead or contact">In Salesforce</th></tr></thead><tbody>';
   let last='',T={spend:0,imp:0,clk:0,conv:0,opps:0,pipe:0,bud:0};
   R.forEach(r=>{
@@ -914,14 +940,26 @@ function render(){
   });
   if(R.length)h+=`<tr class="tot"><td>Total</td><td></td><td class="n">${usd(T.spend)}</td><td class="n">${Math.round(T.spend/T.bud*100)}%</td><td class="n">${T.imp.toLocaleString()}</td><td class="n">${pct(T.clk/T.imp)}</td><td class="n">${T.conv}</td><td class="n">${T.conv?usd(T.spend/T.conv,2):'–'}</td><td class="n">${pct(T.conv/T.clk)}</td><td class="n">${T.opps}</td><td class="n">${usd(T.pipe)}</td><td class="n">${(T.pipe/T.spend).toFixed(1)}×</td><td class="n">${T.conv?Math.round(R.reduce((a,r)=>a+r.conv*r.sf.sync,0)/T.conv*100)+'%':'–'}</td></tr>`;
   $('#score').innerHTML=h+'</tbody>';
+  }
 
+  // self-serve: funnel by channel instead of the lead-based Salesforce breakdown
+  if(SSV){const by={};R.forEach(r=>{const x=SSF(r),o=(by[r.p]=by[r.p]||{vis:0,eng:0,tri:0,paid:0,out:0});for(const k in x)o[k]+=x[k]});
+   const T={vis:0,eng:0,tri:0,paid:0,out:0};Object.values(by).forEach(o=>{for(const k in T)T[k]+=o[k]});
+   const rt=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+   const row=(n,o,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td><td class="n">${o.vis.toLocaleString()}</td><td class="n">${o.eng.toLocaleString()} <span class="note">${rt(o.eng,o.vis)}</span></td><td class="n">${o.tri.toLocaleString()} <span class="note">${o.vis?(o.tri/o.vis*100).toFixed(1)+'%':'–'}</span></td><td class="n">${o.paid.toLocaleString()} <span class="note">${rt(o.paid,o.tri)}</span></td><td class="n">${o.out.toLocaleString()} <span class="note">${rt(o.out,o.tri)}</span></td></tr>`;
+   $('#sf-eyebrow').textContent='From site analytics + product sign-ups';$('#sf-h').textContent='Self-serve funnel';
+   $('#sf-sub').textContent='Visits and content engagement from site analytics; trials and purchases from product sign-up records, matched by utm_campaign';
+   $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Channel · partner</th><th class="n">Visitors</th><th class="n" title="Visitors who viewed a second page, watched a video or opened a guide">Content engagement</th><th class="n">Trial sign-ups</th><th class="n" title="Trials that ended this week and became paying customers">Trial conversions</th><th class="n" title="Trials that ended this week without buying">Fell out</th></tr></thead><tbody>'+
+     Object.keys(by).map(p=>row(`<span class="chip ${PCHIP[p]}">${p}</span><div class="note">${esc(PARTNER[p]||'')}</div>`,by[p])).join('')+row('Total',T,'tot')+'</tbody>':'';
+   $('#sf-method').innerHTML=R.length?'Self-serve buyers sign up and pay online, so this view follows visitors to trial to purchase instead of leads and opportunities. Small numbers are each step\'s rate: engagement and trial sign-ups as a share of visitors, conversions and fall-outs as a share of trials. <b>Content engagement</b>: visitors who viewed a second page, watched a video or opened a guide. <b>Trial conversions</b> and <b>Fell out</b> count trials that ended this week (14-day trial), so they lag sign-ups by two weeks.':'';
+  } else
   // Salesforce breakdown: platform leads -> found in Salesforce -> MQL -> SQL -> opportunities, sourced vs influenced pipeline
   {const fn=r=>{const sf=Math.round(r.conv*r.sf.sync),mql=Math.round(sf*r.sf.mql),sql=Math.max(r.opps,Math.round(mql*r.sf.sql));return {lead:r.conv,sf,mql,sql,opps:r.opps,src:r.pipe,inf:Math.round(r.pipe*r.sf.inf+(r.sf.infAbs||0))}};
    const by={};R.forEach(r=>{const x=fn(r),o=(by[r.p]=by[r.p]||{lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0});for(const k in x)o[k]+=x[k]});
    const T={lead:0,sf:0,mql:0,sql:0,opps:0,src:0,inf:0};Object.values(by).forEach(o=>{for(const k in T)T[k]+=o[k]});
    const DEDUP=0.72,infT=Math.round(T.inf*DEDUP),rt=(a,b)=>b?Math.round(a/b*100)+'%':'–';
    const row=(n,o,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td><td class="n">${o.lead.toLocaleString()}</td><td class="n">${o.sf.toLocaleString()} <span class="note">${rt(o.sf,o.lead)}</span></td><td class="n">${o.mql.toLocaleString()} <span class="note">${rt(o.mql,o.sf)}</span></td><td class="n">${o.sql.toLocaleString()} <span class="note">${rt(o.sql,o.mql)}</span></td><td class="n">${o.opps} <span class="note">${rt(o.opps,o.sql)}</span></td><td class="n">${usd(o.src)}</td><td class="n">${usd(o.inf)}</td></tr>`;
-   const MK=mktoOn();$('#sf-eyebrow').textContent=MK?'From Marketo + Salesforce':'From Salesforce';$('#sf-sub').textContent=MK?'Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign':'Campaign Members and Opportunities, matched by utm_campaign';
+   const MK=mktoOn();$('#sf-h').textContent='Salesforce breakdown';$('#sf-eyebrow').textContent=MK?'From Marketo + Salesforce':'From Salesforce';$('#sf-sub').textContent=MK?'Lead sync and MQL from Marketo; Campaign Members and Opportunities from Salesforce, matched by utm_campaign':'Campaign Members and Opportunities, matched by utm_campaign';
    $('#sf-tbl').innerHTML=R.length?'<thead><tr><th>Channel · partner</th><th class="n">Platform leads</th><th class="n"'+(MK?' title="Synced from Marketo to Salesforce"':'')+'>'+(MK?'Synced via Marketo':'In Salesforce')+'</th><th class="n"'+(MK?' title="Marketo lead score crossed the MQL threshold"':'')+'>MQL'+(MK?' <span class=\"note\">Marketo</span>':'')+'</th><th class="n">SQL</th><th class="n">Opps</th><th class="n">Sourced pipeline</th><th class="n">Influenced pipeline</th></tr></thead><tbody>'+
      Object.keys(by).map(p=>row(`<span class="chip ${PCHIP[p]}">${p}</span><div class="note">${esc(PARTNER[p]||'')}</div>`,by[p])).join('')+row('Total',{...T,inf:infT},'tot')+'</tbody>':'';
    $('#sf-method').innerHTML=R.length?`${MK?'<b>Marketo</b>: platform lead → Marketo lead → synced to Salesforce, and MQL is when the Marketo score crosses your threshold. ':'Connect Marketo to see where unsynced leads stall and when they became MQLs. '}Small numbers next to each count are the step's conversion rate. <b>Sourced</b>: the opportunity's primary campaign is paid (first paid touch before the opportunity was created), opportunity created this week. <b>Influenced</b>: any paid campaign touch in the 90 days before the opportunity was created; per-platform rows count an opportunity under each platform that touched it, so the total is de-duplicated (${usd(infT)}, not ${usd(T.inf)}). Opportunities lag the click by weeks, so read SQL and opps on a trailing 4 weeks.`:''}
@@ -968,7 +1006,6 @@ function doPull(){
   $('#pull-note').textContent=FILTERED?`Pulled ${ROWS.length} of ${BASE.length} campaigns where ${[q,SEG==='all'?'':(SEG==='ss'?'segment = self-serve':'segment = enterprise')].filter(Boolean).join(' & ')||'all UTMs'}.`:`Pulling all paid UTMs: ${BASE.length} campaigns across ${new Set(BASE.map(r=>r.p)).size} platforms, following the channels on in Planning.${planGap()}`;
   render();
 }
-let SEG='all';
 document.querySelectorAll('#seg-tog button').forEach(b=>b.onclick=()=>{SEG=b.dataset.seg;document.querySelectorAll('#seg-tog button').forEach(x=>x.setAttribute('aria-selected',x===b));doPull()});
 function planGap(){if(!PLAN_ON)return '';const miss=PLAN_ON.filter(k=>{const p=PLAN_MAP[k];return !p||!C.some(r=>r.p===p)}).map(k=>PLAN_NAME[k]||k);return miss.length?` No spend this week: ${miss.join(', ')}.`:''}
 $('#pull').onclick=()=>{doPull();showView('report');window.scrollTo({top:0,behavior:'smooth'})};
