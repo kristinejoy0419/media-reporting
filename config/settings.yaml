@@ -163,19 +163,19 @@ utm_taxonomy:
     fields: [funding_source, business_unit, sku, region, country, language, funnel, channel-platform,
              type, targeting, yyyy-mm, specifics, cost_center, initiative]
     values:
-      business_unit: [dd, abm]
-      region: [amer, emea, apac, latam, dach, global]
-      language: [en, zh, fr, de, ja, ko, es, pt]
+      business_unit: [dd, abm, evt, pr]
+      region: [amer, emea, apac, latam, dach, sapac, global]
+      language: [en, zh, fr, de, ja, ko, es, pt, vie, turk]
       funnel: [aw, co, pu]
-      channel: [dsp, soc, ntv, sem, spv, vid]
-      platform: [gg, pmax, ds, yt, bn, li, fb, rd, dv, 6s, g2, tr, db, tw, sc, td]
+      channel: [dsp, soc, ntv, sem, spv, vid, email]
+      platform: [gg, pmax, ds, yt, bn, li, fb, rd, dv, 6s, g2, tr, db, tw, sc, td, tiktok, amzn, ttv, br, tt, stackoverflow, ev]
       targeting: [br-pr, br-rt, br-rlsa, l-rt, nb-pr, nb-rt, nb-rlsa, pr, pr-rt, rt, w-rt, tal, tal-11, tal-1f, tal-1m, ev-list, lg-pred, lg-rt, lg-acc]
   content_naming:
     fields: [content_type, creative_type, image_and_size, segment, copy_variation, device, region, funnel]
     values:
-      creative_type: [s-sgl, s-car, s-img, d-img, html5, gif, vid-6, vid-10, vid-15, vid-30, yt-vid, doc-ad, cva, msg-ad, txt, d-txt, native-dsp]
+      creative_type: [s-sgl, s-car, s-img, d-img, html5, gif, vid-6, vid-10, vid-15, vid-30, yt-vid, doc-ad, cva, msg-ad, txt, d-txt, native-dsp, 3d, email]
       device: [all, ctv, des, mob, tab]
-      region: [amer, emea, apac, latam, dach, global]
+      region: [amer, emea, apac, latam, dach, sapac, global]
       funnel: [aw, co, pu]
   fill_campaign_from_name: true  # a missing utm_campaign is suggested from the campaign name
   require_https: true
