@@ -19,9 +19,15 @@ on:
         description: "Custom range end (YYYY-MM-DD)."
         required: false
       compare:
-        description: "Compare with: baseline (average of earlier periods), previous, last_year"
+        description: "Compare with: baseline (6-week average), previous_month, previous_quarter, custom"
         required: false
         default: baseline
+      compare_start:
+        description: "Custom comparison start (YYYY-MM-DD), with compare = custom"
+        required: false
+      compare_end:
+        description: "Custom comparison end (YYYY-MM-DD)"
+        required: false
       utm_source:
         description: "Only these utm_source values, comma-separated (blank = all)"
         required: false
@@ -95,6 +101,11 @@ jobs:
           LINKEDIN_AD_ACCOUNT_ID: ${{ secrets.LINKEDIN_AD_ACCOUNT_ID }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          DV360_ADVERTISER_ID: ${{ secrets.DV360_ADVERTISER_ID }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_REFRESH_TOKEN: ${{ secrets.REDDIT_REFRESH_TOKEN }}
+          REDDIT_AD_ACCOUNT_ID: ${{ secrets.REDDIT_AD_ACCOUNT_ID }}
           HUBSPOT_PRIVATE_APP_TOKEN: ${{ secrets.HUBSPOT_PRIVATE_APP_TOKEN }}
           SALESFORCE_INSTANCE_URL: ${{ secrets.SALESFORCE_INSTANCE_URL }}
           SALESFORCE_CLIENT_ID: ${{ secrets.SALESFORCE_CLIENT_ID }}
@@ -108,6 +119,8 @@ jobs:
           IN_START: ${{ github.event.inputs.start }}
           IN_END: ${{ github.event.inputs.end }}
           IN_COMPARE: ${{ github.event.inputs.compare }}
+          IN_COMPARE_START: ${{ github.event.inputs.compare_start }}
+          IN_COMPARE_END: ${{ github.event.inputs.compare_end }}
           IN_UTM_SOURCE: ${{ github.event.inputs.utm_source }}
           IN_UTM_MEDIUM: ${{ github.event.inputs.utm_medium }}
           IN_UTM_CAMPAIGN: ${{ github.event.inputs.utm_campaign }}
@@ -118,10 +131,50 @@ jobs:
           [ -n "$IN_WEEK_ENDING" ] && ARGS+=(--week-ending "$IN_WEEK_ENDING")
           [ -n "$IN_START" ] && ARGS+=(--start "$IN_START" --end "$IN_END")
           [ -n "$IN_COMPARE" ] && ARGS+=(--compare "$IN_COMPARE")
+          [ -n "$IN_COMPARE_START" ] && ARGS+=(--compare-start "$IN_COMPARE_START" --compare-end "$IN_COMPARE_END")
           [ -n "$IN_UTM_SOURCE" ] && ARGS+=(--utm-source "$IN_UTM_SOURCE")
           [ -n "$IN_UTM_MEDIUM" ] && ARGS+=(--utm-medium "$IN_UTM_MEDIUM")
           [ -n "$IN_UTM_CAMPAIGN" ] && ARGS+=(--utm-campaign "$IN_UTM_CAMPAIGN")
           python -m reporter run "${ARGS[@]}"
+      # Checks every live and paused ad's landing page URL against the UTM
+      # taxonomy in settings.yaml. Results land next to the report (utm_audit
+      # tabs in Sheets/BigQuery, output/utm_audit/ in the run's files). A bad
+      # URL doesn't fail the weekly run.
+      - name: UTM audit
+        if: always() && steps.gate.outputs.go == 'true'
+        continue-on-error: true
+        env:
+          GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
+          GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+          GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+          GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
+          GOOGLE_ADS_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_CUSTOMER_ID }}
+          GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
+          LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+          LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+          LINKEDIN_REFRESH_TOKEN: ${{ secrets.LINKEDIN_REFRESH_TOKEN }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AD_ACCOUNT_ID: ${{ secrets.LINKEDIN_AD_ACCOUNT_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          DV360_ADVERTISER_ID: ${{ secrets.DV360_ADVERTISER_ID }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_REFRESH_TOKEN: ${{ secrets.REDDIT_REFRESH_TOKEN }}
+          REDDIT_AD_ACCOUNT_ID: ${{ secrets.REDDIT_AD_ACCOUNT_ID }}
+          META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+          SALESFORCE_INSTANCE_URL: ${{ secrets.SALESFORCE_INSTANCE_URL }}
+          SALESFORCE_CLIENT_ID: ${{ secrets.SALESFORCE_CLIENT_ID }}
+          SALESFORCE_CLIENT_SECRET: ${{ secrets.SALESFORCE_CLIENT_SECRET }}
+          SALESFORCE_REFRESH_TOKEN: ${{ secrets.SALESFORCE_REFRESH_TOKEN }}
+          UTM_TRACKER_SHEET_ID: ${{ secrets.UTM_TRACKER_SHEET_ID }}
+          UTM_FIXES_SHEET_ID: ${{ secrets.UTM_FIXES_SHEET_ID }}
+          GOOGLE_SHEETS_SPREADSHEET_ID: ${{ secrets.GOOGLE_SHEETS_SPREADSHEET_ID }}
+          BIGQUERY_DATASET: ${{ secrets.BIGQUERY_DATASET }}
+          GOOGLE_APPLICATION_CREDENTIALS: service-account.json
+        run: |
+          python -m playwright install --with-deps chromium
+          python -m reporter utm-audit --require-live --notify || [ $? -eq 1 ]
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.go == 'true'
         with:

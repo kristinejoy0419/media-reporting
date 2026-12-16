@@ -113,3 +113,69 @@ class MetaSource(AdSource):
             },
         )
         return sum(float(el.get("spend", 0) or 0) for el in body.get("data", []))
+
+    # --- landing page URLs for the UTM audit -----------------------------------
+    # The link lives on the ad's creative (where depends on the format), and the
+    # creative's "URL parameters" (url_tags) are added to it at click time.
+    AD_URL_FIELDS = ("id,name,effective_status,campaign{id,name},adset{name},"
+                     "creative{url_tags,link_url,object_story_spec,asset_feed_spec}")
+
+    def fetch_ad_urls(self) -> list[dict]:
+        url = f"{self._base}/act_{self.account_id}/ads"
+        params: dict | None = {
+            "access_token": self.token,
+            "fields": self.AD_URL_FIELDS,
+            "effective_status": json.dumps(["ACTIVE", "PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED",
+                                            "PENDING_REVIEW", "WITH_ISSUES"]),
+            "limit": 200,
+        }
+        rows = []
+        while url:
+            body = self._get(url, params)
+            for ad in body.get("data", []):
+                creative = ad.get("creative") or {}
+                campaign = ad.get("campaign") or {}
+                for link in creative_links(creative) or [""]:
+                    rows.append({"platform": self.platform, "campaign_id": str(campaign.get("id", "")),
+                                 "campaign_name": campaign.get("name", ""), "group_name": (ad.get("adset") or {}).get("name", ""),
+                                 "ad_id": str(ad.get("id", "")), "ad_name": ad.get("name", ""),
+                                 "status": ad.get("effective_status", ""), "url": link,
+                                 "suffix": creative.get("url_tags", "") or "",
+                                 "suffix_level": "ad URL parameters" if creative.get("url_tags") else ""})
+            url = body.get("paging", {}).get("next")
+            params = None
+        return rows
+
+    def tracking_checks(self) -> list[dict]:
+        """When the Meta Pixel last fired (META_PIXEL_ID). Quiet for a day usually means a broken tag."""
+        pixel = env("META_PIXEL_ID")
+        if not pixel:
+            return []
+        body = self._get(f"{self._base}/{pixel}", {"access_token": self.token, "fields": "name,last_fired_time"})
+        fired = body.get("last_fired_time")
+        if not fired:
+            return [{"platform": self.platform, "check": "Meta Pixel", "ok": False, "detail": "The pixel has never fired"}]
+        hours = (time.time() - pd.Timestamp(fired).timestamp()) / 3600
+        ok = hours <= 24
+        return [{"platform": self.platform, "check": "Meta Pixel", "ok": ok,
+                 "detail": f"Last fired {hours:.0f} hours ago" + ("" if ok else ": check the tag on the site")}]
+
+
+def creative_links(creative: dict) -> list[str]:
+    """Every destination URL on a Meta ad creative, whatever its format."""
+    links: list[str] = []
+    spec = creative.get("object_story_spec") or {}
+    link_data = spec.get("link_data") or {}
+    video = spec.get("video_data") or {}
+    candidates = [
+        link_data.get("link"),
+        ((link_data.get("call_to_action") or {}).get("value") or {}).get("link"),
+        ((video.get("call_to_action") or {}).get("value") or {}).get("link"),
+        *[c.get("link") for c in link_data.get("child_attachments", []) or []],
+        *[u.get("website_url") for u in (creative.get("asset_feed_spec") or {}).get("link_urls", []) or []],
+        creative.get("link_url"),
+    ]
+    for c in candidates:
+        if c and c not in links:
+            links.append(c)
+    return links

@@ -143,3 +143,51 @@ class LinkedInSource(AdSource):
     def fetch_account_total(self, start: date, end: date) -> float | None:
         body = self._get(self._analytics_url(start, end, "ACCOUNT", "ALL", "costInLocalCurrency"))
         return sum(float(el.get("costInLocalCurrency", 0) or 0) for el in body.get("elements", []))
+
+    # --- landing page URLs for the UTM audit -----------------------------------
+    # Text and Spotlight ads carry their landing page on the creative. Sponsored
+    # Content points at a post, whose link is the article source, the post's
+    # contentLandingPage (single image, video, document, lead gen), or one per
+    # carousel card.
+    def fetch_ad_urls(self) -> list[dict]:
+        names = self._campaign_names()
+        posts: dict[str, list[str]] = {}
+        rows = []
+        url = (f"{BASE}/adAccounts/{self.account_id}/creatives?q=criteria"
+               f"&intendedStatuses=List(ACTIVE,PAUSED)&pageSize=100")
+        token = None
+        while True:
+            body = self._get(url + (f"&pageToken={quote(token)}" if token else ""))
+            for c in body.get("elements", []):
+                content = c.get("content") or {}
+                links = [v.get("landingPage") for v in content.values() if isinstance(v, dict) and v.get("landingPage")]
+                ref = content.get("reference")
+                if not links and ref:
+                    if ref not in posts:
+                        posts[ref] = post_links(self._get(f"{BASE}/posts/{quote(ref, safe='')}"))
+                    links = posts[ref]
+                campaign_id = str(c.get("campaign", "")).rsplit(":", 1)[-1]
+                creative_id = str(c.get("id", "")).rsplit(":", 1)[-1]
+                for link in links or [""]:
+                    rows.append({"platform": self.platform, "campaign_id": campaign_id,
+                                 "campaign_name": names.get(campaign_id, campaign_id), "group_name": "",
+                                 "ad_id": creative_id, "ad_name": c.get("name") or f"Creative {creative_id}",
+                                 "status": c.get("intendedStatus", ""), "url": link, "suffix": "", "suffix_level": ""})
+            token = body.get("metadata", {}).get("nextPageToken")
+            if not token:
+                return rows
+
+
+def post_links(post: dict) -> list[str]:
+    """Destination URLs on a LinkedIn post used as Sponsored Content."""
+    content = post.get("content") or {}
+    candidates = [
+        (content.get("article") or {}).get("source"),
+        post.get("contentLandingPage"),
+        *[card.get("landingPage") for card in (content.get("carousel") or {}).get("cards", []) or []],
+    ]
+    out: list[str] = []
+    for c in candidates:
+        if c and c not in out:
+            out.append(c)
+    return out

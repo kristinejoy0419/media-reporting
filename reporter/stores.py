@@ -6,7 +6,7 @@ Each store receives the same tables:
   scorecard   report period per campaign, with baseline and pacing next to actuals
   flags       what the rules engine flagged
   report_log  one row per run: period, sources, run health, flags and the summary text
-  incidents   every problem in every run: what broke, whether it fixed itself, how to fix it
+  incidents   every problem in every run: what broke, whether the run recovered on its own (retry, rewrite), how to fix it
 
 History is kept: every store tags rows with `report_period_start` and replaces
 only that period on a re-run, so earlier reports stay queryable (what did the
@@ -93,7 +93,11 @@ class SheetsStore:
             ws = self._tab(name, len(new) + 1, len(new.columns))
             existing = pd.DataFrame(ws.get_all_records())
             if not existing.empty and name not in APPEND_ONLY and "report_period_start" in existing.columns:
-                existing = existing[existing["report_period_start"].astype(str) != week_start.isoformat()]
+                # A re-run replaces only its own period and project ('' = the all-campaigns report)
+                same = existing["report_period_start"].astype(str) == week_start.isoformat()
+                proj = str(new["project"].iloc[0]) if "project" in new.columns and len(new) else ""
+                theirs = existing["project"].astype(str) if "project" in existing.columns else pd.Series("", index=existing.index)
+                existing = existing[~(same & (theirs.fillna("") == proj))]
             combined = pd.concat([existing, new], ignore_index=True) if not existing.empty else new
             combined = combined.astype(object).where(combined.notna(), "")
             values = [list(combined.columns)] + combined.values.tolist()
@@ -126,16 +130,21 @@ class BigQueryStore:
                 continue
             # Delete any earlier load of this report period so re-runs don't double count.
             try:
+                proj = str(df["project"].iloc[0]) if "project" in df.columns and len(df) else ""
+                where = "report_period_start = @w" + (" AND project = @p" if proj else "")
+                params = [self.bq.ScalarQueryParameter("w", "DATE", week_start)]
+                if proj:
+                    params.append(self.bq.ScalarQueryParameter("p", "STRING", proj))
                 self.client.query(
-                    f"DELETE FROM `{table}` WHERE report_period_start = @w",
-                    job_config=self.bq.QueryJobConfig(
-                        query_parameters=[self.bq.ScalarQueryParameter("w", "DATE", week_start)]
-                    ),
+                    f"DELETE FROM `{table}` WHERE {where}",
+                    job_config=self.bq.QueryJobConfig(query_parameters=params),
                 ).result()
             except Exception:  # table doesn't exist yet on first run
                 pass
             job = self.client.load_table_from_dataframe(
-                df, table, job_config=self.bq.LoadJobConfig(write_disposition="WRITE_APPEND")
+                df, table, job_config=self.bq.LoadJobConfig(
+                    write_disposition="WRITE_APPEND",
+                    schema_update_options=[self.bq.SchemaUpdateOption.ALLOW_FIELD_ADDITION]),
             )
             job.result()
         return self.dataset

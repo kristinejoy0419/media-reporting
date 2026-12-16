@@ -38,6 +38,23 @@ class AdSource(ABC):
         """
         return None
 
+    def fetch_ad_urls(self) -> list[dict]:
+        """Every live or paused ad with its landing page URL, for the UTM audit.
+
+        Rows have the keys in utm_audit.AD_COLUMNS: platform, campaign_id,
+        campaign_name, group_name, ad_id, ad_name, status, url, and the
+        tracking `suffix` the platform adds to it (with `suffix_level`, where
+        it was set).
+        """
+        raise NotImplementedError(f"{self.platform} can't list ad URLs yet")
+
+    def tracking_checks(self) -> list[dict]:
+        """Account-level tracking setup, e.g. Google auto-tagging or when the Meta Pixel last fired.
+
+        Rows: {"platform", "check", "ok", "detail"}. Empty when the platform has nothing to check.
+        """
+        return []
+
 
 class CrmSource(ABC):
     """A CRM. Returns daily pipeline rows matching schema.CRM_COLUMNS."""

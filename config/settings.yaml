@@ -8,6 +8,10 @@ sources:
   google_ads: true
   linkedin: true
   meta: true
+  # Turn these on once their credentials are set (see .env.example). Scheduled
+  # runs require live data, so an enabled source without credentials stops the run.
+  dv360: false
+  reddit: false
 
 # CRM used for pipeline. One of: salesforce (default), hubspot, csv, mock
 # All three real options are built in; pick one here or per run with --crm.
@@ -31,8 +35,11 @@ delivery: file
 # Report window. By default the report covers the most recent complete
 # Monday-Sunday week and compares it with the average of the previous
 # `baseline_weeks` weeks. Any date range works with --start/--end, and
-# --compare previous|last_year changes what it is compared with.
+# --compare previous_month|previous_quarter|custom changes what it is compared
+# with (custom takes --compare-start/--compare-end).
 baseline_weeks: 6
+# First month of the fiscal year (1 = January), used by --compare previous_quarter.
+fiscal_year_start_month: 1
 
 # Reporting time zone and currency. Every ad account should use this time zone
 # (Google Ads and Meta report days in the account's own zone; LinkedIn reports
@@ -50,6 +57,16 @@ reporting:
 # Which UTMs to pull, the same choices as the dashboard's "UTMs to pull" panel.
 # Empty = everything paid. Override per run with --utm-source, --utm-medium and
 # --utm-campaign.
+# Projects: each one is a campaign you plan and report on together. Use the same
+# utm_campaign codes as that project in the dashboard's Planning tab (its naming
+# convention builds them). `python -m reporter run --project "Name"` reports on
+# just those campaigns, titles the draft with the project, and keeps the
+# project's history apart (output/projects/<name>/ locally, a `project` column
+# in Sheets and BigQuery).
+projects: []
+#  - name: FY27 Q1 Box AI launch
+#    utm_campaign: [fy27q1_na_box-ai, fy27q1_emea_box-ai]
+
 filters:
   utm_source: []              # e.g. [linkedin, google]
   utm_medium: []              # e.g. [paid_social]
@@ -82,6 +99,11 @@ attribution:
     instagram.com: meta
     ig: meta
     meta: meta
+    dv360: dv360
+    dbm: dv360
+    display_video_360: dv360
+    reddit: reddit
+    reddit.com: reddit
 
   # The UTM that marks a link as PAID, so organic posts that share a
   # utm_source (an organic LinkedIn post tagged utm_source=linkedin) are left
@@ -91,11 +113,127 @@ attribution:
   # organic/unpaid. Set `field: ""` to turn the check off.
   paid_identifier:
     field: utm_medium
-    values: [paid_social, paidsocial, paid, cpc, ppc, sponsored, display]
+    values: [paid_social, paidsocial, paid, cpc, ppc, sponsored, display, video, programmatic]
 
   # Match CRM records to ad campaigns by campaign ID first (utm_id carrying the
   # platform campaign ID, which survives renames), then by campaign name.
   match_on: [utm_id, utm_campaign]
+
+# UTM taxonomy, used by `python -m reporter utm-audit` and the dashboard's
+# UTM audit tab. The audit pulls every live and paused ad's landing page URL
+# from each platform (with the Google Ads final URL suffix or Meta URL
+# parameters added), checks it against these rules, and suggests a clean URL.
+# Swap the values below for your team's convention.
+utm_taxonomy:
+  required: [utm_source, utm_medium, utm_campaign]
+  optional: [utm_id, utm_content, utm_term]
+  separator: "_"              # spaces and separator runs in values become this
+  lowercase: true
+  allowed_chars: "a-z0-9_.:-" # anything else is stripped (":" for nm:/sz: in utm_content)
+  # The utm_source and utm_medium each platform's ads must use. The first value
+  # is what a missing or wrong value is replaced with.
+  sources:
+    google_ads: [google]
+    linkedin: [linkedin]
+    meta: [meta, facebook, instagram]
+    dv360: [dv360]
+    reddit: [reddit]
+  mediums:
+    google_ads: [cpc, paid_search]
+    linkedin: [paid_social]
+    meta: [paid_social]
+    dv360: [display, video]
+    reddit: [paid_social]
+  # Common variants, rewritten to the standard value.
+  synonyms:
+    utm_source: {fb: facebook, facebook.com: facebook, ig: instagram, adwords: google, google_ads: google,
+                 googleads: google, li: linkedin, lnkd.in: linkedin, linkedin.com: linkedin,
+                 dbm: dv360, display_video_360: dv360, reddit.com: reddit}
+    utm_medium: {paidsocial: paid_social, paid-social: paid_social, social_paid: paid_social, social-paid: paid_social,
+                 ppc: cpc, paidsearch: paid_search, paid-search: paid_search, programmatic: display, banner: display, olv: video}
+  # Optional regex every utm_campaign must match, e.g. region_quarter_theme:
+  #   ^(na|emea|apac)_(fy\d{2}q[1-4])_[a-z0-9-]+$
+  campaign_pattern: ""
+  # Positional naming convention, the same one the UTM tracker template builds
+  # (see "How to use" in the template). Each position is one field; "a-b" is two
+  # fields joined by a hyphen. "x" is always allowed (not applicable). Fields
+  # listed under values must use one of those codes; the rest are free text.
+  # Leave fields empty to skip the check.
+  campaign_naming:
+    fields: [funding_source, business_unit, sku, region, country, language, funnel, channel-platform,
+             type, targeting, yyyy-mm, specifics, cost_center, initiative]
+    values:
+      business_unit: [dd, abm, evt, pr]
+      region: [amer, emea, apac, latam, dach, sapac, global]
+      language: [en, zh, fr, de, ja, ko, es, pt, vie, turk]
+      funnel: [aw, co, pu]
+      channel: [dsp, soc, ntv, sem, spv, vid, email]
+      platform: [gg, pmax, ds, yt, bn, li, fb, rd, dv, 6s, g2, tr, db, tw, sc, td, tiktok, amzn, ttv, br, tt, stackoverflow, ev]
+      targeting: [br-pr, br-rt, br-rlsa, l-rt, nb-pr, nb-rt, nb-rlsa, pr, pr-rt, rt, w-rt, tal, tal-11, tal-1f, tal-1m, ev-list, lg-pred, lg-rt, lg-acc]
+  content_naming:
+    fields: [content_type, creative_type, image_and_size, segment, copy_variation, device, region, funnel]
+    values:
+      creative_type: [s-sgl, s-car, s-img, d-img, html5, gif, vid-6, vid-10, vid-15, vid-30, yt-vid, doc-ad, cva, msg-ad, txt, d-txt, native-dsp, 3d, email]
+      device: [all, ctv, des, mob, tab]
+      region: [amer, emea, apac, latam, dach, sapac, global]
+      funnel: [aw, co, pu]
+  fill_campaign_from_name: true  # a missing utm_campaign is suggested from the campaign name
+  require_https: true
+
+# The team's approved UTMs, the sheet links are built from. Every live ad is
+# matched to it by campaign name (platform comes from utm_source); its values
+# win over guesses, campaigns missing from it need review, and approved
+# campaigns with no live ads are listed. Columns: utm_source, utm_medium,
+# utm_campaign, utm_content, landing_page, and optionally campaign (the ad
+# platform's campaign name; without it, utm_campaign is the campaign name, as in
+# the UTM tracker template), sfdc_campaign_id and sf_lead_source_asset
+# (see examples/utm_tracker_example.csv).
+# Either a CSV in this repo, or a Google Sheet: set UTM_TRACKER_SHEET_ID and
+# share the sheet with the service account.
+utm_tracker:
+  csv: ""                     # e.g. config/utm_tracker.csv
+  sheet_tab: UTM tracker
+
+# Landing page checks for the UTM audit, in a headless browser: the page
+# loads, redirects keep the UTMs and gclid, the form's hidden UTM fields fill,
+# and each platform's pixel fires. Needs playwright (requirements-live.txt).
+page_checks:
+  enabled: true
+  wait_ms: 4000               # time for tags and forms to load after the page does
+  consent_selector: ""        # e.g. "#onetrust-accept-btn-handler" so tags aren't held back
+  check_forms: true
+  check_pixels: true
+  chromium_path: ""           # only if Chromium isn't where Playwright installed it
+  # form_fields:              # extra hidden field names, if yours differ
+  #   utm_campaign: [UTM_Campaign_Name__c]
+
+# Every utm_campaign on a live ad should have a Salesforce Campaign, or its
+# leads never become Campaign Members. match_field is the Campaign field that
+# holds the utm_campaign value (a custom field, or Name).
+crm_campaigns:
+  enabled: true
+  match_field: UTM_Campaign__c
+  lead_utm_field: ""          # e.g. UTM_Campaign__c on Lead: count recent leads with no matching Campaign
+  lead_days: 7
+
+# Daily check for ads launched since the last scan (.github/workflows/utm-watch.yml).
+# The seen ad IDs are kept in state_file between runs.
+utm_watch:
+  state_file: state/utm_seen_ads.json
+
+# The fix list (every URL that needs a change, costliest first) is written to this tab of the
+# UTM_FIXES_SHEET_ID sheet (or GOOGLE_SHEETS_SPREADSHEET_ID) and linked in the Slack alert.
+utm_fixes:
+  tab: UTM fixes
+
+# Every tagged URL the audit has seen, kept after the ads stop (searchable history). Lives in this
+# tab of the same sheet when one is configured, and always in the local file.
+utm_repository:
+  tab: UTM repository
+  file: state/utm_repository.csv
+  # Test-and-learn lines carry this in utm_campaign or the campaign name (e.g.
+  # fy27q4_na_abm_test-t01); the repository flags them in its "Test" column.
+  test_marker: _test
 
 # Pipeline takes weeks to show up after the click in B2B, so it is judged on a
 # trailing window rather than a single week: the last `window_weeks` weeks vs
@@ -132,7 +270,21 @@ crm_fields:
     utm_id: ""
     attributed_date: ""
   salesforce:
-    # SOQL over Opportunity. Fields can follow relationships with a dot,
+    # How paid gets credit for pipeline. Most orgs keep UTMs on the Lead or
+    # Contact, not the Opportunity, so pick the Campaign route:
+    #   primary_campaign   - sourced: the Opportunity's Primary Campaign Source.
+    #                        Each Salesforce Campaign carries its utm_campaign
+    #                        (campaign_utm_campaign below, default its Name).
+    #   campaign_influence - influenced: Customizable Campaign Influence
+    #                        (default model); amount = each campaign's revenue share.
+    #   opportunity_fields - fallback when your org copies UTMs onto the
+    #                        Opportunity: uses object/created/amount/utm_* below.
+    attribution: primary_campaign
+    campaign_utm_campaign: Name           # Campaign field that holds utm_campaign
+    campaign_utm_source: UTM_Source__c    # Campaign fields for source/medium; "" to skip
+    campaign_utm_medium: UTM_Medium__c
+    #
+    # opportunity_fields: SOQL over Opportunity. Fields can follow relationships with a dot,
     # e.g. utm_campaign: Campaign.Name to use the standard Campaign lookup.
     #
     # If your UTMs live on the Lead/Contact rather than the Opportunity (the

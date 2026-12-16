@@ -97,6 +97,8 @@ def status_markdown(status: dict, verification: str, health: RunHealth | None = 
 
 def report_title(settings: Settings, window: combine.Window) -> str:
     base = settings.report.get("title", "Paid Media Report")
+    if settings.project:
+        base = f"{base} · {settings.project}"
     if window.is_week:
         return f"{base}: week of {window.start:%b} {window.start.day}, {window.start.year}"
     return f"{base}: {window.label}"
@@ -112,12 +114,15 @@ def run(
     start: date | None = None,
     end: date | None = None,
     compare: str = "baseline",
+    compare_start: date | None = None,
+    compare_end: date | None = None,
     send_alerts: bool = True,
     retry_sleep=None,
 ) -> RunResult:
     """Run one report. Whatever happens, output/run_health.json says how it went."""
     today = today or date.today()
-    window = combine.report_window(today, settings.baseline_weeks, week_ending, start, end, compare)
+    window = combine.report_window(today, settings.baseline_weeks, week_ending, start, end, compare,
+                                   compare_start, compare_end, int(settings.raw.get("fiscal_year_start_month", 1)))
     title = report_title(settings, window)
     health = RunHealth(period=f"{window.start.isoformat()} to {window.end.isoformat()}")
     alerts = send_alerts and not local_only
@@ -321,6 +326,8 @@ def _run(settings: Settings, window: combine.Window, title: str, today: date, mo
     }])
     tables = {"daily": daily, "periods": periods, "scorecard": scorecard, "flags": flags_df,
               "pipeline_trend": trend, "report_log": report_log, "incidents": health.frame()}
+    if settings.project:  # every stored row says which project it belongs to, so history stays per project
+        tables = {k: v.assign(project=settings.project) for k, v in tables.items()}
     try:
         store = build_store(settings, local_only)
         location = retried(lambda: store.write(window.start, tables), "store", settings.store)

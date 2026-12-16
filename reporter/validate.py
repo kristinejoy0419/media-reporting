@@ -61,6 +61,19 @@ def check_ads(source: str, df: pd.DataFrame, start: date, end: date, account_tot
     negatives = [c for c in METRICS if (df[c] < 0).any()]
     if negatives:
         issues.append(Issue("block", source, f"negative values in {', '.join(negatives)}"))
+    if not current.empty and float(current["spend"].sum()) > 0:
+        by_day = current.assign(_d=pd.to_datetime(current["date"]).dt.date).groupby("_d")["spend"].sum()
+        days = pd.date_range(start, end).date
+        # a missing day only counts when the pull covers the whole range (sparse pulls skip empty days)
+        covers = start in by_day.index and end in by_day.index
+        dark = [d for d in days if (d in by_day.index and float(by_day[d]) == 0.0) or (covers and d not in by_day.index)]
+        if dark and len(dark) < len(days):
+            shown = ", ".join(d.strftime("%b %d") for d in dark[:4])
+            issues.append(Issue(
+                "warn", source,
+                f"no spend on {shown} while other days in the range had spend; check billing, "
+                "approvals or a paused account (a declined card pauses delivery without pausing campaigns)",
+            ))
     if (df["clicks"] > df["impressions"]).sum() > 0.05 * len(df):
         issues.append(Issue("warn", source, "clicks exceed impressions on more than 5% of rows"))
     if account_total is not None:

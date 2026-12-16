@@ -13,16 +13,47 @@ COMPARE_LABELS = {
     "baseline": "average of the previous {n} periods",
     "previous": "the previous period",
     "last_year": "the same period last year",
+    "previous_month": "the previous month ({range})",
+    "previous_quarter": "the previous quarter ({range})",
+    "custom": "{range}",
 }
+
+
+def _fmt_range(s: date, e: date) -> str:
+    if s.year == e.year:
+        return f"{s:%b} {s.day} to {e:%b} {e.day}, {e.year}"
+    return f"{s:%b} {s.day}, {s.year} to {e:%b} {e.day}, {e.year}"
+
+
+def _month_start(d: date, months_back: int = 0) -> date:
+    m = d.year * 12 + d.month - 1 - months_back
+    return date(m // 12, m % 12 + 1, 1)
+
+
+def previous_month(start: date) -> tuple[date, date]:
+    """The full calendar month before the one the report starts in."""
+    first = _month_start(start, 1)
+    return first, _month_start(start) - timedelta(days=1)
+
+
+def previous_quarter(start: date, fy_start_month: int = 1) -> tuple[date, date]:
+    """The full fiscal quarter before the one the report starts in."""
+    offset = (start.month - fy_start_month) % 3  # months since this quarter began
+    q_start = _month_start(start, offset)
+    return _month_start(q_start, 3), q_start - timedelta(days=1)
 
 
 @dataclass
 class Window:
     """The period being reported on and the periods it is compared with.
 
-    Every period has the same length as the report period. "baseline" compares
-    with the average of the previous `n` periods, "previous" with the one just
-    before, and "last_year" with the same dates 52 weeks earlier (same weekdays).
+    "baseline" compares with the average of the previous `n` periods of the
+    same length, "previous" with the one just before, and "last_year" with the
+    same dates 52 weeks earlier (same weekdays). "previous_month" and
+    "previous_quarter" compare with the last full calendar month or fiscal
+    quarter before the report starts, and "custom" with any date range. The
+    rules compare rates (CPL, conversion rate, CTR), so a comparison period of a
+    different length is still a fair comparison.
     """
 
     start: date
@@ -46,7 +77,8 @@ class Window:
 
     @property
     def compare_label(self) -> str:
-        label = COMPARE_LABELS[self.compare].format(n=len(self.baselines))
+        rng = _fmt_range(*self.baselines[0]) if self.baselines else ""
+        label = COMPARE_LABELS[self.compare].format(n=len(self.baselines), range=rng)
         return label.replace("period", "week") if self.is_week else label
 
     def fetch_ranges(self, pipeline_weeks: int = 0) -> list[tuple[date, date]]:
@@ -71,6 +103,9 @@ def report_window(
     start: date | None = None,
     end: date | None = None,
     compare: str = "baseline",
+    compare_start: date | None = None,
+    compare_end: date | None = None,
+    fy_start_month: int = 1,
 ) -> Window:
     """Build the report window.
 
@@ -87,6 +122,18 @@ def report_window(
     if end < start:
         raise ValueError("end date is before start date")
     length = timedelta(days=(end - start).days + 1)
+    if compare == "custom":
+        if compare_start is None or compare_end is None:
+            raise ValueError("compare custom needs a comparison start and end date")
+        if compare_end < compare_start:
+            raise ValueError("comparison end date is before its start date")
+        if compare_end >= start:
+            raise ValueError("the comparison range must end before the report period starts")
+        return Window(start, end, compare, [(compare_start, compare_end)])
+    if compare == "previous_month":
+        return Window(start, end, compare, [previous_month(start)])
+    if compare == "previous_quarter":
+        return Window(start, end, compare, [previous_quarter(start, fy_start_month)])
     if compare == "last_year":
         baselines = [(start - timedelta(weeks=52), end - timedelta(weeks=52))]
     else:

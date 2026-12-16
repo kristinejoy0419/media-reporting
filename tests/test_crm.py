@@ -40,13 +40,42 @@ def test_salesforce_soql_with_relationship_field(monkeypatch):
     monkeypatch.setenv("SALESFORCE_ACCESS_TOKEN", "x")
     for var in SalesforceSource.REFRESH_ENV:
         monkeypatch.setenv(var, "")
-    fields = {**load_settings().raw["crm_fields"]["salesforce"], "utm_campaign": "Campaign.Name"}
+    fields = {**load_settings().raw["crm_fields"]["salesforce"], "attribution": "opportunity_fields",
+              "utm_campaign": "Campaign.Name"}
     page = {"records": [{"CreatedDate": "2026-11-25T10:00:00.000+0000", "Amount": 22000,
                          "UTM_Source__c": "google", "Campaign": {"Name": "Search - Non-Brand"}}]}
     session = FakeSession([page])
     out = SalesforceSource(fields, SOURCE_MAP, session=session).fetch_daily(START, END)
     assert session.urls[0].endswith("/services/data/v61.0/query")
     assert out.iloc[0]["platform"] == "google_ads" and out.iloc[0]["campaign_name"] == "Search - Non-Brand"
+
+
+def test_salesforce_attribution_modes_build_campaign_soql():
+    from reporter.sources.crm import salesforce_fields
+
+    cfg = load_settings().raw["crm_fields"]["salesforce"]
+    assert cfg["attribution"] == "primary_campaign"
+    src = salesforce_fields(cfg)
+    assert src["object"] == "Opportunity" and src["where"] == "CampaignId != null"
+    assert src["utm_campaign"] == "Campaign.Name" and src["utm_source"] == "Campaign.UTM_Source__c"
+    inf = salesforce_fields({**cfg, "attribution": "campaign_influence"})
+    assert inf["object"] == "CampaignInfluence" and inf["amount"] == "RevenueShare"
+    assert inf["created"] == "Opportunity.CreatedDate" and "IsDefaultModel" in inf["where"]
+    with pytest.raises(ValueError):
+        salesforce_fields({**cfg, "attribution": "last_touch"})
+
+
+def test_salesforce_primary_campaign_reads_utms_off_the_campaign(monkeypatch):
+    monkeypatch.setenv("SALESFORCE_INSTANCE_URL", "https://acme.my.salesforce.com")
+    monkeypatch.setenv("SALESFORCE_ACCESS_TOKEN", "x")
+    for var in SalesforceSource.REFRESH_ENV:
+        monkeypatch.setenv(var, "")
+    page = {"records": [{"CreatedDate": "2026-11-25T10:00:00.000+0000", "Amount": 30000,
+                         "Campaign": {"Name": "fy27q4_na_nb-content-cloud", "UTM_Source__c": "google",
+                                      "UTM_Medium__c": "cpc"}}]}
+    session = FakeSession([page])
+    out = SalesforceSource(load_settings().raw["crm_fields"]["salesforce"], SOURCE_MAP, session=session).fetch_daily(START, END)
+    assert out.iloc[0]["platform"] == "google_ads" and out.iloc[0]["pipeline"] == 30000
 
 
 def test_csv_export_template():
